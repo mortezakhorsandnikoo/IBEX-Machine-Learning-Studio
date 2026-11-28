@@ -396,9 +396,13 @@ namespace ArchiAI.Views
                         dc.DrawRectangle(new SolidColorBrush(c), null, rect);
 
                         // Value text
-                        if (cellW < 22) continue; // too small for readable numbers
-                        var vtxt = MkTxt(val.ToString("F2"), Math.Clamp(cellW * 0.26, 8, 16 * scale),
-                            new SolidColorBrush(CorrelationTextColor(c)));
+                        // Font follows the cell size and shrinks further if the number would overflow,
+                        // so values stay visible in the small panel as well as in the Enlarge window.
+                        var textBrush = new SolidColorBrush(CorrelationTextColor(c));
+                        string label = val.ToString("F2", CultureInfo.InvariantCulture);
+                        double size = Math.Clamp(cellW * 0.3, 5, 16 * scale);
+                        var vtxt = MkTxt(label, size, textBrush);
+                        if (vtxt.Width > cellW - 3) vtxt = MkTxt(label, Math.Max(4, size * (cellW - 3) / vtxt.Width), textBrush);
                         dc.DrawText(vtxt, new Point(
                             rect.X + rect.Width / 2 - vtxt.Width / 2,
                             rect.Y + rect.Height / 2 - vtxt.Height / 2));
