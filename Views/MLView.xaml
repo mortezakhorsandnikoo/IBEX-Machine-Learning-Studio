@@ -84,7 +84,10 @@
             <TextBlock Text="Number size:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
             <TextBox x:Name="MlNumBox" Text="28" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBlock Text="Line width:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox x:Name="MlLineBox" Text="6" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center"/>
+            <TextBox x:Name="MlLineBox" Text="6" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock Text="Point size:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox x:Name="MlPointBox" Text="22" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center"
+                     ToolTip="Size of scatter points and line markers in exported images (pixels in the 4× export)"/>
                 </WrapPanel>
             </Expander>
         </StackPanel>

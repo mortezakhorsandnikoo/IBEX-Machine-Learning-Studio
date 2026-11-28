@@ -94,8 +94,10 @@ namespace ArchiAI.Views
             if (MlTitleBox != null && double.TryParse(MlTitleBox.Text, out double tf) && tf > 4) titleFont = tf;
             if (MlNumBox != null && double.TryParse(MlNumBox.Text, out double nf) && nf > 2) numFont = nf;
             if (MlLineBox != null && double.TryParse(MlLineBox.Text, out double lw) && lw > 0) lineW = lw;
+            double pointSize = 22;   // exports are 4× the screen size, so on-screen 5 px markers become tiny
+            if (MlPointBox != null && double.TryParse(MlPointBox.Text, out double ps) && ps > 0) pointSize = ps;
 
-            if (el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart cc) { MlExportCartesian(cc, path, w, h, font, titleFont, numFont, lineW); return; }
+            if (el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart cc) { MlExportCartesian(cc, path, w, h, font, titleFont, numFont, lineW, pointSize); return; }
             if (el is LiveChartsCore.SkiaSharpView.WPF.PieChart pie)
             {
                 var sizes = pie.Series.OfType<LiveChartsCore.SkiaSharpView.PieSeries<double>>().Select(series => (series, series.DataLabelsSize)).ToArray();
@@ -120,17 +122,29 @@ namespace ArchiAI.Views
             SeparatorsPaint = new SolidColorPaint(SKColor.Parse("#DDDDDD"))
         };
 
-        private static void MlExportCartesian(LiveChartsCore.SkiaSharpView.WPF.CartesianChart c, string path, int w, int h, double font, double titleFont, double numFont, double lineW)
+        private static void MlExportCartesian(LiveChartsCore.SkiaSharpView.WPF.CartesianChart c, string path, int w, int h, double font, double titleFont, double numFont, double lineW, double pointSize)
         {
             var xs = (c.XAxes != null) ? c.XAxes.OfType<Axis>().Select(a => MlBlackAxis(a, font, titleFont)).ToArray() : null;
             var ys = (c.YAxes != null) ? c.YAxes.OfType<Axis>().Select(a => MlBlackAxis(a, font, titleFont)).ToArray() : null;
             var savedDl = new List<(object s, System.Reflection.PropertyInfo pi, object old)>();
             var savedStroke = new List<(object p, System.Reflection.PropertyInfo pi, object old)>();
+            var savedGeom = new List<(object s, System.Reflection.PropertyInfo pi, object old)>();
             if (c.Series != null)
                 foreach (var s in c.Series)
                 {
                     var pi = s.GetType().GetProperty("DataLabelsSize");
                     if (pi != null && pi.CanWrite) { try { savedDl.Add((s, pi, pi.GetValue(s))); pi.SetValue(s, Convert.ChangeType(numFont, pi.PropertyType)); } catch { } }
+                    // Point markers (scatter dots, line markers). Series that hide their points (size 0) keep doing so.
+                    var gi = s.GetType().GetProperty("GeometrySize");
+                    if (gi != null && gi.CanWrite)
+                    {
+                        try
+                        {
+                            object old = gi.GetValue(s);
+                            if (Convert.ToDouble(old) > 0) { savedGeom.Add((s, gi, old)); gi.SetValue(s, Convert.ChangeType(pointSize, gi.PropertyType)); }
+                        }
+                        catch { }
+                    }
                     try
                     {
                         var sp = s.GetType().GetProperty("Stroke")?.GetValue(s);
@@ -150,6 +164,7 @@ namespace ArchiAI.Views
             {
                 foreach (var (s, pi, old) in savedDl) { try { pi.SetValue(s, old); } catch { } }
                 foreach (var (p, pi, old) in savedStroke) { try { pi.SetValue(p, old); } catch { } }
+                foreach (var (s, pi, old) in savedGeom) { try { pi.SetValue(s, old); } catch { } }
             }
         }
 
