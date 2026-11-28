@@ -86,16 +86,18 @@ namespace ArchiAI.Views
         // ── export helpers (same approach as the Optimization view) ──
         private void MlExportChart(FrameworkElement el, string path)
         {
-            const double scale = 4.0;
-            int w = Math.Max(2, (int)(el.ActualWidth * scale));
-            int h = Math.Max(2, (int)(el.ActualHeight * scale));
-            double font = 30, titleFont = 36, numFont = 28, lineW = 6;
-            if (MlLabelBox != null && double.TryParse(MlLabelBox.Text, out double f) && f > 4) font = f;
-            if (MlTitleBox != null && double.TryParse(MlTitleBox.Text, out double tf) && tf > 4) titleFont = tf;
-            if (MlNumBox != null && double.TryParse(MlNumBox.Text, out double nf) && nf > 2) numFont = nf;
-            if (MlLineBox != null && double.TryParse(MlLineBox.Text, out double lw) && lw > 0) lineW = lw;
-            double pointSize = 22;   // exports are 4× the screen size, so on-screen 5 px markers become tiny
-            if (MlPointBox != null && double.TryParse(MlPointBox.Text, out double ps) && ps > 0) pointSize = ps;
+            // Every chart is exported at the same width, so a given text/point size looks the same in
+            // every figure no matter how wide the chart is on screen. Sizes in the boxes are in points
+            // of a 600 px reference figure (like font sizes in a paper) and are multiplied by `scale`.
+            const double ExportWidth = 2400, ReferenceWidth = 600, scale = ExportWidth / ReferenceWidth;
+            double aspect = el.ActualWidth > 1 && el.ActualHeight > 1 ? el.ActualHeight / el.ActualWidth : 0.625;
+            int w = (int)ExportWidth;
+            int h = Math.Max(2, (int)Math.Round(ExportWidth * aspect));
+            double font = ExportSize(MlLabelBox, 8) * scale, titleFont = ExportSize(MlTitleBox, 9) * scale,
+                   numFont = ExportSize(MlNumBox, 7) * scale, lineW = ExportSize(MlLineBox, 1.5) * scale,
+                   pointSize = ExportSize(MlPointBox, 5) * scale;
+            if (!(el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PieChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PolarChart))
+            { MlSaveWpfTransparent(el, path, 4.0); return; }
 
             if (el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart cc) { MlExportCartesian(cc, path, w, h, font, titleFont, numFont, lineW, pointSize); return; }
             if (el is LiveChartsCore.SkiaSharpView.WPF.PieChart pie)
@@ -111,7 +113,15 @@ namespace ArchiAI.Views
                 return;
             }
             if (el is LiveChartsCore.SkiaSharpView.WPF.PolarChart pc) { MlExportPolar(pc, path, w, h); return; }
-            MlSaveWpfTransparent(el, path, scale);
+            MlSaveWpfTransparent(el, path, 4.0);
+        }
+
+        // Reads a size box; accepts "1.5" or "1,5" and falls back to the default for empty/invalid input.
+        private static double ExportSize(TextBox box, double fallback)
+        {
+            string t = box?.Text?.Trim().Replace(',', '.');
+            return double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && v > 0 && v < 200
+                ? v : fallback;
         }
 
         private static Axis MlBlackAxis(Axis a, double font, double titleFont) => new Axis
@@ -147,7 +157,9 @@ namespace ArchiAI.Views
                     }
                     try
                     {
-                        var sp = s.GetType().GetProperty("Stroke")?.GetValue(s);
+                        // Scatter outlines would grow the dots with the line width; Point size controls them instead.
+                        bool scatter = s.GetType().Name.StartsWith("ScatterSeries");
+                        var sp = scatter ? null : s.GetType().GetProperty("Stroke")?.GetValue(s);
                         var st = sp?.GetType().GetProperty("StrokeThickness");
                         if (sp != null && st != null && st.CanWrite) { savedStroke.Add((sp, st, st.GetValue(sp))); st.SetValue(sp, Convert.ChangeType(lineW, st.PropertyType)); }
                     }

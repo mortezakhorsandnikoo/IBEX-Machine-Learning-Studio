@@ -78,16 +78,18 @@
             <Expander Header="Export formatting" Foreground="#64748B" Margin="0,4,0,0">
                 <WrapPanel Margin="0,10,0,8">
             <TextBlock Text="Label size:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox x:Name="MlLabelBox" Text="30" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox x:Name="MlLabelBox" Text="8" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBlock Text="Title size:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox x:Name="MlTitleBox" Text="36" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox x:Name="MlTitleBox" Text="9" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBlock Text="Number size:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox x:Name="MlNumBox" Text="28" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox x:Name="MlNumBox" Text="7" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBlock Text="Line width:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox x:Name="MlLineBox" Text="6" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox x:Name="MlLineBox" Text="1.5" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBlock Text="Point size:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox x:Name="MlPointBox" Text="22" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center"
-                     ToolTip="Size of scatter points and line markers in exported images (pixels in the 4× export)"/>
+            <TextBox x:Name="MlPointBox" Text="5" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center"
+                     ToolTip="Diameter of scatter points and line markers. Decimals are allowed (e.g. 2.5)."/>
+            <TextBlock Text="Sizes are in points for a figure one column wide; every chart is saved at 2400 px width, so the same numbers look the same in every figure. Decimals are allowed."
+                       Foreground="#94A3B8" FontSize="11" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </WrapPanel>
             </Expander>
         </StackPanel>
