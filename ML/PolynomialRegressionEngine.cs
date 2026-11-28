@@ -23,6 +23,9 @@ namespace ArchiAI.ML
         public double MAE { get; set; }
         public double R2 { get; set; }             // on test split
         public double TrainR2 { get; set; }
+        public double TrainMSE { get; set; }
+        public double TrainRMSE { get; set; }
+        public double TrainMAE { get; set; }
         public string Equation { get; set; }
 
         // Predict for one raw feature vector (base features in column order, target excluded).
@@ -261,6 +264,14 @@ namespace ArchiAI.ML
             }
             int nTest = Math.Max(1, testPred.Length);
             mse /= nTest; mae /= nTest;
+            double trainMse = 0, trainMae = 0;
+            for (int i = 0; i < trainPred.Length; i++)
+            {
+                double e = trainPred[i] - trainAct[i];
+                trainMse += e * e; trainMae += Math.Abs(e);
+            }
+            int nTrain = Math.Max(1, trainPred.Length);
+            trainMse /= nTrain; trainMae /= nTrain;
 
             // Fold standardization into raw coefficients (original units).
             double[] rawW = new double[nf];
@@ -284,6 +295,9 @@ namespace ArchiAI.ML
                 MAE = mae,
                 R2 = R2(testAct, testPred),
                 TrainR2 = R2(trainAct, trainPred),
+                TrainMSE = trainMse,
+                TrainRMSE = Math.Sqrt(trainMse),
+                TrainMAE = trainMae,
                 Equation = BuildEquation(targetName, rawB, rawW, names)
             };
         }

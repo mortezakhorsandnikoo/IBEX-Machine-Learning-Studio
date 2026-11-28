@@ -77,9 +77,9 @@ namespace ArchiAI.Views
                 {
                     Name = "WCSS",
                     Values = _elbowCurve.Select(p => new ObservablePoint(p.k, p.wcss)).ToArray(),
-                    Stroke = new SolidColorPaint(SKColor.Parse("#087F73")) { StrokeThickness = 2.5f },
+                    Stroke = new SolidColorPaint(ChartTheme.Navy) { StrokeThickness = 2.5f },
                     Fill = null, GeometrySize = 10, LineSmoothness = 0,
-                    GeometryStroke = new SolidColorPaint(SKColor.Parse("#087F73")) { StrokeThickness = 2 },
+                    GeometryStroke = new SolidColorPaint(ChartTheme.Navy) { StrokeThickness = 2 },
                     GeometryFill = new SolidColorPaint(SKColors.White)
                 }
             };
@@ -89,7 +89,7 @@ namespace ArchiAI.Views
                 {
                     Name = $"Chosen k = {k}",
                     Values = new[] { new ObservablePoint(chosen.k, chosen.wcss) },
-                    Fill = new SolidColorPaint(SKColor.Parse("#E5484D")), Stroke = null, GeometrySize = 16
+                    Fill = new SolidColorPaint(ChartTheme.Accent), Stroke = null, GeometrySize = 16
                 });
             ClustElbowChart.Series = series.ToArray();
             ClustElbowChart.XAxes = new[] { new Axis { Name = "Number of clusters (k)", MinStep = 1, NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
@@ -200,8 +200,8 @@ namespace ArchiAI.Views
             if (k > 0 && k <= n)
             {
                 double y = Y(tree.CutHeight(k));
-                canvas.Children.Add(new Line { X1 = DendroLeft, X2 = w - DendroRight, Y1 = y, Y2 = y, Stroke = ClustB("#E5484D"), StrokeThickness = 1.6, StrokeDashArray = new DoubleCollection { 5, 3 } });
-                var cut = new TextBlock { Text = $"k = {k}", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = ClustB("#E5484D") };
+                canvas.Children.Add(new Line { X1 = DendroLeft, X2 = w - DendroRight, Y1 = y, Y2 = y, Stroke = ClustB(ChartTheme.AccentHex), StrokeThickness = 1.6, StrokeDashArray = new DoubleCollection { 5, 3 } });
+                var cut = new TextBlock { Text = $"k = {k}", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = ClustB(ChartTheme.AccentHex) };
                 Canvas.SetLeft(cut, w - DendroRight - 44); Canvas.SetTop(cut, Math.Max(0, y - 16)); canvas.Children.Add(cut);
             }
         }

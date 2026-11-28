@@ -52,13 +52,7 @@ namespace ArchiAI.Views
         }
 
         // A small categorical palette for pie / multi-series.
-        private static readonly SKColor[] VizPalette =
-        {
-            SKColor.Parse("#087F73"), SKColor.Parse("#5275C5"), SKColor.Parse("#ff6b6b"),
-            SKColor.Parse("#5aa9e6"), SKColor.Parse("#b892ff"), SKColor.Parse("#7ae582"),
-            SKColor.Parse("#ff9f68"), SKColor.Parse("#f18fb0"), SKColor.Parse("#4dd0e1"),
-            SKColor.Parse("#c0ca33")
-        };
+        private static readonly SKColor[] VizPalette = ChartTheme.Categorical;
 
         // Call from LoadCsv_Click / RefreshDataPreview so column pickers stay in sync
         // with the CURRENT (post-preprocessing) dataset.

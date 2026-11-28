@@ -45,8 +45,8 @@ topic('choose-task','Getting started','Choose the right task',
 ],('regression','classification','clustering','evaluation'))
 
 topic('dataset','Dataset','Import and inspect a dataset',
-      'Load a CSV on the Dataset page and check that the imported rows and columns are correct.',[
-    steps('Open Dataset, choose Import CSV, and select your file.',
+      'Load a CSV or Parquet file on the Dataset page and check that the imported rows and columns are correct.',[
+    steps('Open Dataset, choose Import dataset, and select a .csv or .parquet file.',
           'Check the column names and numeric row count. The preview displays up to the first 500 numeric rows; exported dataset tables can contain the full numeric dataset.',
           'Select columns to inspect distributions and descriptive statistics. Look for unexpected ranges, constant columns and unusual values.',
           'Read the correlation matrix and its color scale. Continue to Prepare data when the values are ready for cleaning or transformation.'),
@@ -57,6 +57,10 @@ topic('dataset','Dataset','Import and inspect a dataset',
             'The current loader splits on commas directly. Do not use commas inside quoted cells or thousands separators. Rows with a different column count are skipped.',
             'The initial numeric view includes rows only when every cell parses as a number. Missing or text-containing rows may be absent from this view even when available to the preparation tools.',
             'Import requires at least two numeric rows and two columns. A file containing only text categories or missing values cannot be imported directly; prepare numeric data first.'),
+    h('Parquet files'),
+    bullets('Parquet files are read one row group at a time, so very large files do not need to fit in memory while importing.',
+            'Files with more than 200,000 rows offer an evenly spaced sample of about 200,000 rows (recommended) or all rows.',
+            'Top-level columns are converted to a CSV working copy next to the file (or in the temporary folder if that folder is read-only): numbers as numbers, true/false as 1/0, dates as text and missing values as empty cells. Nested columns are skipped.'),
     note('Importing a different dataset replaces the shared workspace data. Save important results first. Keep an unchanged copy of the source CSV so you can restart preparation.'),
     h('A small synthetic example'),
     p('A CSV can begin with headers Length,Width,Response and rows such as 1.0,2.0,5.1 and 2.0,1.5,6.4. Use substantially more rows for meaningful model evaluation; two rows only illustrate the file structure.')

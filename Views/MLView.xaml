@@ -108,8 +108,8 @@
                 <StackPanel Orientation="Horizontal" Margin="10">
                     <Button x:Name="ImportDatasetButton" Content="Import dataset" Click="LoadCsv_Click"
                             Background="#087F73" Foreground="White" FontWeight="SemiBold" Padding="16,10"
-                            ToolTip="Load a CSV dataset"/>
-                    <TextBlock x:Name="TxtFileName" Text="Import a CSV to get started."
+                            ToolTip="Load a CSV or Parquet dataset"/>
+                    <TextBlock x:Name="TxtFileName" Text="Import a CSV or Parquet file to get started."
                                Foreground="#64748B" VerticalAlignment="Center"
                                Margin="15,0,0,0" FontSize="14"/>
                 </StackPanel>

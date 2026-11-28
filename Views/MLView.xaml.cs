@@ -31,6 +31,7 @@ namespace ArchiAI.Views
         {
             InitializeComponent();
             InitChartDefaults();
+            ApplyChartAspectRatios();
         }
 
         private void InitChartDefaults()
@@ -55,13 +56,49 @@ namespace ArchiAI.Views
         }
         // ===================== DATA TAB =====================
 
-        private void LoadCsv_Click(object sender, RoutedEventArgs e)
+        // Rows above this count are offered as an evenly spaced sample when importing Parquet.
+        private const long ParquetSampleRows = 200_000;
+        private bool _importing;
+
+        private async void LoadCsv_Click(object sender, RoutedEventArgs e)
         {
             if (IsTrainingPolynomial) { TxtDataStatus.Text = "Wait for polynomial training to finish before importing another dataset."; return; }
-            var dlg = new OpenFileDialog { Filter = "CSV Files|*.csv" };
+            if (_importing) return;
+            var dlg = new OpenFileDialog { Filter = "Data files (*.csv;*.parquet)|*.csv;*.parquet|CSV files (*.csv)|*.csv|Parquet files (*.parquet)|*.parquet" };
             if (dlg.ShowDialog() != true) return;
 
-            LoadDataset(dlg.FileName);
+            if (!ParquetImport.IsParquet(dlg.FileName)) { LoadDataset(dlg.FileName); return; }
+            await ImportParquetAsync(dlg.FileName);
+        }
+
+        // Parquet is streamed one row group at a time into a CSV beside the file, then loaded like any CSV.
+        private async Task ImportParquetAsync(string path)
+        {
+            _importing = true;
+            ImportDatasetButton.IsEnabled = false;
+            try
+            {
+                TxtDataStatus.Text = "Reading Parquet file...";
+                long rows = await ParquetImport.CountRowsAsync(path);
+                long? cap = null;
+                if (rows > ParquetSampleRows)
+                {
+                    var answer = MessageBox.Show(Window.GetWindow(this),
+                        $"This Parquet file has {rows:N0} rows.\n\nYes: load an evenly spaced sample of about {ParquetSampleRows:N0} rows (recommended; training stays responsive).\nNo: load all rows (needs more memory and time).",
+                        "Large Parquet file", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                    if (answer == MessageBoxResult.Cancel) { TxtDataStatus.Text = "Import cancelled."; return; }
+                    if (answer == MessageBoxResult.Yes) cap = ParquetSampleRows;
+                }
+                var progress = new Progress<double>(p => TxtDataStatus.Text = $"Converting Parquet... {p:P0}");
+                string csv = await Task.Run(() => ParquetImport.ConvertToCsvAsync(path, cap, progress));
+                if (LoadDataset(csv))
+                {
+                    TxtFileName.Text = System.IO.Path.GetFileName(path) + (cap != null ? $" (sample of {rows:N0} rows)" : "");
+                    TxtDataStatus.Text = $"Loaded {_dataset.RowCount:N0} rows × {_dataset.ColCount} columns from Parquet. Working copy: {csv}";
+                }
+            }
+            catch (Exception ex) { TxtDataStatus.Text = "Could not import Parquet file: " + ex.Message; }
+            finally { _importing = false; ImportDatasetButton.IsEnabled = true; }
         }
 
         public void ImportCsv() => LoadCsv_Click(this, new RoutedEventArgs());
@@ -279,7 +316,7 @@ namespace ArchiAI.Views
                     new ColumnSeries<double>
                     {
                         Values = values,
-                        Fill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                        Fill = new SolidColorPaint(ChartTheme.Navy),
                         Stroke = null,
                         MaxBarWidth = 50
                     }
@@ -405,23 +442,8 @@ namespace ArchiAI.Views
 
         private static Color CorrColor(double val)
         {
-            // Blue (-1) → White (0) → Red (+1)
-            val = Math.Max(-1, Math.Min(1, val));
-            if (val >= 0)
-            {
-                byte r = 255;
-                byte g = (byte)(255 * (1 - val));
-                byte b = (byte)(255 * (1 - val));
-                return Color.FromRgb(r, g, b);
-            }
-            else
-            {
-                double v = -val;
-                byte r = (byte)(255 * (1 - v));
-                byte g = (byte)(255 * (1 - v));
-                byte b = 255;
-                return Color.FromRgb(r, g, b);
-            }
+            // Brick (-1) → warm white (0) → navy (+1): the shared publication palette.
+            return ChartTheme.Diverging(val);
         }
 
         private static int ParseFolds(string s)
@@ -577,7 +599,7 @@ namespace ArchiAI.Views
                 {
                     Values = values,
                     Fill = null,
-                    Stroke = new SolidColorPaint(SKColor.Parse("#087F73"), 2),
+                    Stroke = new SolidColorPaint(ChartTheme.Navy, 2),
                     GeometrySize = 0,
                     LineSmoothness = 0
                 }
@@ -624,7 +646,7 @@ namespace ArchiAI.Views
                 new ScatterSeries<ObservablePoint>
                 {
                     Values = trainPts,
-                    Fill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                    Fill = new SolidColorPaint(ChartTheme.Navy),
                     GeometrySize = 4,
                     Stroke = null
                 },
@@ -632,7 +654,7 @@ namespace ArchiAI.Views
                 {
                     Values = perfectTrain,
                     Fill = null,
-                    Stroke = new SolidColorPaint(SKColors.OrangeRed, 2),
+                    Stroke = new SolidColorPaint(ChartTheme.Accent, 2),
                     GeometrySize = 0,
                     LineSmoothness = 0
                 }
@@ -656,7 +678,7 @@ namespace ArchiAI.Views
                 new ScatterSeries<ObservablePoint>
                 {
                     Values = testPts,
-                    Fill = new SolidColorPaint(SKColor.Parse("#ff6b6b")),
+                    Fill = new SolidColorPaint(ChartTheme.Accent),
                     GeometrySize = 5,
                     Stroke = null
                 },
@@ -664,7 +686,7 @@ namespace ArchiAI.Views
                 {
                     Values = perfectTest,
                     Fill = null,
-                    Stroke = new SolidColorPaint(SKColors.OrangeRed, 2),
+                    Stroke = new SolidColorPaint(ChartTheme.Accent, 2),
                     GeometrySize = 0,
                     LineSmoothness = 0
                 }
@@ -691,7 +713,7 @@ namespace ArchiAI.Views
                 new ScatterSeries<ObservablePoint>
                 {
                     Values = pts,
-                    Fill = new SolidColorPaint(SKColor.Parse("#5275C5")),
+                    Fill = new SolidColorPaint(ChartTheme.Blue),
                     GeometrySize = 4,
                     Stroke = null
                 },
@@ -727,7 +749,7 @@ namespace ArchiAI.Views
                 new RowSeries<double>
                 {
                     Values = vals,
-                    Fill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                    Fill = new SolidColorPaint(ChartTheme.Navy),
                     Stroke = null,
                     MaxBarWidth = 25
                 }
@@ -942,7 +964,7 @@ namespace ArchiAI.Views
                 new ColumnSeries<double>
                 {
                     Values = vals,
-                    Fill = new SolidColorPaint(SKColor.Parse("#ff6b6b")),
+                    Fill = new SolidColorPaint(ChartTheme.Accent),
                     Stroke = null,
                     MaxBarWidth = 40
                 }
@@ -1297,13 +1319,13 @@ namespace ArchiAI.Views
             new ScatterSeries<ObservablePoint>
             {
                 Values = normalPts, GeometrySize = 4,
-                Fill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                Fill = new SolidColorPaint(ChartTheme.Navy),
                 Stroke = null
             },
             new ScatterSeries<ObservablePoint>
             {
                 Values = anomalyPts, GeometrySize = 7,
-                Fill = new SolidColorPaint(SKColor.Parse("#ff6b6b")),
+                Fill = new SolidColorPaint(ChartTheme.Accent),
                 Stroke = null
             }
                 };
@@ -1402,13 +1424,13 @@ namespace ArchiAI.Views
             new ColumnSeries<double>
             {
                 Values = beforeRange, Name = "Before",
-                Fill = new SolidColorPaint(SKColor.Parse("#A8A29B")),
+                Fill = new SolidColorPaint(ChartTheme.Steel),
                 MaxBarWidth = 20
             },
             new ColumnSeries<double>
             {
                 Values = afterRange, Name = "After",
-                Fill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                Fill = new SolidColorPaint(ChartTheme.Navy),
                 MaxBarWidth = 20
             }
                 };
@@ -1504,7 +1526,7 @@ namespace ArchiAI.Views
             new ColumnSeries<double>
             {
                 Values = evrPercent,
-                Fill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                Fill = new SolidColorPaint(ChartTheme.Navy),
                 Stroke = null, MaxBarWidth = 30
             }
                 };
@@ -1538,15 +1560,15 @@ namespace ArchiAI.Views
             new LineSeries<ObservablePoint>
             {
                 Values = cumPts, Fill = null,
-                Stroke = new SolidColorPaint(SKColor.Parse("#087F73"), 2),
+                Stroke = new SolidColorPaint(ChartTheme.Navy, 2),
                 GeometrySize = 6,
-                GeometryFill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                GeometryFill = new SolidColorPaint(ChartTheme.Navy),
                 LineSmoothness = 0
             },
             new LineSeries<ObservablePoint>
             {
                 Values = threshLine, Fill = null,
-                Stroke = new SolidColorPaint(SKColor.Parse("#ff6b6b"), 1.5f)
+                Stroke = new SolidColorPaint(ChartTheme.Accent, 1.5f)
                 { PathEffect = new LiveChartsCore.SkiaSharpView.Painting.Effects.DashEffect(new float[] { 6, 4 }) },
                 GeometrySize = 0, LineSmoothness = 0
             }
@@ -1577,7 +1599,7 @@ namespace ArchiAI.Views
                 new ScatterSeries<ObservablePoint>
                 {
                     Values = pts, GeometrySize = 4,
-                    Fill = new SolidColorPaint(SKColor.Parse("#5275C5")),
+                    Fill = new SolidColorPaint(ChartTheme.Blue),
                     Stroke = null
                 }
                     };

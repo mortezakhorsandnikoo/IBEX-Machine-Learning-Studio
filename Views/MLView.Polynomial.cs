@@ -41,9 +41,9 @@ namespace ArchiAI.Views
         }
 
         // ---- Theme colors (match the app) ----
-        private static readonly SKColor PolyAccent = SKColor.Parse("#087F73");
-        private static readonly SKColor PolyYellow = SKColor.Parse("#5275C5");
-        private static readonly SKColor PolyRed = SKColor.Parse("#ff6b6b");
+        private static readonly SKColor PolyAccent = ChartTheme.Navy;
+        private static readonly SKColor PolyYellow = ChartTheme.Blue;
+        private static readonly SKColor PolyRed = ChartTheme.Accent;
         private static readonly SKColor PolyText = SKColor.Parse("#334155");
         private static readonly SKColor PolyGrid = SKColor.Parse("#E2E7EF");
 
@@ -181,12 +181,17 @@ namespace ArchiAI.Views
                         $"Full-data R²: {r.TrainR2:0.####}";
                 else
                     PolyMetricsText.Text =
-                        $"Degree: {r.Degree}\n" +
-                        $"R² (test): {r.R2:0.####}\n" +
-                        $"R² (train): {r.TrainR2:0.####}\n" +
-                        $"MSE: {r.MSE:0.####}\n" +
-                        $"RMSE: {r.RMSE:0.####}\n" +
-                        $"MAE: {r.MAE:0.####}";
+                        $"Degree: {r.Degree}\n\n" +
+                        "══════ TRAIN SET ══════\n" +
+                        $"R²:     {r.TrainR2:0.####}\n" +
+                        $"MSE:    {r.TrainMSE:0.####}\n" +
+                        $"RMSE:   {r.TrainRMSE:0.####}\n" +
+                        $"MAE:    {r.TrainMAE:0.####}\n\n" +
+                        "══════ TEST SET ═══════\n" +
+                        $"R²:     {r.R2:0.####}\n" +
+                        $"MSE:    {r.MSE:0.####}\n" +
+                        $"RMSE:   {r.RMSE:0.####}\n" +
+                        $"MAE:    {r.MAE:0.####}";
             }
             if (PolyEquationText != null)
                 PolyEquationText.Text = r.Equation;

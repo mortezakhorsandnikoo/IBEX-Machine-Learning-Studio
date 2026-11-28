@@ -314,8 +314,8 @@ namespace ArchiAI.Views
             double mn = act.Length > 0 ? act.Min() : 0, mx = act.Length > 0 ? act.Max() : 1;
             AdvScatter.Series = new ISeries[]
             {
-                new ScatterSeries<ObservablePoint>{ Values = pts, Fill = new SolidColorPaint(SKColor.Parse("#087F73")), GeometrySize = 5, Stroke = null },
-                new LineSeries<ObservablePoint>{ Values = new[]{ new ObservablePoint(mn,mn), new ObservablePoint(mx,mx)}, Fill=null, Stroke=new SolidColorPaint(SKColors.OrangeRed,2), GeometrySize=0, LineSmoothness=0 }
+                new ScatterSeries<ObservablePoint>{ Values = pts, Fill = new SolidColorPaint(ChartTheme.Navy), GeometrySize = 5, Stroke = null },
+                new LineSeries<ObservablePoint>{ Values = new[]{ new ObservablePoint(mn,mn), new ObservablePoint(mx,mx)}, Fill=null, Stroke=new SolidColorPaint(ChartTheme.Accent,2), GeometrySize=0, LineSmoothness=0 }
             };
             AdvAxes(AdvScatter, "Actual", "Predicted");
         }
@@ -326,7 +326,7 @@ namespace ArchiAI.Views
             double mn = pred.Length > 0 ? pred.Min() : 0, mx = pred.Length > 0 ? pred.Max() : 1;
             AdvResidual.Series = new ISeries[]
             {
-                new ScatterSeries<ObservablePoint>{ Values = pts, Fill = new SolidColorPaint(SKColor.Parse("#5275C5")), GeometrySize = 5, Stroke = null },
+                new ScatterSeries<ObservablePoint>{ Values = pts, Fill = new SolidColorPaint(ChartTheme.Blue), GeometrySize = 5, Stroke = null },
                 new LineSeries<ObservablePoint>{ Values = new[]{ new ObservablePoint(mn,0), new ObservablePoint(mx,0)}, Fill=null, Stroke=new SolidColorPaint(SKColors.Gray,1), GeometrySize=0, LineSmoothness=0 }
             };
             AdvAxes(AdvResidual, "Predicted", "Residual");
@@ -335,8 +335,8 @@ namespace ArchiAI.Views
         {
             AdvLearnChart.Series = new ISeries[]
             {
-                Line(size, tr, "#087F73", "Train"),
-                Line(size, val, "#ff6b6b", "Validation")
+                Line(size, tr, ChartTheme.NavyHex, "Train"),
+                Line(size, val, ChartTheme.AccentHex, "Validation")
             };
             AdvAxes(AdvLearnChart, "Train size", "R²");
         }
@@ -344,8 +344,8 @@ namespace ArchiAI.Views
         {
             AdvValChart.Series = new ISeries[]
             {
-                Line(pv, tr, "#087F73", "Train"),
-                Line(pv, val, "#ff6b6b", "Validation")
+                Line(pv, tr, ChartTheme.NavyHex, "Train"),
+                Line(pv, val, ChartTheme.AccentHex, "Validation")
             };
             AdvAxes(AdvValChart, param ?? "param", "R²");
         }
@@ -378,12 +378,12 @@ namespace ArchiAI.Views
                     double x = (xmin + xmax) / 2;
                     double y = 30 + depth * ((h - 50) / (maxDepth + 1));
                     if (px.HasValue)
-                        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(0x23, 0x35, 0x54)), 1.5), new Point(px.Value, py.Value), new Point(x, y));
+                        dc.DrawLine(new Pen(new SolidColorBrush(ChartTheme.Sequential(0.6)), 1.5), new Point(px.Value, py.Value), new Point(x, y));
                     string label = n.IsLeaf ? $"{n.Value:F2}" : $"x{n.Feature}<{n.Threshold:F2}";
-                    var brush = n.IsLeaf ? new SolidColorBrush(Color.FromRgb(0x64, 0xff, 0xda)) : new SolidColorBrush(Color.FromRgb(0x0f, 0x34, 0x60));
+                    var brush = n.IsLeaf ? new SolidColorBrush(ChartTheme.Sequential(0.12)) : new SolidColorBrush(ChartTheme.Sequential(1));
                     var ft = MkTxt(label, 10, n.IsLeaf ? Brushes.Black : Brushes.White);
                     double bw = ft.Width + 12, bh = ft.Height + 6;
-                    dc.DrawRoundedRectangle(brush, new Pen(new SolidColorBrush(Color.FromRgb(0x23, 0x35, 0x54)), 1), new Rect(x - bw / 2, y - bh / 2, bw, bh), 4, 4);
+                    dc.DrawRoundedRectangle(brush, new Pen(new SolidColorBrush(ChartTheme.Sequential(0.6)), 1), new Rect(x - bw / 2, y - bh / 2, bw, bh), 4, 4);
                     dc.DrawText(ft, new Point(x - ft.Width / 2, y - ft.Height / 2));
                     if (!n.IsLeaf && depth < maxDepth)
                     {
