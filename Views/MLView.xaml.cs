@@ -112,8 +112,8 @@ namespace ArchiAI.Views
             {
                 // Validate before replacing an existing workspace.
                 var loaded = MLDataset.LoadCsv(path);
-                if (loaded.RowCount < 2 || loaded.ColCount < 2)
-                    throw new ArgumentException("Use a CSV with at least two numeric rows and two columns.");
+                if (loaded.RawRows.Length < 2 || loaded.AllHeaders.Length < 2)
+                    throw new ArgumentException("Use a CSV with a header, at least two rows and two columns.");
                 // ===== RESET EVERYTHING =====
                 // A new import replaces the whole workspace: every page is cleared exactly as
                 // if the user had pressed Reset page on each one, so no old results remain.
@@ -125,30 +125,10 @@ namespace ArchiAI.Views
                 _loadedCsvPath = path;
                 TxtFileName.Text = System.IO.Path.GetFileName(path);
 
-                // Fill DataGrid
-                var dt = new DataTable();
-                foreach (var h in _dataset.Headers)
-                    dt.Columns.Add(h);
-                int previewCount = Math.Min(_dataset.RowCount, 500);
-                for (int i = 0; i < previewCount; i++)
-                {
-                    var row = dt.NewRow();
-                    for (int j = 0; j < _dataset.ColCount; j++)
-                        row[j] = _dataset.Rows[i][j].ToString("G6", CultureInfo.InvariantCulture);
-                    dt.Rows.Add(row);
-                }
-                DataPreview.ItemsSource = dt.DefaultView;
-
-                // Dataset info
-                var sb = new StringBuilder();
-                sb.AppendLine($"Rows:       {_dataset.RowCount}");
-                sb.AppendLine($"Columns:    {_dataset.ColCount}");
-                sb.AppendLine($"Features:   {_dataset.ColCount - 1}");
-                sb.AppendLine();
-                sb.AppendLine("Columns:");
-                for (int i = 0; i < _dataset.ColCount; i++)
-                    sb.AppendLine($"  [{i}] {_dataset.Headers[i]}");
-                TxtDataInfo.Text = sb.ToString();
+                // The preview shows the imported file exactly as it is (text columns included) and
+                // never changes afterwards; preprocessing only changes what the models use.
+                ShowOriginalPreview(_dataset);
+                TxtDataInfo.Text = DataInfoText();
 
                 // Fill combo boxes
                 CmbStatCol.Items.Clear();
@@ -158,16 +138,19 @@ namespace ArchiAI.Views
                     CmbStatCol.Items.Add(h);
                     CmbTarget.Items.Add(h);
                 }
-                CmbStatCol.SelectedIndex = 0;
+                CmbStatCol.SelectedIndex = _dataset.ColCount > 0 ? 0 : -1;
                 CmbTarget.SelectedIndex = _dataset.ColCount - 1;
                 FillNormTargetCombo();
+                RefreshColumnTools();
 
                 // Correlation matrix
                 DrawCorrelationMatrix();
 
                 RefreshPolyCombos();
                 RefreshVizCombos();
-                TxtDataStatus.Text = $"Loaded {_dataset.RowCount} rows × {_dataset.ColCount} columns. Choose Prepare data or a modeling task to continue.";
+                TxtDataStatus.Text = _dataset.Quality.IsClean
+                    ? $"Loaded {_dataset.RowCount} rows × {_dataset.ColCount} columns. Choose Prepare data or a modeling task to continue."
+                    : $"Loaded {_dataset.RawRows.Length} rows × {_dataset.AllHeaders.Length} columns. Some columns need attention: see Dataset Info, then fix them in Preprocessing.";
                 return true;
             }
             catch (Exception ex)
@@ -202,7 +185,15 @@ namespace ArchiAI.Views
 
                     if (targetCols.Length == 0) targetCols = null;
                 }
+                RunLabelEncode(targetCols);
+            }
+            catch (Exception ex) { PrepStatus("Encoder error: " + ex.Message); }
+        }
 
+        private void RunLabelEncode(int[] targetCols)
+        {
+            try
+            {
                 var result = PreprocessingEngine.LabelEncode(_loadedCsvPath, targetCols);
 
                 if (result == null)
@@ -258,9 +249,9 @@ namespace ArchiAI.Views
 
                 using (var w = new StreamWriter(encodedPath))
                 {
-                    w.WriteLine(string.Join(",", result.Headers));
+                    w.WriteLine(CsvText.JoinLine(result.Headers));
                     foreach (var row in result.EncodedData)
-                        w.WriteLine(string.Join(",", row));
+                        w.WriteLine(CsvText.JoinLine(row));
                 }
 
                 // Reload dataset
@@ -348,23 +339,31 @@ namespace ArchiAI.Views
 
         private void DrawCorrelationMatrix()
         {
-            if (_dataset == null || DataPreview.ItemsSource == null) return;
-            var ds = DisplayDataset();
-
             CorrCanvas.Children.Clear();
+            if (_dataset == null || DataPreview.ItemsSource == null) return;
+            DrawCorrelationInto(CorrCanvas, CorrCanvas.ActualWidth > 10 ? CorrCanvas.ActualWidth : 340, double.PositiveInfinity, 1.0);
+        }
+
+        // Draws the matrix with square cells that use the available width (and height, when given).
+        // `scale` enlarges the labels for the pop-out window.
+        private void DrawCorrelationInto(Canvas target, double canvasW, double maxH, double scale)
+        {
+            target.Children.Clear();
+            var ds = DisplayDataset();
+            if (ds == null || ds.ColCount == 0 || ds.RowCount < 2) return;
             int n = ds.ColCount;
             var corr = ds.CorrelationMatrix();
 
-            double canvasW = CorrCanvas.ActualWidth > 10 ? CorrCanvas.ActualWidth : 340;
-            double canvasH = Math.Max(200, n * 30 + 40);
-            CorrCanvas.Height = canvasH;
-
-            double labelW = 80;
-            const double legendWidth = 68;
-            double cellW = (canvasW - labelW - legendWidth) / n;
-            double cellH = (canvasH - 30) / n;
-            cellW = Math.Min(cellW, cellH);
-            cellH = cellW;
+            double labelW = 80 * scale;
+            double legendWidth = 68 * scale;
+            double top = 25 * scale;
+            double cell = (canvasW - labelW - legendWidth) / n;
+            if (double.IsFinite(maxH)) cell = Math.Min(cell, (maxH - top - 5) / n);
+            cell = Math.Clamp(cell, 14, 140 * scale);
+            double cellW = cell, cellH = cell;
+            double canvasH = top + n * cellH + 5;
+            target.Height = canvasH;
+            double headerLen = Math.Max(4, cellW / (6 * scale));
 
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())
@@ -372,9 +371,9 @@ namespace ArchiAI.Views
                 // Header labels
                 for (int j = 0; j < n; j++)
                 {
-                    string name = ds.Headers[j].Length > 8
-                        ? ds.Headers[j].Substring(0, 8) : ds.Headers[j];
-                    var ft = MkTxt(name, 9, Brushes.Gray);
+                    string name = ds.Headers[j].Length > headerLen
+                        ? ds.Headers[j].Substring(0, (int)headerLen) : ds.Headers[j];
+                    var ft = MkTxt(name, 9 * scale, Brushes.Gray);
                     dc.DrawText(ft, new Point(labelW + j * cellW + cellW / 2 - ft.Width / 2, 0));
                 }
 
@@ -382,21 +381,22 @@ namespace ArchiAI.Views
                 for (int i = 0; i < n; i++)
                 {
                     // Row label
-                    string name = ds.Headers[i].Length > 10
-                        ? ds.Headers[i].Substring(0, 10) : ds.Headers[i];
-                    var ft = MkTxt(name, 9, Brushes.Gray);
-                    dc.DrawText(ft, new Point(0, 25 + i * cellH + cellH / 2 - ft.Height / 2));
+                    string name = ds.Headers[i].Length > 12
+                        ? ds.Headers[i].Substring(0, 12) : ds.Headers[i];
+                    var ft = MkTxt(name, 9 * scale, Brushes.Gray);
+                    dc.DrawText(ft, new Point(0, top + i * cellH + cellH / 2 - ft.Height / 2));
 
                     // Cells
                     for (int j = 0; j < n; j++)
                     {
                         double val = corr[i, j];
                         Color c = CorrColor(val);
-                        var rect = new Rect(labelW + j * cellW, 25 + i * cellH, cellW - 1, cellH - 1);
+                        var rect = new Rect(labelW + j * cellW, top + i * cellH, cellW - 1, cellH - 1);
                         dc.DrawRectangle(new SolidColorBrush(c), null, rect);
 
                         // Value text
-                        var vtxt = MkTxt(val.ToString("F2"), Math.Clamp(cellW * 0.28, 9, 16),
+                        if (cellW < 22) continue; // too small for readable numbers
+                        var vtxt = MkTxt(val.ToString("F2"), Math.Clamp(cellW * 0.26, 8, 16 * scale),
                             new SolidColorBrush(CorrelationTextColor(c)));
                         dc.DrawText(vtxt, new Point(
                             rect.X + rect.Width / 2 - vtxt.Width / 2,
@@ -404,8 +404,9 @@ namespace ArchiAI.Views
                     }
                 }
                 // Fixed Pearson correlation scale, shared by every dataset and exported with the matrix.
-                double legendX = labelW + n * cellW + 12;
+                double legendX = labelW + n * cellW + 12 * scale;
                 double legendHeight = n * cellH - 1;
+                double fs = 9 * scale;
                 var ribbon = new LinearGradientBrush
                 {
                     StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
@@ -414,16 +415,16 @@ namespace ArchiAI.Views
                 ribbon.GradientStops.Add(new GradientStop(CorrColor(1), 0));
                 ribbon.GradientStops.Add(new GradientStop(CorrColor(0), 0.5));
                 ribbon.GradientStops.Add(new GradientStop(CorrColor(-1), 1));
-                dc.DrawRectangle(ribbon, new Pen(Brushes.LightGray, 0.5), new Rect(legendX, 25, 12, legendHeight));
-                dc.DrawText(MkTxt("r", 10, Brushes.DimGray), new Point(legendX + 3, 0));
-                dc.DrawText(MkTxt("+1 max", 9, Brushes.Black), new Point(legendX + 17, 25));
-                var zeroLabel = MkTxt("0", 9, Brushes.Black);
-                dc.DrawText(zeroLabel, new Point(legendX + 17, 25 + legendHeight / 2 - zeroLabel.Height / 2));
-                var minLabel = MkTxt("−1 min", 9, Brushes.Black);
-                dc.DrawText(minLabel, new Point(legendX + 17, 25 + legendHeight - minLabel.Height));
+                dc.DrawRectangle(ribbon, new Pen(Brushes.LightGray, 0.5), new Rect(legendX, top, 12 * scale, legendHeight));
+                dc.DrawText(MkTxt("r", 10 * scale, Brushes.DimGray), new Point(legendX + 3, 0));
+                dc.DrawText(MkTxt("+1 max", fs, Brushes.Black), new Point(legendX + 17 * scale, top));
+                var zeroLabel = MkTxt("0", fs, Brushes.Black);
+                dc.DrawText(zeroLabel, new Point(legendX + 17 * scale, top + legendHeight / 2 - zeroLabel.Height / 2));
+                var minLabel = MkTxt("−1 min", fs, Brushes.Black);
+                dc.DrawText(minLabel, new Point(legendX + 17 * scale, top + legendHeight - minLabel.Height));
             }
 
-            CorrCanvas.Children.Add(new DrawingVisualHost(dv));
+            target.Children.Add(new DrawingVisualHost(dv));
         }
 
         private void CorrCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => DrawCorrelationMatrix();
@@ -882,20 +883,25 @@ namespace ArchiAI.Views
                     return;
                 }
 
-                var headers = lines[0].Split(',').Select(h => h.Trim().Trim('"')).ToArray();
+                var headers = CsvText.SplitLine(lines[0]).Select(h => h.Trim('"')).ToArray();
                 int colCount = headers.Length;
                 var missingPerCol = new int[colCount];
                 var missingRows = new List<int>();
                 int totalMissing = 0;
+                var parsed = lines.Skip(1).Select(l => CsvText.SplitLine(l, colCount)).ToList();
+                // Text columns (addresses, names...) are not missing values: they are listed in
+                // "Text & problem columns" where they can be removed or encoded.
+                bool[] textCols = CsvText.DetectTextColumns(parsed, colCount);
 
                 for (int i = 1; i < lines.Length; i++)
                 {
-                    var values = lines[i].Split(',');
+                    var values = parsed[i - 1];
                     bool rowHasMissing = false;
 
                     for (int j = 0; j < colCount; j++)
                     {
-                        string val = j < values.Length ? values[j].Trim() : "";
+                        if (textCols[j]) continue;
+                        string val = values[j];
                         bool isMissing = string.IsNullOrWhiteSpace(val) ||
                                          val.Equals("NaN", StringComparison.OrdinalIgnoreCase) ||
                                          val.Equals("NA", StringComparison.OrdinalIgnoreCase) ||
@@ -1019,27 +1025,12 @@ namespace ArchiAI.Views
 
                 if (lines.Length < 2) { PrepStatus("No data to clean."); return; }
 
-                var headers = lines[0].Split(',').Select(h => h.Trim().Trim('"')).ToArray();
+                var headers = CsvText.SplitLine(lines[0]).Select(h => h.Trim('"')).ToArray();
                 int colCount = headers.Length;
 
-                // Parse all data rows
-                var data = new List<string[]>();
-                for (int i = 1; i < lines.Length; i++)
-                {
-                    var vals = lines[i].Split(',').Select(v => v.Trim()).ToArray();
-                    // Pad if row is shorter
-                    if (vals.Length < colCount)
-                    {
-                        var padded = new string[colCount];
-                        Array.Copy(vals, padded, vals.Length);
-                        for (int j = vals.Length; j < colCount; j++) padded[j] = "";
-                        data.Add(padded);
-                    }
-                    else
-                    {
-                        data.Add(vals.Take(colCount).ToArray());
-                    }
-                }
+                // Parse all data rows (short rows are padded with empty cells)
+                var data = lines.Skip(1).Select(l => CsvText.SplitLine(l, colCount)).ToList();
+                bool[] textCols = CsvText.DetectTextColumns(data, colCount);
 
                 // Compute column stats from valid numeric values
                 var colValues = new List<double>[colCount];
@@ -1095,7 +1086,7 @@ namespace ArchiAI.Views
 
                     for (int j = 0; j < colCount; j++)
                     {
-                        if (IsMissing(row[j]))
+                        if (!textCols[j] && IsMissing(row[j]))
                         {
                             hasMissing = true;
                             if (method == MissingValueMethod.RemoveRow) break;
@@ -1130,9 +1121,9 @@ namespace ArchiAI.Views
 
                 using (var w = new StreamWriter(cleanPath))
                 {
-                    w.WriteLine(string.Join(",", headers));
+                    w.WriteLine(CsvText.JoinLine(headers));
                     foreach (var row in cleaned)
-                        w.WriteLine(string.Join(",", row));
+                        w.WriteLine(CsvText.JoinLine(row));
                 }
 
                 // Reload dataset
@@ -1666,19 +1657,9 @@ namespace ArchiAI.Views
             RefreshVizCombos();
             ClearClusterDiagnostics(); // elbow/dendrogram describe the previous data
 
-            var display = DisplayDataset(); // original values, even after normalization
-            var dt = new DataTable();
-            foreach (var h in display.Headers) dt.Columns.Add(h);
-            int previewCount = Math.Min(display.RowCount, 500);
-            for (int i = 0; i < previewCount; i++)
-            {
-                var row = dt.NewRow();
-                for (int j = 0; j < display.ColCount; j++)
-                    row[j] = display.Rows[i][j].ToString("G6", CultureInfo.InvariantCulture);
-                dt.Rows.Add(row);
-            }
-            DataPreview.ItemsSource = dt.DefaultView;
+            // The Data page grid keeps showing the originally imported file (see ShowOriginalPreview).
             FillNormTargetCombo();
+            RefreshColumnTools();
 
             // Update combos
             CmbStatCol.Items.Clear();
@@ -1691,8 +1672,7 @@ namespace ArchiAI.Views
             if (CmbStatCol.Items.Count > 0) CmbStatCol.SelectedIndex = 0;
             if (CmbTarget.Items.Count > 0) CmbTarget.SelectedIndex = _dataset.ColCount - 1;
 
-            TxtDataInfo.Text = $"Rows: {_dataset.RowCount}\nColumns: {_dataset.ColCount}" +
-                (HasNormalizationStep ? "\n\nShowing original values. Models train on the normalized features." : "");
+            TxtDataInfo.Text = DataInfoText();
             DrawCorrelationMatrix();
         }
 

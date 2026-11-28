@@ -14,7 +14,7 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="1.45*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
-                        <TextBlock Text="YOUR NEXT DISCOVERY STARTS HERE" FontSize="10" FontWeight="SemiBold" Foreground="#7ED9CB"/>
+                        <TextBlock Text="YOUR NEXT DISCOVERY STARTS HERE" FontSize="10" FontWeight="SemiBold" Foreground="#9DB0CF"/>
                         <TextBlock Text="Make sense of data.&#10;Build with confidence." FontSize="34" FontWeight="SemiBold" Foreground="White" Margin="0,16,0,14" TextWrapping="Wrap"/>
                         <TextBlock Text="A focused workspace for exploring datasets, training models and understanding every result." FontSize="14" Foreground="#B8C8DA" TextWrapping="Wrap" LineHeight="23" MaxWidth="490" HorizontalAlignment="Left"/>
 
@@ -23,7 +23,7 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Image x:Name="CoverLogo" Source="/IBEX.MLStudio;component/Assets/ibex.png" Width="270" Height="195" Stretch="Uniform" AutomationProperties.Name="IBEX logo"/>
                         <TextBlock Text="IBEX" FontSize="32" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" Margin="0,8,0,4"/>
-                        <TextBlock Text="MACHINE LEARNING STUDIO" FontSize="10" Foreground="#7ED9CB" HorizontalAlignment="Center"/>
+                        <TextBlock Text="MACHINE LEARNING STUDIO" FontSize="10" Foreground="#9DB0CF" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -33,10 +33,10 @@
             <UniformGrid Columns="3">
                 <Button Style="{StaticResource TaskCard}" Margin="0,0,12,0" Tag="2" Click="Task_Click">
                     <StackPanel>
-                        <TextBlock Text="01 / PREDICT" Foreground="#087F73" FontSize="10" FontWeight="Bold"/>
+                        <TextBlock Text="01 / PREDICT" Foreground="#22345A" FontSize="10" FontWeight="Bold"/>
                         <TextBlock Text="Regression" FontSize="19" FontWeight="SemiBold" Foreground="#172B45" Margin="0,12,0,8"/>
                         <TextBlock Text="Model continuous outcomes with linear, polynomial and ensemble methods." Foreground="#64748B" TextWrapping="Wrap" LineHeight="21"/>
-                        <TextBlock Text="Explore regression  →" Foreground="#087F73" FontWeight="SemiBold" Margin="0,18,0,0"/>
+                        <TextBlock Text="Explore regression  →" Foreground="#22345A" FontWeight="SemiBold" Margin="0,18,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource TaskCard}" Margin="0,0,12,0" Tag="3" Click="Task_Click">
@@ -49,10 +49,10 @@
                 </Button>
                 <Button Style="{StaticResource TaskCard}" Tag="4" Click="Task_Click">
                     <StackPanel>
-                        <TextBlock Text="03 / DISCOVER" Foreground="#A56825" FontSize="10" FontWeight="Bold"/>
+                        <TextBlock Text="03 / DISCOVER" Foreground="#A8432A" FontSize="10" FontWeight="Bold"/>
                         <TextBlock Text="Clustering" FontSize="19" FontWeight="SemiBold" Foreground="#172B45" Margin="0,12,0,8"/>
                         <TextBlock Text="Find natural groups and uncover patterns without predefined labels." Foreground="#64748B" TextWrapping="Wrap" LineHeight="21"/>
-                        <TextBlock Text="Explore clustering  →" Foreground="#A56825" FontWeight="SemiBold" Margin="0,18,0,0"/>
+                        <TextBlock Text="Explore clustering  →" Foreground="#A8432A" FontWeight="SemiBold" Margin="0,18,0,0"/>
                     </StackPanel>
                 </Button>
             </UniformGrid>
@@ -60,11 +60,11 @@
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="24,0,0,0" FontSize="13">
                         <Hyperlink NavigateUri="https://ko-fi.com/mortezakhorsand" RequestNavigate="Support_RequestNavigate"
-                                   Foreground="#087F73" ToolTip="Support IBEX on Ko-fi (opens in your browser)">Buy me a coffee ↗</Hyperlink>
+                                   Foreground="#22345A" ToolTip="Support IBEX on Ko-fi (opens in your browser)">Buy me a coffee ↗</Hyperlink>
                     </TextBlock>
                 <StackPanel>
                     <TextBlock Text="Designed by: Morteza Khorsand Nikoo" FontWeight="SemiBold" Foreground="#172B45" FontSize="15" TextWrapping="Wrap"/>
-                    <TextBlock Text="morteza.khorsandnikoo@uibk.ac.at" Foreground="#087F73" FontSize="13" Margin="0,7,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="morteza.khorsandnikoo@uibk.ac.at" Foreground="#22345A" FontSize="13" Margin="0,7,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
                 </DockPanel>
             </Border>

@@ -28,8 +28,9 @@ namespace ArchiAI.Views
                 bool scatter = ScatterCharts.Contains(chart.Name);
                 double ratio = scatter ? ScatterRatio : ChartRatio;
                 double maxHeight = Math.Max(design * (scatter ? 1.3 : 1.5), scatter ? 380 : 320);
+                // Keep the default Stretch alignment: WPF centres a stretched element once MaxWidth
+                // limits it, while Center would size the chart to its (zero) desired width.
                 chart.MaxWidth = maxHeight * ratio;
-                chart.HorizontalAlignment = HorizontalAlignment.Center;
                 chart.SizeChanged += (_, e) =>
                 {
                     if (!e.WidthChanged || e.NewSize.Width < 10) return;

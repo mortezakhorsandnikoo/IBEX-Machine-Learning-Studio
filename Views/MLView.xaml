@@ -36,7 +36,7 @@
                                 </ToggleButton.Background>
                             </ToggleButton>
                             <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
-                                  Data="M0,0 L10,0 L5,6 Z" Fill="#087F73"/>
+                                  Data="M0,0 L10,0 L5,6 Z" Fill="#22345A"/>
                             <ContentPresenter Margin="10,0,26,0" VerticalAlignment="Center" HorizontalAlignment="Left"
                                               Content="{TemplateBinding SelectionBoxItem}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
@@ -69,10 +69,10 @@
         <!-- Persistent actions on every workspace page; advanced formatting stays optional. -->
         <StackPanel Grid.Row="0" Margin="16,10,16,6">
             <WrapPanel>
-                <Button x:Name="SavePageButton" Content="Save page image" Click="MlSavePage_Click" Background="White" Foreground="#087F73" Padding="12,8" Margin="0,0,8,4"/>
-                <Button x:Name="SaveChartsButton" Content="Save charts / images" Click="MlSaveDiagrams_Click" Background="White" Foreground="#087F73" Padding="12,8" Margin="0,0,8,4"/>
-                <Button x:Name="SaveTablesButton" Content="Save tables (CSV)" Click="MlSaveTables_Click" Background="White" Foreground="#087F73" Padding="12,8" Margin="0,0,8,4"/>
-                <Button x:Name="ResetPageButton" Content="Reset page" Click="ResetPage_Click" Background="White" Foreground="#087F73" Padding="12,8" Margin="0,0,16,4"/>
+                <Button x:Name="SavePageButton" Content="Save page image" Click="MlSavePage_Click" Background="White" Foreground="#22345A" Padding="12,8" Margin="0,0,8,4"/>
+                <Button x:Name="SaveChartsButton" Content="Save charts / images" Click="MlSaveDiagrams_Click" Background="White" Foreground="#22345A" Padding="12,8" Margin="0,0,8,4"/>
+                <Button x:Name="SaveTablesButton" Content="Save tables (CSV)" Click="MlSaveTables_Click" Background="White" Foreground="#22345A" Padding="12,8" Margin="0,0,8,4"/>
+                <Button x:Name="ResetPageButton" Content="Reset page" Click="ResetPage_Click" Background="White" Foreground="#22345A" Padding="12,8" Margin="0,0,16,4"/>
                 <TextBlock x:Name="ExportStatus" VerticalAlignment="Center" Foreground="#64748B" TextWrapping="Wrap"/>
             </WrapPanel>
             <Expander Header="Export formatting" Foreground="#64748B" Margin="0,4,0,0">
@@ -107,7 +107,7 @@
                 <!-- Top bar -->
                 <StackPanel Orientation="Horizontal" Margin="10">
                     <Button x:Name="ImportDatasetButton" Content="Import dataset" Click="LoadCsv_Click"
-                            Background="#087F73" Foreground="White" FontWeight="SemiBold" Padding="16,10"
+                            Background="#22345A" Foreground="White" FontWeight="SemiBold" Padding="16,10"
                             ToolTip="Load a CSV or Parquet dataset"/>
                     <TextBlock x:Name="TxtFileName" Text="Import a CSV or Parquet file to get started."
                                Foreground="#64748B" VerticalAlignment="Center"
@@ -139,7 +139,7 @@
                                 <DataGrid.ColumnHeaderStyle>
                                     <Style TargetType="DataGridColumnHeader">
                                         <Setter Property="Background" Value="#E2E7EF"/>
-                                        <Setter Property="Foreground" Value="#087F73"/>
+                                        <Setter Property="Foreground" Value="#22345A"/>
                                         <Setter Property="Padding" Value="8,5"/>
                                         <Setter Property="FontWeight" Value="Bold"/>
                                         <Setter Property="BorderBrush" Value="#F4F6FA"/>
@@ -155,7 +155,7 @@
                             <!-- Dataset Info -->
                             <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock Text="Dataset Info" Foreground="#087F73"
+                                    <TextBlock Text="Dataset Info" Foreground="#22345A"
                                                FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
                                     <TextBlock x:Name="TxtDataInfo" Foreground="#172B45"
                                                FontSize="13" TextWrapping="Wrap"
@@ -165,7 +165,7 @@
                             <!-- Column Statistics -->
                             <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock Text="Column Statistics" Foreground="#087F73"
+                                    <TextBlock Text="Column Statistics" Foreground="#22345A"
                                                FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                     <ComboBox x:Name="CmbStatCol" Background="#F1F5F9" Foreground="#172B45"
                                               FontSize="13" Padding="8,5"
@@ -178,7 +178,7 @@
                             <!-- Histogram -->
                             <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock Text="Histogram" Foreground="#087F73"
+                                    <TextBlock Text="Histogram" Foreground="#22345A"
                                                FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                     <lvc:CartesianChart x:Name="HistChart" Height="180"/>
                                 </StackPanel>
@@ -186,9 +186,15 @@
                             <!-- Correlation Matrix -->
                             <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock Text="Correlation Matrix" Foreground="#087F73"
-                                               FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                    <Canvas x:Name="CorrCanvas" Height="300"
+                                    <DockPanel Margin="5,0,0,5">
+                                        <Button DockPanel.Dock="Right" Content="Enlarge" Click="CorrEnlarge_Click"
+                                                Background="#E9EEF6" Foreground="#22345A" Padding="10,3" BorderThickness="0" Cursor="Hand"
+                                                ToolTip="Open the correlation matrix in a large, resizable window (you can also click the matrix)"/>
+                                        <TextBlock Text="Correlation Matrix" Foreground="#22345A"
+                                                   FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <Canvas x:Name="CorrCanvas" Height="300" Cursor="Hand" MouseLeftButtonUp="CorrCanvas_Click"
+                                            ToolTip="Click to enlarge"
                                             Background="#FFFFFF" ClipToBounds="True" SizeChanged="CorrCanvas_SizeChanged"/>
                                 </StackPanel>
                             </Border>
@@ -197,7 +203,7 @@
                 </Grid>
                 <!-- Status -->
                 <Border Grid.Row="2" Background="#FFFFFF" Padding="10,5">
-                    <TextBlock x:Name="TxtDataStatus" Text="Ready" Foreground="#087F73" FontSize="12"/>
+                    <TextBlock x:Name="TxtDataStatus" Text="Ready" Foreground="#22345A" FontSize="12"/>
                 </Border>
             </Grid>
         </TabItem>
@@ -211,10 +217,29 @@
                 <!-- LEFT: Controls -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
+                        <!-- TEXT & PROBLEM COLUMNS -->
+                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text=" Text &amp; problem columns" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock x:Name="TxtColumnTools" Text="Load a dataset to check its columns."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <ListBox x:Name="LstPrepColumns" SelectionMode="Multiple" MaxHeight="200"
+                                   Background="#F1F5F9" Foreground="#172B45" BorderBrush="#E2E7EF" FontSize="12" Margin="0,0,0,8"
+                                   ToolTip="Click columns to select them, then remove or encode them. The Data page keeps showing the original file."/>
+                                <Button Content="▶ Remove selected columns" Click="RemoveColumns_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand" Margin="0,0,0,6"/>
+                                <Button Content="▶ Encode selected text columns as numbers" Click="EncodeColumns_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand"
+                                ToolTip="Label encoding: each distinct text value gets a number (alphabetical order)."/>
+                            </StackPanel>
+                        </Border>
                         <!-- DESCRIBE -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Describe" Foreground="#087F73"
+                                <TextBlock Text=" Describe" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock Text="Computes full descriptive statistics for every column."
                                    Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -226,7 +251,7 @@
                         <!-- MISSING VALUES -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Missing Values" Foreground="#087F73"
+                                <TextBlock Text=" Missing Values" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <Button Content="▶ Detect Missing" Click="DetectMissing_Click"
                                 Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
@@ -248,7 +273,7 @@
                         <!-- ANOMALY DETECTION -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Anomaly Detection" Foreground="#087F73"
+                                <TextBlock Text=" Anomaly Detection" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock Text="Gaussian (Mahalanobis)" Foreground="#64748B" FontSize="11"
                                    Margin="0,0,0,5"/>
@@ -266,7 +291,7 @@
                         <!-- NORMALIZE -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Normalize" Foreground="#087F73"
+                                <TextBlock Text=" Normalize" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <ComboBox x:Name="CmbNormMethod" Background="#F1F5F9" Foreground="#172B45"
                                   FontSize="12" Padding="8,5" Margin="0,3,0,8" SelectedIndex="0">
@@ -287,7 +312,7 @@
                         <!-- LABEL ENCODER -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Label Encoder" Foreground="#087F73"
+                                <TextBlock Text=" Label Encoder" Foreground="#22345A"
                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock Text="Converts categorical (text) columns to numeric values. Auto-detects non-numeric columns or specify manually."
                    Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -304,7 +329,7 @@
                         <!-- PCA -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" PCA" Foreground="#087F73"
+                                <TextBlock Text=" PCA" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock Text="Mode:" Foreground="#172B45" FontSize="12"/>
                                 <ComboBox x:Name="CmbPcaMode" Background="#F1F5F9" Foreground="#172B45"
@@ -327,7 +352,7 @@
                         </Border>
                         <!-- Status -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15">
-                            <TextBlock x:Name="TxtPrepStatus" Foreground="#087F73" FontSize="12"
+                            <TextBlock x:Name="TxtPrepStatus" Foreground="#22345A" FontSize="12"
                                TextWrapping="Wrap" Text="Load data in Data tab first."/>
                         </Border>
                     </StackPanel>
@@ -339,7 +364,7 @@
                         <Border x:Name="DescribeBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Descriptive Statistics" Foreground="#087F73"
+                                <TextBlock Text="Descriptive Statistics" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <DataGrid x:Name="DescribeGrid"
                                   Background="#FFFFFF" Foreground="#172B45"
@@ -351,7 +376,7 @@
                                     <DataGrid.ColumnHeaderStyle>
                                         <Style TargetType="DataGridColumnHeader">
                                             <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#087F73"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
                                             <Setter Property="Padding" Value="8,4"/>
                                             <Setter Property="FontWeight" Value="Bold"/>
                                             <Setter Property="FontSize" Value="11"/>
@@ -366,7 +391,7 @@
                         <Border x:Name="MissingBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Missing Value Report" Foreground="#087F73"
+                                <TextBlock Text="Missing Value Report" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtMissingReport" Foreground="#172B45"
                                    FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
@@ -376,7 +401,7 @@
                         <Border x:Name="MissingChartBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Missing Values Per Column" Foreground="#087F73"
+                                <TextBlock Text="Missing Values Per Column" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="MissingChart" Height="200"/>
                             </StackPanel>
@@ -385,7 +410,7 @@
                         <Border x:Name="AnomalyBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Anomaly Detection Results" Foreground="#087F73"
+                                <TextBlock Text="Anomaly Detection Results" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtAnomalyReport" Foreground="#172B45"
                                    FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
@@ -395,7 +420,7 @@
                         <Border x:Name="AnomalyChartBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Mahalanobis Distance Distribution" Foreground="#087F73"
+                                <TextBlock Text="Mahalanobis Distance Distribution" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="AnomalyChart" Height="220"/>
                             </StackPanel>
@@ -404,7 +429,7 @@
                         <Border x:Name="NormalizeBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock x:Name="TxtNormTitle" Text="Normalized Data" Foreground="#087F73"
+                                <TextBlock x:Name="TxtNormTitle" Text="Normalized Data" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <DataGrid x:Name="NormalizeGrid"
                                   Background="#FFFFFF" Foreground="#172B45"
@@ -416,7 +441,7 @@
                                     <DataGrid.ColumnHeaderStyle>
                                         <Style TargetType="DataGridColumnHeader">
                                             <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#087F73"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
                                             <Setter Property="Padding" Value="8,4"/>
                                             <Setter Property="FontWeight" Value="Bold"/>
                                             <Setter Property="BorderBrush" Value="#F4F6FA"/>
@@ -430,7 +455,7 @@
                         <Border x:Name="NormChartBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Before vs After (Column Ranges)" Foreground="#087F73"
+                                <TextBlock Text="Before vs After (Column Ranges)" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="NormChart" Height="220"/>
                             </StackPanel>
@@ -439,7 +464,7 @@
                         <Border x:Name="EncoderBorder" Background="#FFFFFF" CornerRadius="8"
         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text=" Label Encoding Results" Foreground="#087F73"
+                                <TextBlock Text=" Label Encoding Results" Foreground="#22345A"
                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtEncoderReport" Foreground="#172B45"
                    FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
@@ -449,7 +474,7 @@
                         <Border x:Name="EncoderPreviewBorder" Background="#FFFFFF" CornerRadius="8"
         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Encoded Data Preview" Foreground="#087F73"
+                                <TextBlock Text="Encoded Data Preview" Foreground="#22345A"
                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <DataGrid x:Name="EncoderGrid"
                   Background="#FFFFFF" Foreground="#172B45"
@@ -461,7 +486,7 @@
                                     <DataGrid.ColumnHeaderStyle>
                                         <Style TargetType="DataGridColumnHeader">
                                             <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#087F73"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
                                             <Setter Property="Padding" Value="8,4"/>
                                             <Setter Property="FontWeight" Value="Bold"/>
                                             <Setter Property="FontSize" Value="11"/>
@@ -476,7 +501,7 @@
                         <Border x:Name="PcaBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="PCA Results" Foreground="#087F73"
+                                <TextBlock Text="PCA Results" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtPcaReport" Foreground="#172B45"
                                    FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
@@ -486,7 +511,7 @@
                         <Border x:Name="PcaScreeBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Scree Plot (Explained Variance)" Foreground="#087F73"
+                                <TextBlock Text="Scree Plot (Explained Variance)" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="ScreeChart" Height="220"/>
                             </StackPanel>
@@ -495,7 +520,7 @@
                         <Border x:Name="PcaCumBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Cumulative Variance" Foreground="#087F73"
+                                <TextBlock Text="Cumulative Variance" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="CumVarChart" Height="220"/>
                             </StackPanel>
@@ -504,7 +529,7 @@
                         <Border x:Name="PcaScatterBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="2D PCA Projection" Foreground="#087F73"
+                                <TextBlock Text="2D PCA Projection" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="PcaScatterChart" Height="280"/>
                             </StackPanel>
@@ -523,7 +548,7 @@
                 <!-- Algorithm selector bar -->
                 <Border Grid.Row="0" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="10,10,10,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="Algorithm:" Foreground="#087F73" FontWeight="Bold"
+                        <TextBlock Text="Algorithm:" Foreground="#22345A" FontWeight="Bold"
                                    VerticalAlignment="Center" Margin="4,0,10,0" FontSize="14"/>
                         <ComboBox x:Name="CmbRegAlgo" Width="240" Height="30"
                                   Background="#F1F5F9" Foreground="#172B45"
@@ -555,7 +580,7 @@
                             <StackPanel Margin="10">
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="Parameters" Foreground="#087F73"
+                                        <TextBlock Text="Parameters" Foreground="#22345A"
                                                    FontSize="18" FontWeight="Bold" Margin="0,0,0,15"/>
                                         <TextBlock Text="Target Column" Foreground="#172B45" FontSize="13"/>
                                         <ComboBox x:Name="CmbTarget" Background="#F1F5F9" Foreground="#172B45"
@@ -591,7 +616,7 @@
                                                  Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                                  BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                         <Button Content="Train model" Click="Train_Click"
-                                                Background="#087F73" Foreground="#F4F6FA" FontWeight="Bold"
+                                                Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                                 FontSize="15" Padding="10,12" BorderThickness="0"
                                                 Cursor="Hand"/>
                                     </StackPanel>
@@ -599,7 +624,7 @@
                                 <!-- Results Summary (read-only TextBox = selectable/copyable) -->
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="Results" Foreground="#087F73"
+                                        <TextBlock Text="Results" Foreground="#22345A"
                                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
                                         <TextBox x:Name="TxtResults" Foreground="#172B45"
                                                  FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"
@@ -611,7 +636,7 @@
                                 <!-- Weights (read-only TextBox = selectable/copyable) -->
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15">
                                     <StackPanel>
-                                        <TextBlock Text="Model Weights" Foreground="#087F73"
+                                        <TextBlock Text="Model Weights" Foreground="#22345A"
                                                    FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
                                         <TextBox x:Name="TxtWeights" Foreground="#172B45"
                                                  FontSize="11" FontFamily="Consolas" TextWrapping="Wrap"
@@ -621,11 +646,11 @@
                                 </Border>
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,10,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="Predict (enter feature values)" Foreground="#087F73"
+                                        <TextBlock Text="Predict (enter feature values)" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
                                         <StackPanel x:Name="LinPredictInputs"/>
                                         <Button Content="Predict" Click="LinPredict_Click"
-                                        Background="#E2E7EF" Foreground="#087F73"
+                                        Background="#E2E7EF" Foreground="#22345A"
                                         Height="32" Margin="0,10,0,6" FontWeight="Bold"/>
                                         <StackPanel Orientation="Horizontal">
                                             <Button Content="Save Model" Click="SaveLinModel_Click"
@@ -648,7 +673,7 @@
                                 <!-- Cost History -->
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="Cost History (Loss Curve)" Foreground="#087F73"
+                                        <TextBlock Text="Cost History (Loss Curve)" Foreground="#22345A"
                                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                         <lvc:CartesianChart x:Name="CostChart" Height="220"/>
                                     </StackPanel>
@@ -661,7 +686,7 @@
                                     </Grid.ColumnDefinitions>
                                     <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
                                         <StackPanel>
-                                            <TextBlock Text="Train: Actual vs Predicted" Foreground="#087F73"
+                                            <TextBlock Text="Train: Actual vs Predicted" Foreground="#22345A"
                                                        FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
                                             <lvc:CartesianChart x:Name="TrainScatter" Height="250"/>
                                         </StackPanel>
@@ -669,7 +694,7 @@
                                     <Border Grid.Column="1" Background="#FFFFFF" CornerRadius="8"
                                             Padding="10" Margin="5,0,0,0">
                                         <StackPanel>
-                                            <TextBlock Text="Test: Actual vs Predicted" Foreground="#087F73"
+                                            <TextBlock Text="Test: Actual vs Predicted" Foreground="#22345A"
                                                        FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
                                             <lvc:CartesianChart x:Name="TestScatter" Height="250"/>
                                         </StackPanel>
@@ -678,7 +703,7 @@
                                 <!-- Residuals -->
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="Residual Plot (Test Set)" Foreground="#087F73"
+                                        <TextBlock Text="Residual Plot (Test Set)" Foreground="#22345A"
                                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                         <lvc:CartesianChart x:Name="ResidualChart" Height="220"/>
                                     </StackPanel>
@@ -686,7 +711,7 @@
                                 <!-- Feature Importance -->
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
                                     <StackPanel>
-                                        <TextBlock Text="Feature Importance (|Weight|)" Foreground="#087F73"
+                                        <TextBlock Text="Feature Importance (|Weight|)" Foreground="#22345A"
                                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                         <lvc:CartesianChart x:Name="ImportanceChart" Height="200"/>
                                     </StackPanel>
@@ -705,7 +730,7 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="10">
                                 <StackPanel>
-                                    <TextBlock Text="Polynomial Regression" Foreground="#087F73"
+                                    <TextBlock Text="Polynomial Regression" Foreground="#22345A"
                                                FontSize="18" FontWeight="Bold" Margin="0,0,0,15"/>
                                     <TextBlock Text="Target Column" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="PolyTargetCombo" Background="#F1F5F9" Foreground="#172B45"
@@ -734,25 +759,25 @@
                                             TickFrequency="0.05" IsSnapToTickEnabled="True"
                                             ValueChanged="PolySplit_Changed" Margin="0,0,0,15"/>
                                     <Button Content="Train model" Click="PolyTrain_Click"
-                                            Background="#087F73" Foreground="#F4F6FA" FontWeight="Bold"
+                                            Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                             FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
-                                    <TextBlock Text="Metrics" Foreground="#087F73" FontWeight="Bold"
+                                    <TextBlock Text="Metrics" Foreground="#22345A" FontWeight="Bold"
                                                FontSize="14" Margin="0,18,0,4"/>
                                     <TextBox x:Name="PolyMetricsText" Foreground="#172B45"
                                              FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"
                                              IsReadOnly="True" IsTabStop="False" BorderThickness="0"
                                              Background="Transparent" Cursor="IBeam"/>
-                                    <TextBlock Text="Equation" Foreground="#087F73" FontWeight="Bold"
+                                    <TextBlock Text="Equation" Foreground="#22345A" FontWeight="Bold"
                                                FontSize="14" Margin="0,14,0,4"/>
                                     <TextBox x:Name="PolyEquationText" Foreground="#172B45"
                                              FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"
                                              IsReadOnly="True" IsTabStop="False" BorderThickness="0"
                                              Background="Transparent" Cursor="IBeam"/>
-                                    <TextBlock Text="Predict (enter feature values)" Foreground="#087F73"
+                                    <TextBlock Text="Predict (enter feature values)" Foreground="#22345A"
                                                FontSize="14" FontWeight="Bold" Margin="0,18,0,8"/>
                                     <StackPanel x:Name="PolyPredictInputs"/>
                                     <Button Content="Predict" Click="PolyPredict_Click"
-                                            Background="#E2E7EF" Foreground="#087F73"
+                                            Background="#E2E7EF" Foreground="#22345A"
                                             Height="32" Margin="0,10,0,6" FontWeight="Bold"/>
                                     <StackPanel Orientation="Horizontal">
                                         <Button Content="Save Model" Click="SavePolyModel_Click"
@@ -770,8 +795,8 @@
                         <!-- Each chart has a bounded plot area; the results scroll on smaller windows. -->
                         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="10">
-                                <Border Background="#E5F3F0" CornerRadius="8" Padding="16" Margin="4,0,4,10">
-                                    <TextBlock x:Name="PolyChartStatus" Text="Ready to explore. Load a dataset, select a target and train your model to reveal the charts." TextWrapping="Wrap" Foreground="#087F73"/>
+                                <Border Background="#E9EEF6" CornerRadius="8" Padding="16" Margin="4,0,4,10">
+                                    <TextBlock x:Name="PolyChartStatus" Text="Ready to explore. Load a dataset, select a target and train your model to reveal the charts." TextWrapping="Wrap" Foreground="#22345A"/>
                                 </Border>
                                 <local:CrossValidationTable x:Name="PolyCvTable"/>
                                 <Grid x:Name="PolyChartGrid">
@@ -787,7 +812,7 @@
                                     <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
                                             <TextBlock Text="Actual vs predicted" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="PolyScatterCaption" Text="Teal: train · Blue: test · Dashed: ideal" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
+                                            <TextBlock x:Name="PolyScatterCaption" Text="Navy: train · Blue: test · Dashed: ideal" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyScatterChart" Height="240"/>
                                         </StackPanel>
                                     </Border>
@@ -819,10 +844,10 @@
                             <StackPanel Margin="10">
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="Advanced Regression" Foreground="#087F73" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+                                        <TextBlock Text="Advanced Regression" Foreground="#22345A" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
                                         <TextBlock Text="Target Column" Foreground="#172B45" FontSize="13"/>
                                         <ComboBox x:Name="CmbAdvTarget" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"/>
-                                        <TextBlock Text="Hyperparameters" Foreground="#087F73" FontWeight="Bold" FontSize="13" Margin="0,4,0,4"/>
+                                        <TextBlock Text="Hyperparameters" Foreground="#22345A" FontWeight="Bold" FontSize="13" Margin="0,4,0,4"/>
                                         <StackPanel x:Name="AdvHyperPanel"/>
                                         <TextBlock Text="Train/Test Split" Foreground="#172B45" FontSize="13" Margin="0,10,0,0"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,3,0,10">
@@ -833,21 +858,21 @@
                                         <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtAdvFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
-                                        <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#087F73" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
-                                        <ProgressBar x:Name="AdvProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#087F73"/>
+                                        <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
+                                        <ProgressBar x:Name="AdvProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#22345A"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="Metrics" Foreground="#087F73" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Metrics" Foreground="#22345A" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                         <TextBox x:Name="TxtAdvResults" Foreground="#172B45" FontSize="12" FontFamily="Consolas" TextWrapping="Wrap" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent" Cursor="IBeam" Text="Train a model to see results."/>
                                     </StackPanel>
                                 </Border>
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15">
                                     <StackPanel>
-                                        <TextBlock Text="Predict (enter feature values)" Foreground="#087F73" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Predict (enter feature values)" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
                                         <StackPanel x:Name="AdvPredictInputs"/>
-                                        <Button Content="Predict" Click="AdvPredict_Click" Background="#E2E7EF" Foreground="#087F73" Height="32" Margin="0,10,0,6" FontWeight="Bold"/>
+                                        <Button Content="Predict" Click="AdvPredict_Click" Background="#E2E7EF" Foreground="#22345A" Height="32" Margin="0,10,0,6" FontWeight="Bold"/>
                                         <StackPanel Orientation="Horizontal">
                                             <Button Content="Save Model" Click="AdvSaveModel_Click" Background="#F1F5F9" Foreground="#172B45" Height="28" Padding="10,0" Margin="0,0,6,6"/>
                                             <Button Content=" Load Model" Click="AdvLoadModel_Click" Background="#F1F5F9" Foreground="#172B45" Height="28" Padding="10,0" Margin="0,0,0,6"/>
@@ -863,23 +888,23 @@
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
-                                        <StackPanel><TextBlock Text="Actual vs Predicted (Test)" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvScatter" Height="240"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Actual vs Predicted (Test)" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvScatter" Height="240"/></StackPanel>
                                     </Border>
                                     <Border Grid.Column="1" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="5,0,0,0">
-                                        <StackPanel><TextBlock Text="Residuals (Test)" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvResidual" Height="240"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Residuals (Test)" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvResidual" Height="240"/></StackPanel>
                                     </Border>
                                 </Grid>
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
-                                        <StackPanel><TextBlock Text="Learning Curve (R² vs train size)" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvLearnChart" Height="240"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Learning Curve (R² vs train size)" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvLearnChart" Height="240"/></StackPanel>
                                     </Border>
                                     <Border Grid.Column="1" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="5,0,0,0">
-                                        <StackPanel><TextBlock Text="Validation Curve (R² vs hyperparameter)" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvValChart" Height="240"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Validation Curve (R² vs hyperparameter)" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><lvc:CartesianChart x:Name="AdvValChart" Height="240"/></StackPanel>
                                     </Border>
                                 </Grid>
                                 <Border x:Name="AdvTreeBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Visibility="Collapsed">
-                                    <StackPanel><TextBlock Text="Tree Branching Diagram (first tree)" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><Canvas x:Name="AdvTreeCanvas" Height="360" Background="#FFFFFF" ClipToBounds="True"/></StackPanel>
+                                    <StackPanel><TextBlock Text="Tree Branching Diagram (first tree)" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/><Canvas x:Name="AdvTreeCanvas" Height="360" Background="#FFFFFF" ClipToBounds="True"/></StackPanel>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
@@ -899,7 +924,7 @@
                     <StackPanel Margin="10">
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Classification" Foreground="#087F73"
+                                <TextBlock Text="Classification" Foreground="#22345A"
                                            FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
                                 <TextBlock Text="Algorithm" Foreground="#172B45" FontSize="13"/>
                                 <ComboBox x:Name="CmbClsAlgo" Background="#F1F5F9" Foreground="#172B45"
@@ -986,13 +1011,13 @@
                                          Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                          BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
-                                        Background="#087F73" Foreground="#F4F6FA" FontWeight="Bold"
+                                        Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                         FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Results" Foreground="#087F73"
+                                <TextBlock Text="Results" Foreground="#22345A"
                                            FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBox x:Name="TxtClsResults" Foreground="#172B45"
                                          FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"
@@ -1003,11 +1028,11 @@
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15">
                             <StackPanel>
-                                <TextBlock Text="Predict (enter feature values)" Foreground="#087F73"
+                                <TextBlock Text="Predict (enter feature values)" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <StackPanel x:Name="ClsPredictInputs"/>
                                 <Button Content="Predict" Click="ClsPredict_Click"
-                                        Background="#E2E7EF" Foreground="#087F73"
+                                        Background="#E2E7EF" Foreground="#22345A"
                                         Height="32" Margin="0,10,0,6" FontWeight="Bold"/>
                                 <StackPanel Orientation="Horizontal">
                                     <Button Content="Save Model" Click="ClsSaveModel_Click" Background="#F1F5F9" Foreground="#172B45" Height="28" Padding="10,0" Margin="0,0,6,6"/>
@@ -1025,7 +1050,7 @@
                         <local:CrossValidationTable x:Name="ClsCvTable"/>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Confusion Matrix (Test Set)" Foreground="#087F73"
+                                <TextBlock Text="Confusion Matrix (Test Set)" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <Canvas x:Name="ClsConfCanvas" Height="320"
                                         Background="#FFFFFF" ClipToBounds="True"/>
@@ -1033,14 +1058,14 @@
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Per-Class F1 Score" Foreground="#087F73"
+                                <TextBlock Text="Per-Class F1 Score" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="ClsF1Chart" Height="240"/>
                             </StackPanel>
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
                             <StackPanel>
-                                <TextBlock Text="Per-Class Metrics" Foreground="#087F73"
+                                <TextBlock Text="Per-Class Metrics" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <DataGrid x:Name="ClsMetricsGrid"
                                           Background="#FFFFFF" Foreground="#172B45"
@@ -1052,7 +1077,7 @@
                                     <DataGrid.ColumnHeaderStyle>
                                         <Style TargetType="DataGridColumnHeader">
                                             <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#087F73"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
                                             <Setter Property="Padding" Value="8,4"/>
                                             <Setter Property="FontWeight" Value="Bold"/>
                                             <Setter Property="BorderBrush" Value="#F4F6FA"/>
@@ -1077,7 +1102,7 @@
                     <StackPanel Margin="10">
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Clustering" Foreground="#087F73" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+                                <TextBlock Text="Clustering" Foreground="#22345A" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
                                 <TextBlock Text="Algorithm" Foreground="#172B45" FontSize="13"/>
                                 <ComboBox x:Name="CmbClustAlgo" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="0" SelectionChanged="ClustAlgo_Changed">
                                     <ComboBoxItem Content="K-Means"/>
@@ -1097,12 +1122,12 @@
                                 <StackPanel x:Name="ClustElbowParams">
                                     <TextBlock Text="Step 1 · Elbow method: largest k to test" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="TxtElbowMaxK" Text="10" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,6"/>
-                                    <Button x:Name="BtnClustElbow" Content="📈  Show elbow method" Click="ClustElbow_Click" Background="#E2E7EF" Foreground="#087F73" FontWeight="Bold" Padding="10,8" BorderThickness="0" Cursor="Hand" Margin="0,0,0,10"/>
+                                    <Button x:Name="BtnClustElbow" Content="📈  Show elbow method" Click="ClustElbow_Click" Background="#E2E7EF" Foreground="#22345A" FontWeight="Bold" Padding="10,8" BorderThickness="0" Cursor="Hand" Margin="0,0,0,10"/>
                                 </StackPanel>
                                 <!-- Step 1 for Hierarchical: dendrogram -->
                                 <StackPanel x:Name="ClustDendroParams" Visibility="Collapsed">
                                     <TextBlock Text="Step 1 · View the hierarchy" Foreground="#172B45" FontSize="13"/>
-                                    <Button x:Name="BtnClustDendro" Content="🌳  Show dendrogram" Click="ClustDendrogram_Click" Background="#E2E7EF" Foreground="#087F73" FontWeight="Bold" Padding="10,8" BorderThickness="0" Cursor="Hand" Margin="0,3,0,10"/>
+                                    <Button x:Name="BtnClustDendro" Content="🌳  Show dendrogram" Click="ClustDendrogram_Click" Background="#E2E7EF" Foreground="#22345A" FontWeight="Bold" Padding="10,8" BorderThickness="0" Cursor="Hand" Margin="0,3,0,10"/>
                                 </StackPanel>
                                 <!-- K based (KMeans/Hierarchical/Fuzzy) -->
                                 <StackPanel x:Name="ClustKParams">
@@ -1124,21 +1149,21 @@
                                     <TextBlock Text="Min Points" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="TxtClustMinPts" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                 </StackPanel>
-                                <Button x:Name="BtnClustRun" Content="▶  RUN CLUSTERING" Click="ClustRun_Click" Background="#087F73" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand" Margin="0,6,0,0"/>
-                                <ProgressBar x:Name="ClustProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#087F73"/>
+                                <Button x:Name="BtnClustRun" Content="▶  RUN CLUSTERING" Click="ClustRun_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand" Margin="0,6,0,0"/>
+                                <ProgressBar x:Name="ClustProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#22345A"/>
                             </StackPanel>
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Results" Foreground="#087F73" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Results" Foreground="#22345A" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBox x:Name="TxtClustResults" Foreground="#172B45" FontSize="12" FontFamily="Consolas" TextWrapping="Wrap" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent" Cursor="IBeam" Text="Run clustering to see results."/>
                             </StackPanel>
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15">
                             <StackPanel>
-                                <TextBlock Text="Assign a point to a cluster" Foreground="#087F73" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Assign a point to a cluster" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <StackPanel x:Name="ClustPredictInputs"/>
-                                <Button Content="Assign" Click="ClustPredict_Click" Background="#E2E7EF" Foreground="#087F73" Height="32" Margin="0,10,0,6" FontWeight="Bold"/>
+                                <Button Content="Assign" Click="ClustPredict_Click" Background="#E2E7EF" Foreground="#22345A" Height="32" Margin="0,10,0,6" FontWeight="Bold"/>
                                 <TextBlock x:Name="ClustPredictResult" Foreground="#172B45" FontSize="14" FontWeight="Bold" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
@@ -1148,14 +1173,14 @@
                     <StackPanel Margin="10">
                         <Border x:Name="ClustElbowBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Elbow method · within-cluster sum of squares (WCSS) by k" Foreground="#087F73" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock Text="Elbow method · within-cluster sum of squares (WCSS) by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
                                 <TextBlock x:Name="TxtElbowInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5" Text="Click ‘Show elbow method’ to plot WCSS for each k."/>
                                 <lvc:CartesianChart x:Name="ClustElbowChart" Height="300"/>
                             </StackPanel>
                         </Border>
                         <Border x:Name="ClustDendroBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Dendrogram · hierarchical merge tree" Foreground="#087F73" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock Text="Dendrogram · hierarchical merge tree" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
                                 <TextBlock x:Name="TxtDendroInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5" Text="Click at a height to cut the tree. Every branch crossing the red line becomes one cluster."/>
                                 <Canvas x:Name="ClustDendroCanvas" Height="360" Background="White" ClipToBounds="True" Cursor="Cross"
                                         MouseLeftButtonDown="ClustDendro_MouseDown" SizeChanged="ClustDendro_SizeChanged"/>
@@ -1163,7 +1188,7 @@
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
                             <StackPanel>
-                                <TextBlock Text="Clusters (PC1 vs PC2)" Foreground="#087F73" FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                <TextBlock Text="Clusters (PC1 vs PC2)" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="ClustScatter" Height="460"/>
                             </StackPanel>
                         </Border>
@@ -1179,16 +1204,16 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="10">
-                    <TextBlock Text="Model Comparison" Foreground="#087F73" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBlock Text="Model Comparison" Foreground="#22345A" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
                     <Button Content=" Refresh" Click="CompareRefresh_Click" Background="#E2E7EF" Foreground="#172B45" Padding="12,6" Margin="20,0,0,0" BorderThickness="0" Cursor="Hand"/>
-                    <Button Content=" Clear History" Click="CompareClear_Click" Background="#E2E7EF" Foreground="#ff6b6b" Padding="12,6" Margin="8,0,0,0" BorderThickness="0" Cursor="Hand"/>
+                    <Button Content=" Clear History" Click="CompareClear_Click" Background="#E2E7EF" Foreground="#A8432A" Padding="12,6" Margin="8,0,0,0" BorderThickness="0" Cursor="Hand"/>
                     <TextBlock x:Name="TxtCompareInfo" Text="" Foreground="#64748B" VerticalAlignment="Center" Margin="15,0,0,0"/>
                 </StackPanel>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="All runs (this session)" Foreground="#087F73" FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                <TextBlock Text="All runs (this session)" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <DataGrid x:Name="CompareGrid" Background="#FFFFFF" Foreground="#172B45"
                                           RowBackground="#FFFFFF" AlternatingRowBackground="#F1F5F9"
                                           GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
@@ -1197,7 +1222,7 @@
                                     <DataGrid.ColumnHeaderStyle>
                                         <Style TargetType="DataGridColumnHeader">
                                             <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#087F73"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
                                             <Setter Property="Padding" Value="8,4"/>
                                             <Setter Property="FontWeight" Value="Bold"/>
                                             <Setter Property="BorderBrush" Value="#F4F6FA"/>
@@ -1211,20 +1236,20 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
                                 <StackPanel>
-                                    <TextBlock Text="Regression — R² (higher = better)" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
+                                    <TextBlock Text="Regression — R² (higher = better)" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
                                     <lvc:CartesianChart x:Name="CompareRegChart" Height="260"/>
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="1" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="5,0,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Regression — RMSE (lower = better)" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
+                                    <TextBlock Text="Regression — RMSE (lower = better)" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
                                     <lvc:CartesianChart x:Name="CompareRmseChart" Height="260"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
                             <StackPanel>
-                                <TextBlock Text="Classification — Accuracy % &amp; Macro-F1" Foreground="#087F73" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
+                                <TextBlock Text="Classification — Accuracy % &amp; Macro-F1" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="CompareClsChart" Height="260"/>
                             </StackPanel>
                         </Border>
@@ -1243,7 +1268,7 @@
                     <!-- Left: controls -->
                     <Border Grid.Column="0" Background="#FFFFFF" CornerRadius="8" Padding="14" Margin="0,0,10,0">
                         <StackPanel>
-                            <TextBlock Text="Chart Builder" Foreground="#087F73"
+                            <TextBlock Text="Chart Builder" Foreground="#22345A"
                                FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
                             <TextBlock Text="Chart type" Foreground="#172B45" Margin="0,4"/>
                             <ComboBox x:Name="VizChartTypeCombo" Height="28" SelectedIndex="0" SelectionChanged="VizChartType_Changed"
@@ -1264,9 +1289,9 @@
                             <TextBox x:Name="VizRowBox" Text="0" Height="26"
                                      Background="#F1F5F9" Foreground="#172B45" BorderBrush="#E2E7EF"/>
                             <Button Content="Plot" Click="VizPlot_Click"
-                            Background="#E2E7EF" Foreground="#087F73"
+                            Background="#E2E7EF" Foreground="#22345A"
                             Height="34" Margin="0,16,0,0" FontWeight="Bold"/>
-                            <Button x:Name="VizSortButton" Content="Sort X: min → max" Click="VizSort_Click" Background="#E5F3F0" Foreground="#087F73" Padding="8,9" Margin="0,8,0,0" ToolTip="Sort plotted rows by X, keeping each Y and Y2 paired with its original X. Click again to restore source order."/>
+                            <Button x:Name="VizSortButton" Content="Sort X: min → max" Click="VizSort_Click" Background="#E9EEF6" Foreground="#22345A" Padding="8,9" Margin="0,8,0,0" ToolTip="Sort plotted rows by X, keeping each Y and Y2 paired with its original X. Click again to restore source order."/>
                             <TextBlock x:Name="VizStatus" Foreground="#172B45"
                                TextWrapping="Wrap" Margin="0,14,0,0"/>
                         </StackPanel>

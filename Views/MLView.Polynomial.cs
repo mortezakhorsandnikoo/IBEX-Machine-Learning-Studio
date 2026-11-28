@@ -146,7 +146,7 @@ namespace ArchiAI.Views
                 foreach (var chart in new[] { PolyCostChart, PolyScatterChart, PolyResidualChart, PolyImportanceChart })
                     chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
                 BuildPolyPredictInputs(pipeline);
-                PolyScatterCaption.Text = useCV ? "Teal: all-data fit · Dashed: ideal" : "Teal: train · Blue: test · Dashed: ideal";
+                PolyScatterCaption.Text = useCV ? "Navy: all-data fit · Dashed: ideal" : "Navy: train · Blue: test · Dashed: ideal";
                 PolyChartStatus.Text = useCV
                     ? $"{cv.K}-fold validation complete. Metrics summarize held-out folds; charts show the final fit on all data."
                     : $"Training complete · {result.TrainActual.Length} training rows · {result.TestActual.Length} test rows. Scroll to inspect all four charts.";

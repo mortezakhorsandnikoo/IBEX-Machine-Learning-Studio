@@ -12,9 +12,9 @@
     <Color x:Key="AxPanelColor">#FFFFFFFF</Color>
     <Color x:Key="AxRaisedColor">#FFF1F5F9</Color>
     <Color x:Key="AxHairlineColor">#FFE2E7EF</Color>
-    <Color x:Key="AxCopperColor">#FF087F73</Color>
-    <Color x:Key="AxCopperBrightColor">#FF14988A</Color>
-    <Color x:Key="AxCopperDeepColor">#FF05665D</Color>
+    <Color x:Key="AxCopperColor">#FF22345A</Color>
+    <Color x:Key="AxCopperBrightColor">#FF3A5487</Color>
+    <Color x:Key="AxCopperDeepColor">#FF17243F</Color>
     <Color x:Key="AxOnCopperColor">#FFFFFFFF</Color>
     <Color x:Key="AxTextColor">#FF172B45</Color>
     <Color x:Key="AxTextMutedColor">#FF64748B</Color>

@@ -13,45 +13,91 @@ namespace ArchiAI.ML
         public int RowCount => Rows.Length;
         public int ColCount => Headers.Length;
 
-        // Parsed raw strings for preview
+        // Every imported row (including text columns) exactly as it appears in the file, for the
+        // Data page preview. Rows whose field count does not match the header are left out.
         public string[][] RawRows { get; private set; }
+        public string[] AllHeaders { get; private set; }
+        // Position of each numeric column (Headers[i]) inside AllHeaders / RawRows.
+        public int[] SourceIndex { get; private set; }
+        public DataQualityReport Quality { get; private set; }
 
         public static MLDataset LoadCsv(string path)
         {
             var lines = File.ReadAllLines(path).Where(l => !string.IsNullOrWhiteSpace(l)).ToArray();
             if (lines.Length < 2) throw new Exception("CSV must have header + at least 1 data row.");
 
-            var ds = new MLDataset();
-            ds.Headers = lines[0].Split(',').Select(h => h.Trim().Trim('"')).ToArray();
-
-            var rows = new List<double[]>();
+            var allHeaders = CsvText.SplitLine(lines[0]).Select(h => h.Trim('"')).ToArray();
+            int width = allHeaders.Length;
             var rawRows = new List<string[]>();
-
+            var rawLine = new List<int>();          // 1-based data-row number of each kept row
+            var badShapeRows = new List<int>();
             for (int i = 1; i < lines.Length; i++)
             {
-                var parts = lines[i].Split(',');
-                if (parts.Length != ds.Headers.Length) continue;
+                var parts = CsvText.SplitLine(lines[i]);
+                if (parts.Length != width) { badShapeRows.Add(i); continue; }
+                rawRows.Add(parts);
+                rawLine.Add(i);
+            }
 
-                rawRows.Add(parts.Select(p => p.Trim()).ToArray());
+            // Text columns (addresses, names, categories...) are kept for the preview and for
+            // Prepare data, but only numeric columns go to the models.
+            bool[] isText = CsvText.DetectTextColumns(rawRows, width);
+            var numeric = Enumerable.Range(0, width).Where(j => !isText[j]).ToArray();
 
-                var nums = new double[parts.Length];
+            var quality = new DataQualityReport
+            {
+                TotalRows = lines.Length - 1,
+                BadShapeRows = badShapeRows.ToArray(),
+                TextColumns = Enumerable.Range(0, width).Where(j => isText[j]).ToArray(),
+                Columns = allHeaders.Select((h, j) => new ColumnIssue { Index = j, Name = h, IsText = isText[j] }).ToArray()
+            };
+
+            var rows = new List<double[]>();
+            for (int r = 0; r < rawRows.Count; r++)
+            {
+                var raw = rawRows[r];
+                var nums = new double[numeric.Length];
                 bool ok = true;
-                for (int j = 0; j < parts.Length; j++)
+                for (int k = 0; k < numeric.Length; k++)
                 {
-                    if (!double.TryParse(parts[j].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out nums[j]))
-                    { ok = false; break; }
+                    string v = raw[numeric[k]];
+                    if (double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out nums[k])) continue;
+                    ok = false;
+                    var issue = quality.Columns[numeric[k]];
+                    if (CsvText.IsMissingToken(v)) issue.MissingCount++;
+                    else
+                    {
+                        issue.NonNumericCount++;
+                        if (issue.ExampleRows.Count < 5) issue.ExampleRows.Add(rawLine[r]);
+                        issue.ExampleValue ??= v;
+                    }
                 }
                 if (ok) rows.Add(nums);
             }
+            foreach (int j in quality.TextColumns)
+                quality.Columns[j].ExampleValue = rawRows.Select(r => r[j]).FirstOrDefault(v => !CsvText.IsMissingToken(v));
+            quality.UsableRows = rows.Count;
 
-            ds.Rows = rows.ToArray();
-            ds.RawRows = rawRows.ToArray();
-            return ds;
+            return new MLDataset
+            {
+                Headers = numeric.Select(j => allHeaders[j]).ToArray(),
+                Rows = rows.ToArray(),
+                RawRows = rawRows.ToArray(),
+                AllHeaders = allHeaders,
+                SourceIndex = numeric,
+                Quality = quality
+            };
         }
 
-        // Builds an in-memory dataset (used for display copies such as de-normalized previews).
-        public static MLDataset FromRows(string[] headers, double[][] rows, string[][] rawRows = null) =>
-            new MLDataset { Headers = headers.ToArray(), Rows = rows, RawRows = rawRows };
+        // Builds an in-memory dataset (used for display copies such as de-normalized previews);
+        // raw rows and the quality report are shared with `source` when given.
+        public static MLDataset FromRows(string[] headers, double[][] rows, MLDataset source = null) =>
+            new MLDataset
+            {
+                Headers = headers.ToArray(), Rows = rows,
+                RawRows = source?.RawRows, AllHeaders = source?.AllHeaders,
+                SourceIndex = source?.SourceIndex, Quality = source?.Quality
+            };
 
         public double[] GetColumn(int col)
         {
@@ -123,9 +169,10 @@ namespace ArchiAI.ML
         public int MissingCount(int col)
         {
             // Count from raw data
-            if (RawRows == null) return 0;
-            return RawRows.Count(r => string.IsNullOrWhiteSpace(r[col]) ||
-                !double.TryParse(r[col], NumberStyles.Any, CultureInfo.InvariantCulture, out _));
+            if (RawRows == null || SourceIndex == null || col >= SourceIndex.Length) return 0;
+            int src = SourceIndex[col];
+            return RawRows.Count(r => string.IsNullOrWhiteSpace(r[src]) ||
+                !double.TryParse(r[src], NumberStyles.Any, CultureInfo.InvariantCulture, out _));
         }
 
         // ============ CORRELATION MATRIX ============
@@ -188,5 +235,28 @@ namespace ArchiAI.ML
             if (lo == hi) return sorted[lo];
             return sorted[lo] + (idx - lo) * (sorted[hi] - sorted[lo]);
         }
+    }
+
+    // What the import found: text columns, non-numeric or missing cells, and malformed rows.
+    public class DataQualityReport
+    {
+        public int TotalRows { get; set; }
+        public int UsableRows { get; set; }
+        public int[] BadShapeRows { get; set; } = Array.Empty<int>();
+        public int[] TextColumns { get; set; } = Array.Empty<int>();
+        public ColumnIssue[] Columns { get; set; } = Array.Empty<ColumnIssue>();
+        public bool IsClean => BadShapeRows.Length == 0 && TextColumns.Length == 0 &&
+                               Columns.All(c => c.NonNumericCount == 0 && c.MissingCount == 0);
+    }
+
+    public class ColumnIssue
+    {
+        public int Index { get; set; }
+        public string Name { get; set; }
+        public bool IsText { get; set; }
+        public int NonNumericCount { get; set; }
+        public int MissingCount { get; set; }
+        public List<int> ExampleRows { get; } = new();   // 1-based data-row numbers
+        public string ExampleValue { get; set; }
     }
 }

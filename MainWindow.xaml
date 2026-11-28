@@ -23,7 +23,7 @@
                                 <Setter Property="Foreground" Value="#FFFFFF"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#61D4C3"/><Setter TargetName="Tile" Property="BorderThickness" Value="1"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#9DB0CF"/><Setter TargetName="Tile" Property="BorderThickness" Value="1"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -36,19 +36,19 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="26,30,20,28">
                     <TextBlock Text="IBEX" FontSize="32" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock Text="MACHINE LEARNING STUDIO" FontSize="9" Foreground="#7ED9CB" Margin="1,5,0,0"/>
+                    <TextBlock Text="MACHINE LEARNING STUDIO" FontSize="9" Foreground="#9DB0CF" Margin="1,5,0,0"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
                     <RadioButton x:Name="HelpNav" Content="Help and user guide" Tag="7" GroupName="Navigation" Style="{StaticResource NavigationItem}" Click="Navigate_Click"/>
-                    <Button x:Name="CheatSheetButton" Click="CheatSheet_Click" Margin="12,3" Padding="14,10" Foreground="#8BEBDA" Background="#1C2F43" Cursor="Hand" HorizontalContentAlignment="Left" ToolTip="Open the illustrated PDF directly. Press Ctrl+P in your PDF reader to print." AutomationProperties.Name="ML cheat sheet - open PDF to print">
+                    <Button x:Name="CheatSheetButton" Click="CheatSheet_Click" Margin="12,3" Padding="14,10" Foreground="#9DB0CF" Background="#1C2F43" Cursor="Hand" HorizontalContentAlignment="Left" ToolTip="Open the illustrated PDF directly. Press Ctrl+P in your PDF reader to print." AutomationProperties.Name="ML cheat sheet - open PDF to print">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="CheatTile" Background="{TemplateBinding Background}" BorderBrush="#387B74" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                <Border x:Name="CheatTile" Background="{TemplateBinding Background}" BorderBrush="#5B7DB1" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
                                     <ContentPresenter/>
                                 </Border>
                                 <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CheatTile" Property="Background" Value="#284D53"/></Trigger>
-                                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="CheatTile" Property="BorderBrush" Value="#8BEBDA"/><Setter TargetName="CheatTile" Property="BorderThickness" Value="2"/></Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CheatTile" Property="Background" Value="#2B4268"/></Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="CheatTile" Property="BorderBrush" Value="#9DB0CF"/><Setter TargetName="CheatTile" Property="BorderThickness" Value="2"/></Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
@@ -59,7 +59,7 @@
                     </Button>
                     <StackPanel Margin="26,16,20,24">
                     <Border Background="#1C2F43" CornerRadius="6" Padding="10,7" HorizontalAlignment="Left">
-                        <TextBlock Text="LOCAL WORKSPACE" FontSize="10" Foreground="#7ED9CB"/>
+                        <TextBlock Text="LOCAL WORKSPACE" FontSize="10" Foreground="#9DB0CF"/>
                     </Border>
                     <TextBlock Text="Explore. Train. Understand." Foreground="#889AB4" FontSize="11" Margin="0,10,0,0"/>
                     </StackPanel>
@@ -84,8 +84,8 @@
             <Grid.RowDefinitions><RowDefinition Height="88"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Border Background="White" BorderBrush="#E2E7EF" BorderThickness="0,0,0,1" Padding="28,16">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Help · F1" Click="Help_Click" Foreground="#087F73" Background="White" BorderBrush="#D9E5E2" Padding="12,7" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    <Button DockPanel.Dock="Right" x:Name="ZoomResetButton" Content="100%" Click="ZoomReset_Click" Foreground="#64748B" Background="White" BorderBrush="#D9E5E2" Padding="10,7" VerticalAlignment="Center" Margin="12,0,0,0"
+                    <Button DockPanel.Dock="Right" Content="Help · F1" Click="Help_Click" Foreground="#22345A" Background="White" BorderBrush="#D3DCEA" Padding="12,7" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <Button DockPanel.Dock="Right" x:Name="ZoomResetButton" Content="100%" Click="ZoomReset_Click" Foreground="#64748B" Background="White" BorderBrush="#D3DCEA" Padding="10,7" VerticalAlignment="Center" Margin="12,0,0,0"
                             ToolTip="Page zoom. Ctrl + mouse wheel (or Ctrl + plus / minus) zooms; click or press Ctrl + 0 to reset."/>
                     <StackPanel>
                         <TextBlock x:Name="SectionTitle" Text="Welcome to your studio" FontSize="22" FontWeight="SemiBold" Foreground="#172B45"/>

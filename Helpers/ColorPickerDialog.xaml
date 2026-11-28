@@ -57,7 +57,7 @@
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,0,0">
                 <Button Content="OK" Width="80" Height="32" Margin="0,0,10,0"
-                        Background="#64ffda" Foreground="#0a192f" BorderThickness="0"
+                        Background="#A8432A" Foreground="White" BorderThickness="0"
                         FontWeight="Bold" FontSize="14" Click="Ok" IsDefault="True" Cursor="Hand"/>
                 <Button Content="Cancel" Width="80" Height="32"
                         Background="#233554" Foreground="#1F2430" BorderThickness="0"

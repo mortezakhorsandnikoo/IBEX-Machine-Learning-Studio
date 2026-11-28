@@ -103,7 +103,7 @@ namespace ArchiAI.ML
             DateTime t => t.ToString("s", CultureInfo.InvariantCulture),
             DateTimeOffset t => t.ToString("s", CultureInfo.InvariantCulture),
             IFormattable n => n.ToString(null, CultureInfo.InvariantCulture),
-            _ => Clean(value.ToString())
+            _ => CsvText.Quote(value.ToString()?.Replace('\r', ' ').Replace('\n', ' ').Trim())
         };
 
         private static string Clean(string text) => (text ?? "").Replace(',', ' ').Replace('"', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();

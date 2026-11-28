@@ -375,26 +375,11 @@ namespace ArchiAI.ML
 
             if (lines.Length < 2) return null;
 
-            var headers = lines[0].Split(',').Select(h => h.Trim().Trim('"')).ToArray();
+            var headers = CsvText.SplitLine(lines[0]).Select(h => h.Trim('"')).ToArray();
             int colCount = headers.Length;
 
-            // Parse data
-            var data = new List<string[]>();
-            for (int i = 1; i < lines.Length; i++)
-            {
-                var vals = lines[i].Split(',').Select(v => v.Trim().Trim('"')).ToArray();
-                if (vals.Length < colCount)
-                {
-                    var padded = new string[colCount];
-                    Array.Copy(vals, padded, vals.Length);
-                    for (int j = vals.Length; j < colCount; j++) padded[j] = "";
-                    data.Add(padded);
-                }
-                else
-                {
-                    data.Add(vals.Take(colCount).ToArray());
-                }
-            }
+            // Parse data (quoted fields may contain commas; short rows are padded)
+            var data = lines.Skip(1).Select(l => CsvText.SplitLine(l, colCount)).ToList();
 
             // Detect which columns are categorical (non-numeric)
             var categoricalCols = new List<int>();
