@@ -42,6 +42,10 @@ namespace ArchiAI.Views
         }
 
         // Diverging scale for correlations: brick (−1) → warm white (0) → navy (+1).
+        // Tooltip value for bar charts. LiveCharts would otherwise look the value up in the category
+        // labels (value 3 -> 4th feature name, values beyond the list -> nothing).
+        public static string Tip(double value) => value.ToString("G4", System.Globalization.CultureInfo.InvariantCulture);
+
         public static Color Diverging(double value)
         {
             value = Math.Clamp(value, -1, 1);

@@ -49,11 +49,11 @@ namespace ArchiAI.Views
             // regression charts
             var reg = runs.Where(r => r.Task == "Regression").ToList();
             var regLabels = reg.Select((r, i) => $"{i + 1}.{r.Algorithm}").ToList();
-            CompareRegChart.Series = new ISeries[] { new ColumnSeries<double> { Values = reg.Select(r => double.IsNaN(r.R2) ? 0 : r.R2).ToList(), Fill = new SolidColorPaint(ChartTheme.Navy), Stroke = null, MaxBarWidth = 40 } };
+            CompareRegChart.Series = new ISeries[] { new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Values = reg.Select(r => double.IsNaN(r.R2) ? 0 : r.R2).ToList(), Fill = new SolidColorPaint(ChartTheme.Navy), Stroke = null, MaxBarWidth = 40 } };
             CompareRegChart.XAxes = new Axis[] { new Axis { Labels = regLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareRegChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
 
-            CompareRmseChart.Series = new ISeries[] { new ColumnSeries<double> { Values = reg.Select(r => double.IsNaN(r.RMSE) ? 0 : r.RMSE).ToList(), Fill = new SolidColorPaint(ChartTheme.Accent), Stroke = null, MaxBarWidth = 40 } };
+            CompareRmseChart.Series = new ISeries[] { new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Values = reg.Select(r => double.IsNaN(r.RMSE) ? 0 : r.RMSE).ToList(), Fill = new SolidColorPaint(ChartTheme.Accent), Stroke = null, MaxBarWidth = 40 } };
             CompareRmseChart.XAxes = new Axis[] { new Axis { Labels = regLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareRmseChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
 
@@ -62,8 +62,8 @@ namespace ArchiAI.Views
             var clsLabels = cls.Select((r, i) => $"{i + 1}.{r.Algorithm}").ToList();
             CompareClsChart.Series = new ISeries[]
             {
-                new ColumnSeries<double> { Name = "Accuracy%", Values = cls.Select(r => double.IsNaN(r.Accuracy) ? 0 : r.Accuracy).ToList(), Fill = new SolidColorPaint(ChartTheme.Navy), MaxBarWidth = 24 },
-                new ColumnSeries<double> { Name = "MacroF1×100", Values = cls.Select(r => double.IsNaN(r.MacroF1) ? 0 : r.MacroF1 * 100).ToList(), Fill = new SolidColorPaint(ChartTheme.Blue), MaxBarWidth = 24 }
+                new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Name = "Accuracy%", Values = cls.Select(r => double.IsNaN(r.Accuracy) ? 0 : r.Accuracy).ToList(), Fill = new SolidColorPaint(ChartTheme.Navy), MaxBarWidth = 24 },
+                new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Name = "MacroF1×100", Values = cls.Select(r => double.IsNaN(r.MacroF1) ? 0 : r.MacroF1 * 100).ToList(), Fill = new SolidColorPaint(ChartTheme.Blue), MaxBarWidth = 24 }
             };
             CompareClsChart.XAxes = new Axis[] { new Axis { Labels = clsLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareClsChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, MinLimit = 0, MaxLimit = 105 } };

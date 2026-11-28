@@ -193,6 +193,7 @@ namespace ArchiAI.Views
             {
                 new ColumnSeries<double>
                 {
+                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                     Values = vals, Name = _dataset.Headers[YCol],
                     Fill = new SolidColorPaint(VizPalette[0])
                 }

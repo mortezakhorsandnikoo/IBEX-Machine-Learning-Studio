@@ -306,6 +306,7 @@ namespace ArchiAI.Views
                 {
                     new ColumnSeries<double>
                     {
+                        YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                         Values = values,
                         Fill = new SolidColorPaint(ChartTheme.Navy),
                         Stroke = null,
@@ -749,6 +750,7 @@ namespace ArchiAI.Views
             {
                 new RowSeries<double>
                 {
+                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                     Values = vals,
                     Fill = new SolidColorPaint(ChartTheme.Navy),
                     Stroke = null,
@@ -760,6 +762,7 @@ namespace ArchiAI.Views
                 new Axis
                 {
                     Labels = names,
+                    MinStep = 1, ForceStepToMin = true,   // show every feature name
                     LabelsPaint = new SolidColorPaint(SKColors.Gray),
                     TextSize = 11
                 }
@@ -969,6 +972,7 @@ namespace ArchiAI.Views
                     {
                 new ColumnSeries<double>
                 {
+                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                     Values = vals,
                     Fill = new SolidColorPaint(ChartTheme.Accent),
                     Stroke = null,
@@ -1414,12 +1418,14 @@ namespace ArchiAI.Views
                 {
             new ColumnSeries<double>
             {
+                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                 Values = beforeRange, Name = "Before",
                 Fill = new SolidColorPaint(ChartTheme.Steel),
                 MaxBarWidth = 20
             },
             new ColumnSeries<double>
             {
+                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                 Values = afterRange, Name = "After",
                 Fill = new SolidColorPaint(ChartTheme.Navy),
                 MaxBarWidth = 20
@@ -1516,6 +1522,7 @@ namespace ArchiAI.Views
                 {
             new ColumnSeries<double>
             {
+                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                 Values = evrPercent,
                 Fill = new SolidColorPaint(ChartTheme.Navy),
                 Stroke = null, MaxBarWidth = 30

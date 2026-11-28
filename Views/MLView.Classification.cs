@@ -180,6 +180,7 @@ namespace ArchiAI.Views
             {
                 new ColumnSeries<double>
                 {
+                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                     Values = f1vals,
                     Fill = new SolidColorPaint(ChartTheme.Navy),
                     Stroke = null, MaxBarWidth = 40

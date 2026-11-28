@@ -281,6 +281,7 @@ namespace ArchiAI.Views
             {
                 new ColumnSeries<double>
                 {
+                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                     Values = vals, Name = "|Weight|",
                     Fill = new SolidColorPaint(PolyAccent)
                 }
@@ -290,6 +291,7 @@ namespace ArchiAI.Views
                 new Axis
                 {
                     Labels = names.ToList(),
+                    MinStep = 1, ForceStepToMin = true,   // show every feature name
                     LabelsRotation = 45,
                     LabelsPaint = new SolidColorPaint(PolyText),
                     SeparatorsPaint = new SolidColorPaint(PolyGrid)
