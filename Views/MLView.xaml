@@ -230,7 +230,10 @@
                                    Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <ListBox x:Name="LstPrepColumns" SelectionMode="Multiple" MaxHeight="200"
                                    Background="#F1F5F9" Foreground="#172B45" BorderBrush="#E2E7EF" FontSize="12" Margin="0,0,0,8"
+                                   SelectionChanged="PrepColumns_SelectionChanged"
                                    ToolTip="Click columns to select them, then remove or encode them. The Data page keeps showing the original file."/>
+                                <TextBlock x:Name="TxtColumnMapping" Foreground="#22345A" FontSize="12" FontFamily="Consolas"
+                                   TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <Button Content="▶ Remove selected columns" Click="RemoveColumns_Click"
                                 Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
                                 BorderThickness="0" Cursor="Hand" Margin="0,0,0,6"/>

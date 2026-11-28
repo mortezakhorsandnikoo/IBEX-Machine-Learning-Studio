@@ -208,13 +208,16 @@ namespace ArchiAI.Views
                     return;
                 }
 
+                // Keep every column's mapping (not only the last run) so it can be shown again later.
+                foreach (var kvp in result.Mappings) _encodingMaps[kvp.Key] = new Dictionary<string, int>(kvp.Value);
+
                 // Build report
                 var sb = new StringBuilder();
-                sb.AppendLine($"Encoded Columns:    {result.Mappings.Count}");
-                sb.AppendLine($"Total Values Encoded: {result.TotalEncoded}");
+                sb.AppendLine($"Encoded Columns:    {_encodingMaps.Count}");
+                sb.AppendLine($"Total Values Encoded (last run): {result.TotalEncoded}");
                 sb.AppendLine();
 
-                foreach (var kvp in result.Mappings)
+                foreach (var kvp in _encodingMaps)
                 {
                     sb.AppendLine($"Column: {kvp.Key}");
                     sb.AppendLine("─────────────────────────────");
@@ -1163,6 +1166,7 @@ namespace ArchiAI.Views
             ResetWorkspacePage(2); ResetWorkspacePage(3); ResetWorkspacePage(4);
             for (int i = 0; i < _pageResetVersions.Length; i++) _pageResetVersions[i]++;
             _preprocessingSteps.Clear();
+            _encodingMaps.Clear();
             ClearCrossValidationTables();
             // Reset fields
             _dataset = null;

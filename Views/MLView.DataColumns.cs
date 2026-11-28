@@ -18,6 +18,8 @@ namespace ArchiAI.Views
     public partial class MLView
     {
         private string _importedPath;   // file chosen by the user; the Data page always shows it
+        // Label-encoding mapping of every encoded column (column name -> text value -> code).
+        private readonly Dictionary<string, Dictionary<string, int>> _encodingMaps = new(StringComparer.OrdinalIgnoreCase);
 
         // Fills the Data page grid with the imported file exactly as it is (text included).
         private void ShowOriginalPreview(MLDataset ds)
@@ -91,7 +93,8 @@ namespace ArchiAI.Views
             if (q == null) { TxtColumnTools.Text = "Load a dataset to check its columns."; return; }
             foreach (var c in q.Columns)
             {
-                string note = c.IsText ? "text"
+                string note = _encodingMaps.ContainsKey(c.Name) ? $"encoded ({_encodingMaps[c.Name].Count} values)"
+                    : c.IsText ? "text"
                     : c.NonNumericCount > 0 ? $"numeric · {c.NonNumericCount} bad cell(s)"
                     : c.MissingCount > 0 ? $"numeric · {c.MissingCount} missing"
                     : "numeric";
@@ -99,9 +102,24 @@ namespace ArchiAI.Views
                 if (c.IsText || c.NonNumericCount > 0) item.Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0x43, 0x2A));
                 LstPrepColumns.Items.Add(item);
             }
+            if (TxtColumnMapping != null) TxtColumnMapping.Text = _encodingMaps.Count > 0 ? "Click an encoded column to see its codes." : "";
             TxtColumnTools.Text = q.TextColumns.Length == 0 && q.Columns.All(c => c.NonNumericCount == 0)
                 ? "✓ No text columns. Select columns here only if you want to remove them."
                 : $"{q.TextColumns.Length} text column(s) found (shown in brick). Models ignore them until you remove them or encode them as numbers. The Data page keeps showing the original file.";
+        }
+
+        // Shows the codes of the column the user just clicked (e.g. no → 0, yes → 1).
+        private void PrepColumns_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var item = e.AddedItems.OfType<ListBoxItem>().LastOrDefault() ?? e.RemovedItems.OfType<ListBoxItem>().LastOrDefault();
+            if (item == null || _dataset?.Quality == null) return;
+            int idx = (int)item.Tag;
+            if (idx >= _dataset.Quality.Columns.Length) return;
+            string name = _dataset.Quality.Columns[idx].Name;
+            if (_encodingMaps.TryGetValue(name, out var map))
+                TxtColumnMapping.Text = $"{name}:\n" + string.Join("\n", map.OrderBy(m => m.Value).Select(m => $"  {m.Key} → {m.Value}"));
+            else
+                TxtColumnMapping.Text = $"{name}: not encoded.";
         }
 
         private int[] SelectedPrepColumns() =>
