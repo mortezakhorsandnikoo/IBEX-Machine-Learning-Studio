@@ -670,14 +670,27 @@
                         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="10">
                                 <local:CrossValidationTable x:Name="LinCvTable"/>
-                                <!-- Cost History -->
-                                <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
-                                    <StackPanel>
-                                        <TextBlock Text="Cost History (Loss Curve)" Foreground="#22345A"
-                                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                        <lvc:CartesianChart x:Name="CostChart" Height="220"/>
-                                    </StackPanel>
-                                </Border>
+                                <!-- Cost History + Feature Importance -->
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Cost History (Loss Curve)" Foreground="#22345A"
+                                                       FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                            <lvc:CartesianChart x:Name="CostChart" Height="220"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="1" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="5,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Feature Importance (|Weight|)" Foreground="#22345A"
+                                                       FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                            <lvc:CartesianChart x:Name="ImportanceChart" Height="220"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
                                 <!-- Actual vs Predicted -->
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
@@ -706,14 +719,6 @@
                                         <TextBlock Text="Residual Plot (Test Set)" Foreground="#22345A"
                                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                         <lvc:CartesianChart x:Name="ResidualChart" Height="220"/>
-                                    </StackPanel>
-                                </Border>
-                                <!-- Feature Importance -->
-                                <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
-                                    <StackPanel>
-                                        <TextBlock Text="Feature Importance (|Weight|)" Foreground="#22345A"
-                                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                        <lvc:CartesianChart x:Name="ImportanceChart" Height="200"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -809,21 +814,21 @@
                                             <lvc:CartesianChart x:Name="PolyCostChart" Height="240"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
+                                    <Border Grid.Row="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
                                             <TextBlock Text="Actual vs predicted" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
                                             <TextBlock x:Name="PolyScatterCaption" Text="Navy: train · Blue: test · Dashed: ideal" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyScatterChart" Height="240"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Row="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
+                                    <Border Grid.Row="1" Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
                                             <TextBlock Text="Residuals" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
                                             <TextBlock Text="Prediction errors, centered around zero" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyResidualChart" Height="240"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Row="1" Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
+                                    <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
                                             <TextBlock Text="Coefficient magnitude" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
                                             <TextBlock Text="Absolute weights in original feature units" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
