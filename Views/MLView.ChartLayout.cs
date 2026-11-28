@@ -13,6 +13,7 @@ namespace ArchiAI.Views
     {
         private const double ChartRatio = 1.6;     // line, bar and histogram charts (≈ 16:10)
         private const double ScatterRatio = 1.25;  // scatter / actual-vs-predicted charts (≈ 5:4)
+        private const double MaxChartWidth = 960, MaxScatterWidth = 760, MinChartHeight = 150;
 
         private static readonly HashSet<string> ScatterCharts = new()
         {
@@ -24,17 +25,17 @@ namespace ArchiAI.Views
             foreach (var chart in Descendants(this).OfType<CartesianChart>())
             {
                 if (double.IsNaN(chart.Height)) continue;   // charts that fill their panel (Visualization) keep doing so
-                double design = chart.Height;
                 bool scatter = ScatterCharts.Contains(chart.Name);
                 double ratio = scatter ? ScatterRatio : ChartRatio;
-                double maxHeight = Math.Max(design * (scatter ? 1.3 : 1.5), scatter ? 380 : 320);
-                // Keep the default Stretch alignment: WPF centres a stretched element once MaxWidth
-                // limits it, while Center would size the chart to its (zero) desired width.
-                chart.MaxWidth = maxHeight * ratio;
+                // Height always follows width (strictly proportional), so a chart grows and shrinks
+                // with the window instead of jumping between a minimum and a cap. Only very wide rows
+                // stop growing; the chart is then centred (WPF centres a Stretch element once
+                // MaxWidth limits it; Center alignment would give the chart zero width).
+                chart.MaxWidth = scatter ? MaxScatterWidth : MaxChartWidth;
                 chart.SizeChanged += (_, e) =>
                 {
                     if (!e.WidthChanged || e.NewSize.Width < 10) return;
-                    double target = Math.Clamp(e.NewSize.Width / ratio, design, maxHeight);
+                    double target = Math.Max(MinChartHeight, e.NewSize.Width / ratio);
                     if (Math.Abs(target - chart.Height) > 1) chart.Height = target;
                 };
             }

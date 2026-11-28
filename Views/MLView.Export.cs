@@ -87,15 +87,16 @@ namespace ArchiAI.Views
         private void MlExportChart(FrameworkElement el, string path)
         {
             // Every chart is exported at the same width, so a given text/point size looks the same in
-            // every figure no matter how wide the chart is on screen. Sizes in the boxes are in points
-            // of a 600 px reference figure (like font sizes in a paper) and are multiplied by `scale`.
-            const double ExportWidth = 2400, ReferenceWidth = 600, scale = ExportWidth / ReferenceWidth;
+            // every figure no matter how wide the chart is on screen. Sizes in the boxes are real
+            // typographic points for a figure printed one journal column wide (85 mm), so "8" gives
+            // 8 pt text in the paper; `scale` converts points to pixels of the 2400 px image (~10 px/pt).
+            const double ExportWidth = 2400, ColumnWidthPt = 85 / 25.4 * 72, scale = ExportWidth / ColumnWidthPt;
             double aspect = el.ActualWidth > 1 && el.ActualHeight > 1 ? el.ActualHeight / el.ActualWidth : 0.625;
             int w = (int)ExportWidth;
             int h = Math.Max(2, (int)Math.Round(ExportWidth * aspect));
             double font = ExportSize(MlLabelBox, 8) * scale, titleFont = ExportSize(MlTitleBox, 9) * scale,
-                   numFont = ExportSize(MlNumBox, 7) * scale, lineW = ExportSize(MlLineBox, 1.5) * scale,
-                   pointSize = ExportSize(MlPointBox, 5) * scale;
+                   numFont = ExportSize(MlNumBox, 7) * scale, lineW = ExportSize(MlLineBox, 1) * scale,
+                   pointSize = ExportSize(MlPointBox, 3) * scale;
             if (!(el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PieChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PolarChart))
             { MlSaveWpfTransparent(el, path, 4.0); return; }
 
