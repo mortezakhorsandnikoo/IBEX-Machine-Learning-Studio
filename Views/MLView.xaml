@@ -87,9 +87,8 @@
             <TextBox x:Name="MlLineBox" Text="1.5" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBlock Text="Point size:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
             <TextBox x:Name="MlPointBox" Text="5" Width="42" Background="#F4F6FA" Foreground="#172B45" BorderBrush="#E2E7EF" VerticalAlignment="Center"
-                     ToolTip="Diameter of scatter points and line markers. Decimals are allowed (e.g. 2.5)."/>
-            <TextBlock Text="Sizes are in points for a figure one column wide; every chart is saved at 2400 px width, so the same numbers look the same in every figure. Decimals are allowed."
-                       Foreground="#94A3B8" FontSize="11" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                     ToolTip="Point size (e.g. 2.5)"/>
+            <TextBlock Text="Image width: 2400 px" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </WrapPanel>
             </Expander>
         </StackPanel>
