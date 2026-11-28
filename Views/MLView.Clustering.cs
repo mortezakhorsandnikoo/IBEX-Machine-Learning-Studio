@@ -21,7 +21,7 @@ namespace ArchiAI.Views
         private ClusterResult _clustResult;
         private readonly List<TextBox> _clustPredictBoxes = new();
         private static readonly string[] ClustPalette =
-            { "#087F73", "#ff6b6b", "#5275C5", "#6ba3ff", "#c792ea", "#7bed9f", "#ff9f43", "#f368e0", "#48dbfb", "#feca57" };
+            ChartTheme.CategoricalHex;
 
         private void ClustPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
@@ -108,7 +108,7 @@ namespace ArchiAI.Views
             }
             foreach (var kv in byLabel.OrderBy(k => k.Key))
             {
-                string hex = kv.Key < 0 ? "#A8A29B" : ClustPalette[kv.Key % ClustPalette.Length];
+                string hex = kv.Key < 0 ? ChartTheme.NoiseHex : ClustPalette[kv.Key % ClustPalette.Length];
                 series.Add(new ScatterSeries<ObservablePoint>
                 {
                     Name = kv.Key < 0 ? "noise" : $"C{kv.Key}",

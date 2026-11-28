@@ -180,8 +180,9 @@ namespace ArchiAI.Views
             {
                 new ColumnSeries<double>
                 {
+                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
                     Values = f1vals,
-                    Fill = new SolidColorPaint(SKColor.Parse("#087F73")),
+                    Fill = new SolidColorPaint(ChartTheme.Navy),
                     Stroke = null, MaxBarWidth = 40
                 }
             };
@@ -220,25 +221,23 @@ namespace ArchiAI.Views
                 dc.DrawText(MkTxt("Actual ↓", 11, Brushes.Gray), new Point(4, 24));
                 for (int j = 0; j < n; j++)
                 {
-                    var ft = MkTxt(r.Classes[j].ToString("G4"), 10, Brushes.LightGray);
+                    var ft = MkTxt(r.Classes[j].ToString("G4"), 10, Brushes.DimGray);
                     dc.DrawText(ft, new Point(labelW + j * cell + cell / 2 - ft.Width / 2, top - 18));
                 }
                 for (int i = 0; i < n; i++)
                 {
-                    var rl = MkTxt(r.Classes[i].ToString("G4"), 10, Brushes.LightGray);
+                    var rl = MkTxt(r.Classes[i].ToString("G4"), 10, Brushes.DimGray);
                     dc.DrawText(rl, new Point(labelW - rl.Width - 6, top + i * cell + cell / 2 - rl.Height / 2));
                     for (int j = 0; j < n; j++)
                     {
                         int v = r.Confusion[i, j];
                         double t = (double)v / max;
-                        // teal intensity; diagonal (correct) brighter
-                        byte g = (byte)(40 + t * 200);
-                        Color col = (i == j) ? Color.FromRgb((byte)(20), g, (byte)(180 * t + 40))
-                                             : Color.FromRgb((byte)(60 + 120 * t), (byte)(40 + 40 * t), (byte)(70 + 90 * t));
+                        // correct predictions (diagonal) in navy tones, errors in brick tones
+                        Color col = (i == j) ? ChartTheme.Sequential(t) : ChartTheme.SequentialWarm(t);
                         var rect = new Rect(labelW + j * cell, top + i * cell, cell - 2, cell - 2);
                         dc.DrawRectangle(new SolidColorBrush(col), null, rect);
                         var vt = MkTxt(v.ToString(), Math.Max(10, cell * 0.32),
-                            new SolidColorBrush(t > 0.4 ? Colors.White : Colors.LightGray));
+                            new SolidColorBrush(CorrelationTextColor(col)));
                         dc.DrawText(vt, new Point(rect.X + rect.Width / 2 - vt.Width / 2,
                                                   rect.Y + rect.Height / 2 - vt.Height / 2));
                     }

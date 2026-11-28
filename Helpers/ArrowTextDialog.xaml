@@ -12,7 +12,7 @@
                  AcceptsReturn="False"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,0,0">
             <Button Content="OK" Width="80" Height="30"
-                    Background="#64ffda" Foreground="#0a192f" BorderThickness="0"
+                    Background="#A8432A" Foreground="White" BorderThickness="0"
                     FontWeight="Bold" Click="Ok_Click" IsDefault="True" Cursor="Hand"/>
             <Button Content="Cancel" Width="80" Height="30" Margin="10,0,0,0"
                     Background="#233554" Foreground="#1F2430" BorderThickness="0"

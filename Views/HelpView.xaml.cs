@@ -111,18 +111,18 @@ namespace ArchiAI.Views
                 else
                 {
                     var p = Text(b.Text);
-                    if (b.Kind == "heading") { p.FontSize = 18; p.FontWeight = FontWeights.SemiBold; p.Foreground = Brush("#087F73"); p.Margin = new Thickness(0, 12, 0, 8); }
-                    if (b.Kind == "note") { p.Background = Brush("#EDF6F3"); p.Padding = new Thickness(12); }
+                    if (b.Kind == "heading") { p.FontSize = 18; p.FontWeight = FontWeights.SemiBold; p.Foreground = Brush("#22345A"); p.Margin = new Thickness(0, 12, 0, 8); }
+                    if (b.Kind == "note") { p.Background = Brush("#E9EEF6"); p.Padding = new Thickness(12); }
                     doc.Blocks.Add(p);
                 }
             }
             if (topic.Related.Length > 0)
             {
-                doc.Blocks.Add(new Paragraph(new Run("Related topics")) { FontWeight = FontWeights.SemiBold, Foreground = Brush("#087F73") });
+                doc.Blocks.Add(new Paragraph(new Run("Related topics")) { FontWeight = FontWeights.SemiBold, Foreground = Brush("#22345A") });
                 foreach (var id in topic.Related)
                 {
                     var related = Topics.FirstOrDefault(t => t.Id == id); if (related == null) continue;
-                    var link = new Hyperlink(new Run(related.Title)) { Foreground = Brush("#087F73") };
+                    var link = new Hyperlink(new Run(related.Title)) { Foreground = Brush("#22345A") };
                     link.Click += (_, _) => NavigateTo(id);
                     doc.Blocks.Add(new Paragraph(link));
                 }

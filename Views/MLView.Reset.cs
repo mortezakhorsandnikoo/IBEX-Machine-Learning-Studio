@@ -26,7 +26,7 @@ namespace ArchiAI.Views
             switch (page)
             {
                 case 0:
-                    TxtFileName.Text = "Import a CSV to get started.";
+                    TxtFileName.Text = "Import a CSV or Parquet file to get started.";
                     TxtDataInfo.Text = TxtDataStatus.Text = TxtColStats.Text = "";
                     CmbStatCol.Items.Clear();
                     break;
