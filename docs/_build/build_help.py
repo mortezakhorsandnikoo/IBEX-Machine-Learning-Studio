@@ -112,9 +112,10 @@ topic('missing','Prepare data','Detect and handle missing values',
 
 topic('encoding','Prepare data','Encode categorical values',
       'Convert text categories into numeric codes and keep their meaning available.',[
-    steps('Make sure the file can first be imported: at least two complete numeric rows are required by the initial loader.',
-          'Run Label Encoder from Prepare data and inspect the displayed mapping.',
-          'Save the encoded data and record the mapping so future inputs use exactly the same codes.'),
+    steps('Open Prepare data and find Text columns & Label Encoder. It lists every column with its type; text columns are shown in brick.',
+          'Select the columns to encode, or select nothing to encode every text column, then choose Encode labels. To encode a numeric column that holds category codes (for example 1, 5, 9), also tick Also encode selected numeric columns as categories.',
+          'Click an encoded column in the list to see its codes. The encoded data is saved next to the original file; record the mapping so future inputs use exactly the same codes.',
+          'Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns.'),
     p('The encoder assigns codes to categories in sorted label order. These codes do not necessarily describe an ordered quantity. A distance-based model can interpret a difference between codes as a numeric distance, which may be inappropriate for unordered categories.'),
     note('The prediction preprocessing recipe preserves normalization and PCA, but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing.')
 ],('dataset','classification','prediction'))

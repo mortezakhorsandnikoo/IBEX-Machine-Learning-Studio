@@ -221,26 +221,29 @@
                 <!-- LEFT: Controls -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
-                        <!-- TEXT & PROBLEM COLUMNS -->
+                        <!-- TEXT COLUMNS & LABEL ENCODER -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Text &amp; problem columns" Foreground="#22345A"
+                                <TextBlock Text=" Text columns &amp; Label Encoder" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtColumnTools" Text="Load a dataset to check its columns."
                                    Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <ListBox x:Name="LstPrepColumns" SelectionMode="Multiple" MaxHeight="200"
                                    Background="#F1F5F9" Foreground="#172B45" BorderBrush="#E2E7EF" FontSize="12" Margin="0,0,0,8"
                                    SelectionChanged="PrepColumns_SelectionChanged"
-                                   ToolTip="Click columns to select them, then remove or encode them. The Data page keeps showing the original file."/>
+                                   ToolTip="Click columns to select them, then remove or encode them. Click an encoded column to see its codes. The Data page keeps showing the original file."/>
                                 <TextBlock x:Name="TxtColumnMapping" Foreground="#22345A" FontSize="12" FontFamily="Consolas"
                                    TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <Button Content="▶ Remove selected columns" Click="RemoveColumns_Click"
                                 Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
                                 BorderThickness="0" Cursor="Hand" Margin="0,0,0,6"/>
-                                <Button Content="▶ Encode selected text columns as numbers" Click="EncodeColumns_Click"
+                                <CheckBox x:Name="ChkEncodeNumeric" Content="Also encode selected numeric columns as categories"
+                                  Foreground="#172B45" FontSize="12" Margin="0,0,0,6"
+                                  ToolTip="For numeric columns that hold category codes (e.g. 1, 5, 9): each distinct value gets a new code 0, 1, 2…"/>
+                                <Button Content="▶ Encode labels" Click="EncodeColumns_Click"
                                 Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
                                 BorderThickness="0" Cursor="Hand"
-                                ToolTip="Label encoding: each distinct text value gets a number (alphabetical order)."/>
+                                ToolTip="Label encoding: each distinct value gets a number (alphabetical order). Nothing selected = encode every text column."/>
                             </StackPanel>
                         </Border>
                         <!-- DESCRIBE -->
@@ -314,23 +317,6 @@
                                 <Button Content="▶ Normalize" Click="Normalize_Click"
                                 Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
                                 BorderThickness="0" Cursor="Hand"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- LABEL ENCODER -->
-                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text=" Label Encoder" Foreground="#22345A"
-                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock Text="Converts categorical (text) columns to numeric values. Auto-detects non-numeric columns or specify manually."
-                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                                <TextBlock Text="Column indices (comma-separated, leave empty for auto):"
-                   Foreground="#172B45" FontSize="11" TextWrapping="Wrap"/>
-                                <TextBox x:Name="TxtEncoderCols" Text="" FontSize="12"
-                 Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                 BorderBrush="#E2E7EF" Margin="0,3,0,8"/>
-                                <Button Content="▶ Encode Labels" Click="LabelEncode_Click"
-                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
-                BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
                         <!-- PCA -->

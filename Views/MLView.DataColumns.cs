@@ -14,7 +14,7 @@ using System.Windows.Media.Imaging;
 namespace ArchiAI.Views
 {
     // Data page preview/info for datasets that contain text columns, and the Preprocessing
-    // "Text & problem columns" tools that remove or encode them.
+    // "Text columns & Label Encoder" tools that remove or encode them.
     public partial class MLView
     {
         private string _importedPath;   // file chosen by the user; the Data page always shows it
@@ -68,7 +68,7 @@ namespace ArchiAI.Views
             foreach (var c in q.Columns.Where(c => c.IsText))
                 sb.AppendLine($"  ⚠ \"{c.Name}\" [{c.Index}] is a text column" +
                               (c.ExampleValue != null ? $" (e.g. \"{Short(c.ExampleValue)}\")" : "") +
-                              ". It is not used by the models. Remove it or encode it in Preprocessing → Text & problem columns.");
+                              ". It is not used by the models. Remove it or encode it in Preprocessing → Text columns & Label Encoder.");
             foreach (var c in q.Columns.Where(c => !c.IsText && c.NonNumericCount > 0))
                 sb.AppendLine($"  ⚠ \"{c.Name}\" [{c.Index}]: {c.NonNumericCount} non-numeric cell(s) in rows {RowList(c.ExampleRows, c.NonNumericCount)}" +
                               (c.ExampleValue != null ? $" (e.g. \"{Short(c.ExampleValue)}\")" : "") +
@@ -104,7 +104,7 @@ namespace ArchiAI.Views
             }
             if (TxtColumnMapping != null) TxtColumnMapping.Text = _encodingMaps.Count > 0 ? "Click an encoded column to see its codes." : "";
             TxtColumnTools.Text = q.TextColumns.Length == 0 && q.Columns.All(c => c.NonNumericCount == 0)
-                ? "✓ No text columns. Select columns here only if you want to remove them."
+                ? "✓ No text columns. Select columns here to remove them, or to encode numeric category codes."
                 : $"{q.TextColumns.Length} text column(s) found (shown in brick). Models ignore them until you remove them or encode them as numbers. The Data page keeps showing the original file.";
         }
 
@@ -166,10 +166,11 @@ namespace ArchiAI.Views
             if (selected.Length == 0 && q != null) selected = q.TextColumns;   // nothing selected: encode every text column
             if (selected.Length == 0) { PrepStatus("There are no text columns to encode."); return; }
             var numeric = q == null ? Array.Empty<int>() : selected.Where(j => !q.Columns[j].IsText).ToArray();
-            if (numeric.Length > 0)
+            if (numeric.Length > 0 && ChkEncodeNumeric.IsChecked != true)
             {
-                PrepStatus("Only text columns can be encoded. For a numeric column with a few bad cells, use Missing Values instead: " +
-                           string.Join(", ", numeric.Select(j => q.Columns[j].Name)));
+                PrepStatus("Selected numeric column(s): " + string.Join(", ", numeric.Select(j => q.Columns[j].Name)) +
+                           ". To treat them as categories, tick \"Also encode selected numeric columns as categories\". " +
+                           "For a numeric column with a few bad cells, use Missing Values instead.");
                 return;
             }
             RunLabelEncode(selected);

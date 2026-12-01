@@ -162,34 +162,7 @@ namespace ArchiAI.Views
 
 
         // ================ LABEL ENCODER ================
-        private void LabelEncode_Click(object sender, RoutedEventArgs e)
-        {
-            if (string.IsNullOrEmpty(_loadedCsvPath) || !File.Exists(_loadedCsvPath))
-            {
-                PrepStatus("⚠ Load a CSV file first from the Data tab!");
-                return;
-            }
-
-            try
-            {
-                // Parse user-specified columns (if any)
-                int[] targetCols = null;
-                string colText = TxtEncoderCols.Text.Trim();
-                if (!string.IsNullOrEmpty(colText))
-                {
-                    targetCols = colText.Split(',')
-                        .Select(s => s.Trim())
-                        .Where(s => int.TryParse(s, out _))
-                        .Select(s => int.Parse(s))
-                        .ToArray();
-
-                    if (targetCols.Length == 0) targetCols = null;
-                }
-                RunLabelEncode(targetCols);
-            }
-            catch (Exception ex) { PrepStatus("Encoder error: " + ex.Message); }
-        }
-
+        // Started from Preprocessing → Text columns & Label Encoder (EncodeColumns_Click).
         private void RunLabelEncode(int[] targetCols)
         {
             try
@@ -900,7 +873,7 @@ namespace ArchiAI.Views
                 int totalMissing = 0;
                 var parsed = lines.Skip(1).Select(l => CsvText.SplitLine(l, colCount)).ToList();
                 // Text columns (addresses, names...) are not missing values: they are listed in
-                // "Text & problem columns" where they can be removed or encoded.
+                // "Text columns & Label Encoder" where they can be removed or encoded.
                 bool[] textCols = CsvText.DetectTextColumns(parsed, colCount);
 
                 for (int i = 1; i < lines.Length; i++)
@@ -1246,7 +1219,7 @@ namespace ArchiAI.Views
             TxtEncoderReport.Text = "";
             EncoderPreviewBorder.Visibility = Visibility.Collapsed;
             EncoderGrid.ItemsSource = null;
-            TxtEncoderCols.Text = "";
+            if (ChkEncodeNumeric != null) ChkEncodeNumeric.IsChecked = false;
 
             TxtPrepStatus.Text = "Load data in Data tab first.";
 

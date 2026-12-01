@@ -307,9 +307,10 @@
       {
         "Kind": "steps",
         "Items": [
-          "Make sure the file can first be imported: at least two complete numeric rows are required by the initial loader.",
-          "Run Label Encoder from Prepare data and inspect the displayed mapping.",
-          "Save the encoded data and record the mapping so future inputs use exactly the same codes."
+          "Open Prepare data and find Text columns & Label Encoder. It lists every column with its type; text columns are shown in brick.",
+          "Select the columns to encode, or select nothing to encode every text column, then choose Encode labels. To encode a numeric column that holds category codes (for example 1, 5, 9), also tick Also encode selected numeric columns as categories.",
+          "Click an encoded column in the list to see its codes. The encoded data is saved next to the original file; record the mapping so future inputs use exactly the same codes.",
+          "Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns."
         ]
       },
       {
