@@ -144,7 +144,7 @@ table(['Tool','How to use it'],[
 ('Missing Values','Run Detect Missing. Choose Mean, Max, Min, Mode or Remove Row, then Handle Missing. Check that the choice fits your data.'),
 ('Anomaly Detection','Review flagged rows before enabling Remove anomalies from data. An unusual observation can still be valid.'),
 ('Normalize','Choose Z-Score, Min-Max or Max-Abs to rescale columns. Keep the original data and its units documented.'),
-('Label Encoder','Convert categorical values to numeric labels. Keep the mapping; numeric codes do not automatically imply an ordered measurement.'),
+('Text columns & Encoding','Encode text or category columns with Label, Ordinal or One-hot encoding, or remove columns the model should not use. Keep the mapping; numeric codes do not automatically imply an ordered measurement.'),
 ('PCA','Replace correlated inputs with fewer components. Preserve the target when preparing regression or classification data.')],[1.48,5.58],10)
 p('Choose how many PCA components to retain','Heading 2')
 step(1,'Preserve the target','For this example, y1 must be last. Keep **Last column is target (Y)** checked so PCA transforms only X1 to X8.')
