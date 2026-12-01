@@ -25,6 +25,25 @@ namespace ArchiAI.Views
         private void ShowOriginalPreview(MLDataset ds)
         {
             _importedPath = _loadedCsvPath;
+            DataPreview.ItemsSource = PreviewTable(ds, 500).DefaultView;
+        }
+
+        // Preprocessing preview of the current prepared file, refreshed right after Encode or Remove columns.
+        private void ShowPreparedPreview(string afterStep)
+        {
+            var ds = _dataset;
+            if (ds == null) return;
+            EncoderGrid.ItemsSource = PreviewTable(ds, 200).DefaultView;
+            TxtEncoderPreviewTitle.Text = $"Data Preview — after {afterStep}  ({ds.RawRows.Length} rows × {ds.AllHeaders.Length} columns)";
+            EncoderPreviewBorder.Visibility = Visibility.Visible;
+            // Scroll the results panel so the updated table is visible at once.
+            Dispatcher.BeginInvoke(new Action(() => EncoderPreviewBorder.BringIntoView()),
+                                   System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        // All columns (text included) of a dataset as a table; duplicate headers get a suffix.
+        private static DataTable PreviewTable(MLDataset ds, int maxRows)
+        {
             var dt = new DataTable();
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var h in ds.AllHeaders)
@@ -34,9 +53,9 @@ namespace ArchiAI.Views
                 for (int k = 2; !used.Add(unique); k++) unique = name + "_" + k;  // no brackets: column names become binding paths
                 dt.Columns.Add(unique);
             }
-            int previewCount = Math.Min(ds.RawRows.Length, 500);
+            int previewCount = Math.Min(ds.RawRows.Length, maxRows);
             for (int i = 0; i < previewCount; i++) dt.Rows.Add(ds.RawRows[i].Cast<object>().ToArray());
-            DataPreview.ItemsSource = dt.DefaultView;
+            return dt;
         }
 
         private static string RowList(IEnumerable<int> rows, int total)
@@ -153,6 +172,7 @@ namespace ArchiAI.Views
                 _dataset = MLDataset.LoadCsv(outPath);
                 _loadedCsvPath = outPath;
                 RefreshDataPreview();
+                ShowPreparedPreview("removing " + removed);
                 PrepStatus($"✅ Removed column(s): {removed}. Models now use {_dataset.RowCount} rows × {_dataset.ColCount} numeric columns.\nSaved: {outPath}");
             }
             catch (Exception ex) { PrepStatus("Remove columns error: " + ex.Message); }

@@ -204,20 +204,6 @@ namespace ArchiAI.Views
                 TxtEncoderReport.Text = sb.ToString();
                 EncoderBorder.Visibility = Visibility.Visible;
 
-                // Preview table
-                var dt = new DataTable();
-                foreach (var h in result.Headers) dt.Columns.Add(h);
-                int preview = Math.Min(result.EncodedData.Length, 200);
-                for (int i = 0; i < preview; i++)
-                {
-                    var row = dt.NewRow();
-                    for (int j = 0; j < result.Headers.Length; j++)
-                        row[j] = result.EncodedData[i][j];
-                    dt.Rows.Add(row);
-                }
-                EncoderGrid.ItemsSource = dt.DefaultView;
-                EncoderPreviewBorder.Visibility = Visibility.Visible;
-
                 // Save encoded file
                 string dir = Path.GetDirectoryName(_loadedCsvPath);
                 string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
@@ -234,6 +220,7 @@ namespace ArchiAI.Views
                 _dataset = MLDataset.LoadCsv(encodedPath);
                 _loadedCsvPath = encodedPath;
                 RefreshDataPreview();
+                ShowPreparedPreview("encoding");
 
                 PrepStatus($"✅ Encoded {result.Mappings.Count} columns. Saved: {encodedPath}");
             }
@@ -1219,6 +1206,7 @@ namespace ArchiAI.Views
             TxtEncoderReport.Text = "";
             EncoderPreviewBorder.Visibility = Visibility.Collapsed;
             EncoderGrid.ItemsSource = null;
+            TxtEncoderPreviewTitle.Text = "Data Preview";
             if (ChkEncodeNumeric != null) ChkEncodeNumeric.IsChecked = false;
 
             TxtPrepStatus.Text = "Load data in Data tab first.";
