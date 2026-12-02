@@ -184,7 +184,7 @@ regressors = [
  ('polynomial','Polynomial Regression','Add powers and products of features to capture curvature and interactions.',
   ['Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2 and compare test performance before increasing it.',
    'Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.',
-   'Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted.'],
+   'Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted.'],
   'A high degree can fit noise and behave badly outside the training range. Check held-out error, residuals and the stability of predictions near the range limits.',('linear','normalization')),
  ('normal-equation','Normal Equation','Solve a linear regression problem directly rather than iterating gradient steps.',
   ['ridge adds regularization to stabilize the linear solution. Its default is 0; increasing it penalizes larger coefficients.'],
@@ -256,7 +256,7 @@ topic('classification','Classification','Train a classification model',
           'Review accuracy, precision, recall, F1 and the confusion matrix. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
     image('classification.png','Classification example with fold-by-fold training and test results.'),
-    note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are standardized internally by the classifier; avoid interpreting standardized feature weights as raw-unit effects.'),
+    note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects.'),
     p('Random splitting is not stratified or grouped. With few examples in a class, a training fold may not represent that class adequately. Inspect class counts before trusting a high overall accuracy.')
 ],('cls-logistic','cls-metrics','cross-validation','prediction'))
 
@@ -275,7 +275,7 @@ for id,title,summary,settings,advice in classifiers:
     topic(id,'Classification algorithms',title+' classifier',summary,[
         steps('Select Classification and choose '+title+'.','Choose the numeric class target and evaluation settings.','Train, then review the confusion matrix and per-class results.'),
         h('Settings and behavior'),p(settings),h('What to check'),p(advice),
-        note('The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results.')],
+        note('If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results.')],
         ('classification','cls-metrics','evaluation','cross-validation'))
 
 topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion matrix',
@@ -313,7 +313,7 @@ topic('evaluation','Evaluation','Evaluate without misleading yourself',
             'Do not include outcome-derived columns or future information among inputs.',
             'A random row split does not respect time order, subjects or groups. Related observations can make scores look too optimistic.',
             'Preprocessing fitted on all data and repeated tuning against the same test rows reduce evaluation independence.'),
-    p('The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation.'),
+    p('The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and optional classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation.'),
     note('For a final benchmark, reserve independent observations and use a pipeline that fits transformations only on training data, applying the fitted transforms unchanged to evaluation data. Report the exact procedure with your scores.'),
     p('Large differences between folds can reflect small samples, unusual observations, imbalanced classes or real variability. Investigate rather than reporting only the best fold.')
 ],('cross-validation','compare','prepare','reg-metrics','cls-metrics'))
@@ -325,7 +325,7 @@ topic('clustering','Clustering','Find groups without a target',
           'Open Clustering, choose an algorithm and set its parameters.',
           'Run clustering and inspect labels, cluster sizes, silhouette and the scatter plot.',
           'Use Assign for an additional observation where available, and export the assignments and chart.'),
-    p('Clustering uses all current numeric columns and standardizes them internally. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters.'),
+    p('Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters.'),
     p('Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure.'),
     note('Cluster numbers are identifiers, not ordered quality scores or known ground-truth classes. Different settings or runs can change both the grouping and its numbering.')
 ],('kmeans','dbscan','hierarchical','fuzzy','save'))
@@ -335,7 +335,7 @@ for id,title,summary,settings,behavior in [
   'Click Show elbow method first: it plots the within-cluster sum of squares (WCSS) for k = 1 up to the largest k you enter and suggests the bend. Click a point (or type k) to choose the number of clusters, then run. Iterations limits optimization; also inspect sizes and silhouette.',
   'Works best for compact groups under the selected distance representation. It assigns new observations to the nearest center and does not identify noise by itself.'),
  ('dbscan','DBSCAN','Find dense groups and identify noise without fixing the number of clusters.',
-  'Eps sets the neighborhood radius in standardized feature space; MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily.',
+  'Eps sets the neighborhood radius in feature space (standardized only when that option is ticked); MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily.',
   'Noise has label −1. Assign uses the nearest non-noise labeled training observation; it does not rerun a density test for the new point. Even a distant input may receive a cluster label. If every training point is noise, assignment remains −1.'),
  ('hierarchical','Hierarchical clustering','Merge nearby groups until the requested number remains.',
   'Choose a linkage rule, then click Show dendrogram to see the full merge tree. Click the tree at a height (or type the number of clusters): every branch crossing the red cut line becomes one cluster. Then run. Single linkage uses the nearest pair and can form chains; Complete uses the farthest pair; Average uses average pairwise distance.',

@@ -112,6 +112,7 @@ namespace ArchiAI.Views
             bool cv = ChkAdvKFold.IsChecked == true;
             int folds = ParseFolds(TxtAdvFolds.Text);
             bool curves = ChkAdvCurves.IsChecked == true;
+            bool standardize = ChkAdvStandardize.IsChecked == true;
 
             BtnAdvTrain.IsEnabled = false; AdvProgress.Visibility = Visibility.Visible; AdvProgress.IsIndeterminate = true;
             AdvCvTable.Show(null);
@@ -120,7 +121,7 @@ namespace ArchiAI.Views
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, split, cv, folds, curves, trainingData));
+            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, split, cv, folds, curves, trainingData, standardize));
             clock.Stop();
             if (resetVersion != _pageResetVersions[2]) { r.FullModel?.Dispose(); return; }
 
@@ -167,6 +168,7 @@ namespace ArchiAI.Views
                     new RegScores(r.TrTrain.R2, r.TrTrain.AdjR2, r.TrTrain.MAE, r.TrTrain.RMSE),
                     new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE), clock.Elapsed,
                     MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
+                        .Append(("Standardize inside model", standardize ? "On" : "Off"))
                         .Append(("Validation", cv ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")).ToArray()));
             }
             catch { }
@@ -189,7 +191,7 @@ namespace ArchiAI.Views
 
         // ---- all heavy work off the UI thread ----
         private AdvResult AdvCompute(RegModelType type, int targetCol, Dictionary<string, double> hyper,
-            double split, bool cv, int folds, bool curves, MLDataset trainingData)
+            double split, bool cv, int folds, bool curves, MLDataset trainingData, bool standardize)
         {
             try
             {
@@ -206,7 +208,11 @@ namespace ArchiAI.Views
                 var teDs = DatasetBuilder.Subset(X, y, teIdx);
 
                 IRegressionModel Make(Dictionary<string, double> hp)
-                { var m = RegModelFactory.Create(type); m.SetHyperparameters(hp); return m; }
+                {
+                    var m = RegModelFactory.Create(type); m.SetHyperparameters(hp);
+                    if (m is IStandardizable s) s.StandardizeFeatures = standardize;   // off unless the user ticked it
+                    return m;
+                }
 
                 var res = new AdvResult { NFeatures = nf, FeatureNames = names };
 

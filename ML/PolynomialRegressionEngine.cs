@@ -134,7 +134,7 @@ namespace ArchiAI.ML
         // -------- Public: holdout train/test (unchanged signature) --------
         public static PolynomialRegressionResult Train(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, double trainRatio, int seed = 42)
+            double learningRate, int iterations, double trainRatio, int seed = 42, bool standardize = false)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
             int rows = y.Length;
@@ -145,13 +145,13 @@ namespace ArchiAI.ML
             int[] trainIdx = idx.Take(trainCount).ToArray();
             int[] testIdx = idx.Skip(trainCount).ToArray();
 
-            return Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations);
+            return Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations, standardize);
         }
 
         // -------- Public: K-Fold cross-validation --------
         public static PolynomialCVResult CrossValidate(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, int kFolds, int seed = 42)
+            double learningRate, int iterations, int kFolds, int seed = 42, bool standardize = false)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
             int rows = y.Length;
@@ -179,7 +179,7 @@ namespace ArchiAI.ML
             {
                 int[] testIdx = folds[f];
                 int[] trainIdx = idx.Where(i => !testIdx.Contains(i)).ToArray();
-                var res = Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations);
+                var res = Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations, standardize);
                 report.AddRegression(res.TrainActual, res.TrainPredictions, res.TestActual, res.TestPredictions);
                 r2[f] = res.R2;
                 rmse[f] = res.RMSE;
@@ -189,7 +189,7 @@ namespace ArchiAI.ML
             report.Complete();
             // Final model on ALL rows (train == test == all) for equation/weights/charts.
             int[] all = Enumerable.Range(0, rows).ToArray();
-            var final = Fit(X, y, names, targetName, degree, all, all, learningRate, iterations);
+            var final = Fit(X, y, names, targetName, degree, all, all, learningRate, iterations, standardize);
 
             return new PolynomialCVResult
             {
@@ -255,16 +255,17 @@ namespace ArchiAI.ML
         // -------- Shared fit core (standardize on train, GD, evaluate on test) --------
         private static PolynomialRegressionResult Fit(
             double[][] X, double[] y, string[] names, string targetName, int degree,
-            int[] trainIdx, int[] testIdx, double learningRate, int iterations)
+            int[] trainIdx, int[] testIdx, double learningRate, int iterations, bool standardize)
         {
             if (!double.IsFinite(learningRate) || learningRate <= 0)
                 throw new ArgumentException("Learning rate must be a finite number greater than zero.");
             if (iterations < 1) iterations = 1000;
             int nf = names.Length;
 
-            // Standardize each feature using TRAIN stats.
-            double[] mean = new double[nf], std = new double[nf];
-            for (int f = 0; f < nf; f++)
+            // Optional z-scoring of the expanded terms with TRAIN stats (only when the user asks for it).
+            // Off: gradient descent runs on the raw terms (mean 0, std 1 leaves them unchanged).
+            double[] mean = new double[nf], std = Enumerable.Repeat(1.0, nf).ToArray();
+            for (int f = 0; standardize && f < nf; f++)
             {
                 double s = 0;
                 foreach (int i in trainIdx) s += X[i][f];
@@ -299,7 +300,9 @@ namespace ArchiAI.ML
                 b -= learningRate * (gB / m);
                 for (int f = 0; f < nf; f++) w[f] -= learningRate * (gW[f] / m);
                 if (!double.IsFinite(sumSq) || !double.IsFinite(b) || w.Any(v => !double.IsFinite(v)))
-                    throw new InvalidOperationException("Training diverged. Lower the learning rate or polynomial degree, then try again.");
+                    throw new InvalidOperationException(standardize
+                        ? "Training diverged. Lower the learning rate or polynomial degree, then try again."
+                        : "Training diverged on the raw (unscaled) polynomial terms. Lower the learning rate, normalize the data on the Prepare data page, or tick \"Standardize features inside the model\".");
                 cost.Add(sumSq / (2.0 * m));
             }
 

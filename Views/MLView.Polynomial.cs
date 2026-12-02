@@ -115,6 +115,7 @@ namespace ArchiAI.Views
             double split = PolySplitSlider?.Value ?? 0.8;
             bool useCV = PolyUseCV?.IsChecked == true;
             int folds = ParseInt(PolyFoldsBox?.Text, 5, 2, 20);
+            bool standardize = PolyStandardize?.IsChecked == true;
             var dataset = _dataset;
             ResetPolynomialResults();
             IsTrainingPolynomial = true;
@@ -129,10 +130,10 @@ namespace ArchiAI.Views
                 {
                     if (useCV)
                     {
-                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds);
+                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, standardize: standardize);
                         return cv.FinalModel;
                     }
-                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, split);
+                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, split, standardize: standardize);
                 });
                 clock.Stop();
                 _polyResult = result;
@@ -159,7 +160,7 @@ namespace ArchiAI.Views
                     new RegScores(cv?.MeanR2 ?? result.R2, double.NaN, cv?.MeanMAE ?? result.MAE, cv?.MeanRMSE ?? result.RMSE),
                     clock.Elapsed,
                     MLRunHistory.Settings(("Degree", degree), ("Learning rate", lr), ("Iterations", iters),
-                        ("Validation", useCV ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
+                        ("Standardize inside model", standardize ? "On" : "Off"), ("Validation", useCV ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
             }
             catch (Exception ex)
             {

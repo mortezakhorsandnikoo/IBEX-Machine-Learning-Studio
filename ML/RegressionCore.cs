@@ -29,6 +29,12 @@ namespace ArchiAI.ML
         void LoadState(string state);
     }
 
+    // Models that can z-score their inputs internally (scale-sensitive ones). Off unless the user asks.
+    public interface IStandardizable
+    {
+        bool StandardizeFeatures { get; set; }
+    }
+
     // Portable single-file model bundle (.aimodel): model type + feature names + state.
     public static class RegModelIO
     {

@@ -579,7 +579,7 @@
         "Items": [
           "Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2 and compare test performance before increasing it.",
           "Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.",
-          "Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted."
+          "Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted."
         ]
       },
       {
@@ -1117,7 +1117,7 @@
       },
       {
         "Kind": "note",
-        "Text": "Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are standardized internally by the classifier; avoid interpreting standardized feature weights as raw-unit effects."
+        "Text": "Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects."
       },
       {
         "Kind": "paragraph",
@@ -1164,7 +1164,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1207,7 +1207,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1250,7 +1250,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1293,7 +1293,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1336,7 +1336,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1379,7 +1379,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1422,7 +1422,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1465,7 +1465,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1508,7 +1508,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1630,7 +1630,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation."
+        "Text": "The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and optional classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation."
       },
       {
         "Kind": "note",
@@ -1672,7 +1672,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Clustering uses all current numeric columns and standardizes them internally. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters."
+        "Text": "Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters."
       },
       {
         "Kind": "paragraph",
@@ -1754,7 +1754,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Eps sets the neighborhood radius in standardized feature space; MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily."
+        "Text": "Eps sets the neighborhood radius in feature space (standardized only when that option is ticked); MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily."
       },
       {
         "Kind": "heading",

@@ -114,6 +114,8 @@ namespace ArchiAI.ML
         public double LearningRate { get; set; } = 0.1;
         public int Neighbors { get; set; } = 5;
         public double TrainTestSplit { get; set; } = 0.8;
+        // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
+        public bool StandardizeFeatures { get; set; }
         public double SvmC { get; set; } = 1.0;         // SVM regularization strength
         public int Trees { get; set; } = 50;            // Random Forest / boosted
         public int MaxDepth { get; set; } = 12;
@@ -312,6 +314,7 @@ namespace ArchiAI.ML
                 case ClassifierType.XGBoost: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Learning rate", LearningRate)); break;
                 case ClassifierType.ANN: s.Add(("Hidden layers", AnnLayers)); s.Add(("Neurons per layer", AnnHidden)); s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); break;
             }
+            s.Add(("Standardize inside model", StandardizeFeatures ? "On" : "Off"));
             s.Add(("Validation", folds.HasValue ? $"{folds}-fold CV" : $"Holdout, train {trainFraction:P0}"));
             return MLRunHistory.Settings(s.ToArray());
         }
@@ -535,7 +538,7 @@ namespace ArchiAI.ML
             st.AnnW = W; st.AnnB = b; st.AnnTotal = layers;
         }
 
-        // features (standardized) + class index per row
+        // features (z-scored only when StandardizeFeatures is on) + class index per row
         private void Build(MLDataset dataset, int targetCol, out double[][] X, out int[] yIdx,
             out double[] classes, out double[] means, out double[] stds)
         {
@@ -553,9 +556,9 @@ namespace ArchiAI.ML
                     raw[i][f++] = dataset.Rows[i][j];
                 }
             }
-            // standardize features (full-data stats)
-            means = new double[nFeat]; stds = new double[nFeat];
-            for (int j = 0; j < nFeat; j++)
+            // Optional z-scoring (full-data stats). Off: mean 0 / std 1, so features stay as prepared.
+            means = new double[nFeat]; stds = Enumerable.Repeat(1.0, nFeat).ToArray();
+            for (int j = 0; StandardizeFeatures && j < nFeat; j++)
             {
                 double mu = 0; for (int i = 0; i < rows; i++) mu += raw[i][j]; mu /= rows;
                 double s = 0; for (int i = 0; i < rows; i++) { double d = raw[i][j] - mu; s += d * d; }

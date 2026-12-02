@@ -767,6 +767,7 @@
                                     <TextBox x:Name="PolyIterationsBox" Text="1000" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                    <CheckBox x:Name="PolyStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,4,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                     <CheckBox x:Name="PolyUseCV" Content="Use K-Fold CV"
                                               Foreground="#172B45" FontSize="13" Margin="0,4,0,6"/>
                                     <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
@@ -874,6 +875,7 @@
                                             <Slider x:Name="SliderAdvSplit" Width="190" Minimum="50" Maximum="90" Value="80" IsSnapToTickEnabled="True" TickFrequency="5" ValueChanged="AdvSplit_Changed"/>
                                             <TextBlock x:Name="TxtAdvSplit" Text="80/20" Foreground="#172B45" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
+                                        <CheckBox x:Name="ChkAdvStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                         <CheckBox x:Name="ChkAdvKFold" Content="Use K-Fold CV" Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
                                         <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtAdvFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
@@ -1024,6 +1026,7 @@
                                     <TextBlock x:Name="TxtClsSplit" Text="80/20" Foreground="#172B45"
                                                FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
+                                <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                 <CheckBox x:Name="ChkClsKFold" Content="Use K-Fold CV"
                                           Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
                                 <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
@@ -1130,6 +1133,7 @@
                                     <ComboBoxItem Content="Hierarchical"/>
                                     <ComboBoxItem Content="Fuzzy C-Means"/>
                                 </ComboBox>
+                                <CheckBox x:Name="ChkClustStandardize" Click="ClustStandardize_Click" Content="Standardize features before clustering" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,10" ToolTip="Off (default): clustering uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) before clustering; applies to the elbow curve and dendrogram too."/>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
                                     <TextBlock Text="Linkage" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClustLinkage" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="1" SelectionChanged="ClustLinkage_Changed">

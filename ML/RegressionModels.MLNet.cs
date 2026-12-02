@@ -116,8 +116,9 @@ namespace ArchiAI.ML
     }
 
     // ═══════════════ ONLINE GRADIENT DESCENT ═══════════════
-    public class OgdModel : IRegressionModel
+    public class OgdModel : IRegressionModel, IStandardizable
     {
+        public bool StandardizeFeatures { get; set; }
         private readonly MLContext _ml = new MLContext(seed: 42);
         private readonly MLNetAdapter _adapter;
         private ITransformer _model;
@@ -137,16 +138,17 @@ namespace ArchiAI.ML
         {
             var dv = _adapter.ToDataView(data);
             _schema = dv.Schema;
-            var pipe = _ml.Transforms.NormalizeMeanVariance("Features")
-                .Append(_ml.Regression.Trainers.OnlineGradientDescent(new OnlineGradientDescentTrainer.Options
-                {
-                    LearningRate = (float)_lr,
-                    NumberOfIterations = _iterations,
-                    L2Regularization = 0.001f,
-                    LabelColumnName = "Label",
-                    FeatureColumnName = "Features"
-                }));
-            _model = pipe.Fit(dv);
+            var ogd = _ml.Regression.Trainers.OnlineGradientDescent(new OnlineGradientDescentTrainer.Options
+            {
+                LearningRate = (float)_lr,
+                NumberOfIterations = _iterations,
+                L2Regularization = 0.001f,
+                LabelColumnName = "Label",
+                FeatureColumnName = "Features"
+            });
+            _model = StandardizeFeatures
+                ? _ml.Transforms.NormalizeMeanVariance("Features").Append(ogd).Fit(dv)
+                : ogd.Fit(dv);
         }
         public float[] Predict(float[][] X)
         {
@@ -157,4 +159,4 @@ namespace ArchiAI.ML
         public void LoadState(string s) { using var ms = new MemoryStream(Convert.FromBase64String(s)); _model = _ml.Model.Load(ms, out _schema); }
         public void Dispose() { }
     }
-}
+}

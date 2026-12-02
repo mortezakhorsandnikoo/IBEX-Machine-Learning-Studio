@@ -113,12 +113,16 @@ namespace ArchiAI.ML
         // Largest row count for the hierarchical tree (O(n^2) memory, O(n^3) time).
         public const int MaxHierarchicalRows = 2000;
 
-        // Column-wise standardization shared by training, the elbow curve and the dendrogram.
-        public static double[][] Standardize(MLDataset ds, out double[] mean, out double[] std)
+        // z-score columns inside the engine. Off by default: distances use the data as prepared.
+        public bool StandardizeFeatures { get; set; }
+
+        // Column-wise (optional) standardization shared by training, the elbow curve and the dendrogram.
+        // With enabled = false the rows are copied unchanged (mean 0, std 1).
+        public static double[][] Standardize(MLDataset ds, out double[] mean, out double[] std, bool enabled = true)
         {
             int n = ds.RowCount, m = ds.ColCount;
-            mean = new double[m]; std = new double[m];
-            for (int j = 0; j < m; j++)
+            mean = new double[m]; std = Enumerable.Repeat(1.0, m).ToArray();
+            for (int j = 0; enabled && j < m; j++)
             {
                 double mu = 0; for (int i = 0; i < n; i++) mu += ds.Rows[i][j]; mu /= n;
                 double s = 0; for (int i = 0; i < n; i++) { double d = ds.Rows[i][j] - mu; s += d * d; }
@@ -133,7 +137,7 @@ namespace ArchiAI.ML
         public ClusterResult Run(MLDataset ds)
         {
             int n = ds.RowCount;
-            var Z = Standardize(ds, out var mean, out var std);
+            var Z = Standardize(ds, out var mean, out var std, StandardizeFeatures);
 
             int[] labels; double[][] centroids = null;
             switch (Type)
@@ -254,7 +258,7 @@ namespace ArchiAI.ML
         // Each k keeps the best of several K-Means starts so the curve is smooth and repeatable.
         public (int k, double wcss)[] ElbowCurve(MLDataset ds, int kMax, int restarts = 5)
         {
-            var Z = Standardize(ds, out _, out _);
+            var Z = Standardize(ds, out _, out _, StandardizeFeatures);
             int top = Math.Max(1, Math.Min(kMax, Z.Length));
             var curve = new (int, double)[top];
             for (int k = 1; k <= top; k++)
@@ -288,7 +292,7 @@ namespace ArchiAI.ML
         }
 
         // ---- Agglomerative hierarchical: full tree via Lance-Williams updates ----
-        public Dendrogram BuildDendrogram(MLDataset ds) => BuildDendrogram(Standardize(ds, out _, out _));
+        public Dendrogram BuildDendrogram(MLDataset ds) => BuildDendrogram(Standardize(ds, out _, out _, StandardizeFeatures));
 
         private Dendrogram BuildDendrogram(double[][] Z)
         {

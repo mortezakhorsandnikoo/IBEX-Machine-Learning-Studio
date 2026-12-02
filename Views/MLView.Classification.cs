@@ -90,6 +90,7 @@ namespace ArchiAI.Views
             if (TxtClsAnnLayers != null && int.TryParse(TxtClsAnnLayers.Text, out int al) && al > 0) engine.AnnLayers = al;
 
             bool useCv = ChkClsKFold.IsChecked == true;
+            engine.StandardizeFeatures = ChkClsStandardize.IsChecked == true;
             int folds = ParseFolds(TxtClsFolds.Text);
             ClsCvTable.Show(null);
             TxtClsResults.Text = "Training...";

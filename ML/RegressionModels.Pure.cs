@@ -13,11 +13,12 @@ namespace ArchiAI.ML
     // ---- shared standardizer ----
     internal static class Std
     {
-        public static void Fit(float[][] X, out double[] mean, out double[] std)
+        // enabled = false keeps the inputs unchanged (mean 0, std 1); saved models stay compatible.
+        public static void Fit(float[][] X, out double[] mean, out double[] std, bool enabled)
         {
             int n = X.Length, m = X[0].Length;
-            mean = new double[m]; std = new double[m];
-            for (int j = 0; j < m; j++)
+            mean = new double[m]; std = Enumerable.Repeat(1.0, m).ToArray();
+            for (int j = 0; enabled && j < m; j++)
             {
                 double mu = 0; for (int i = 0; i < n; i++) mu += X[i][j]; mu /= n;
                 double s = 0; for (int i = 0; i < n; i++) { double d = X[i][j] - mu; s += d * d; }
@@ -34,8 +35,9 @@ namespace ArchiAI.ML
     }
 
     // ═══════════════ NORMAL EQUATION (closed-form, ridge, standardized) ═══════════════
-    public class NormalEquationModel : IRegressionModel
+    public class NormalEquationModel : IRegressionModel, IStandardizable
     {
+        public bool StandardizeFeatures { get; set; }
         private double[] _mean, _std;
         private Vector<double> _theta; // [bias, w1..wn]
         private double _ridge = 0.0;
@@ -46,7 +48,7 @@ namespace ArchiAI.ML
         public void Train(Dataset data)
         {
             int n = data.X.Length, m = data.FeatureCount;
-            Std.Fit(data.X, out _mean, out _std);
+            Std.Fit(data.X, out _mean, out _std, StandardizeFeatures);
             var Xa = Matrix<double>.Build.Dense(n, m + 1);
             var y = Vector<double>.Build.Dense(n);
             for (int i = 0; i < n; i++)
@@ -80,8 +82,9 @@ namespace ArchiAI.ML
     }
 
     // ═══════════════ LOCALLY WEIGHTED REGRESSION ═══════════════
-    public class LwrModel : IRegressionModel
+    public class LwrModel : IRegressionModel, IStandardizable
     {
+        public bool StandardizeFeatures { get; set; }
         private double[] _mean, _std;
         private double[][] _Xn; private double[] _y;
         private double _tau = 1.0, _lambda = 1e-3;
@@ -94,7 +97,7 @@ namespace ArchiAI.ML
         }
         public void Train(Dataset data)
         {
-            Std.Fit(data.X, out _mean, out _std);
+            Std.Fit(data.X, out _mean, out _std, StandardizeFeatures);
             _Xn = new double[data.X.Length][];
             for (int i = 0; i < data.X.Length; i++) _Xn[i] = Std.Apply(data.X[i], _mean, _std);
             _y = data.y.Select(v => (double)v).ToArray();
@@ -236,8 +239,9 @@ namespace ArchiAI.ML
     }
 
     // ═══════════════ MLP (feed-forward neural net) ═══════════════
-    public class MlpModel : IRegressionModel
+    public class MlpModel : IRegressionModel, IStandardizable
     {
+        public bool StandardizeFeatures { get; set; }
         private double[] _mean, _std;
         private int _hiddenSize = 32, _hiddenLayers = 1, _epochs = 200;
         private double _lr = 1e-3, _l2 = 0.0;
@@ -261,7 +265,7 @@ namespace ArchiAI.ML
 
         public void Train(Dataset data)
         {
-            Std.Fit(data.X, out _mean, out _std);
+            Std.Fit(data.X, out _mean, out _std, StandardizeFeatures);
             int n = data.X.Length; _in = data.FeatureCount;
             var X = new double[n][];
             for (int i = 0; i < n; i++) X[i] = Std.Apply(data.X[i], _mean, _std);
@@ -369,4 +373,4 @@ namespace ArchiAI.ML
         }
         public void Dispose() { }
     }
-}
+}
