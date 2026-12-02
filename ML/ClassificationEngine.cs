@@ -24,6 +24,7 @@ namespace ArchiAI.ML
         public double[] Recall { get; set; }
         public double[] F1 { get; set; }
         public double MacroF1 { get; set; }
+        public double TrainMacroF1 { get; set; }        // macro F1 on the training rows
         public int[,] Confusion { get; set; }          // [actualClassIdx, predClassIdx] on test
         public double[] TestActual { get; set; }
         public double[] TestPredictions { get; set; }
@@ -291,9 +292,27 @@ namespace ArchiAI.ML
             }
             res.Precision = prec; res.Recall = rec; res.F1 = f1;
             res.MacroF1 = f1.Average();
+            res.TrainMacroF1 = MacroF1Of(ytr, trPred, nClasses);
             res.TestActual = yte.Select(i => classes[i]).ToArray();
             res.TestPredictions = tePred.Select(i => classes[i]).ToArray();
             return res;
+        }
+
+        private static double MacroF1Of(int[] actual, int[] predicted, int nClasses)
+        {
+            var c = new int[nClasses, nClasses];
+            for (int i = 0; i < actual.Length; i++) c[actual[i], predicted[i]]++;
+            double sum = 0;
+            for (int k = 0; k < nClasses; k++)
+            {
+                int tp = c[k, k], fp = 0, fn = 0;
+                for (int j = 0; j < nClasses; j++)
+                    if (j != k) { fp += c[j, k]; fn += c[k, j]; }
+                double p = (tp + fp) == 0 ? 0 : (double)tp / (tp + fp);
+                double r = (tp + fn) == 0 ? 0 : (double)tp / (tp + fn);
+                sum += (p + r) == 0 ? 0 : 2 * p * r / (p + r);
+            }
+            return nClasses == 0 ? 0 : sum / nClasses;
         }
 
         private double[] TrainBinaryLogistic(double[][] X, double[] y, int nFeat)

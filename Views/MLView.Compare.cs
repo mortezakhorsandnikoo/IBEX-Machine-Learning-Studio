@@ -4,6 +4,7 @@ using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Windows;
@@ -30,32 +31,52 @@ namespace ArchiAI.Views
             }
             TxtCompareInfo.Text = $"{runs.Count} run(s) recorded this session";
 
-            // table
+            // table: train and test side by side for every metric; Duration = how long the run took
             var dt = new DataTable();
-            dt.Columns.Add("Task"); dt.Columns.Add("Algorithm"); dt.Columns.Add("Target"); dt.Columns.Add("Time");
-            dt.Columns.Add("R²"); dt.Columns.Add("AdjR²"); dt.Columns.Add("MAE"); dt.Columns.Add("RMSE");
-            dt.Columns.Add("Accuracy%"); dt.Columns.Add("MacroF1");
+            foreach (var c in new[] { "Task", "Algorithm", "Target", "Duration",
+                                      "Train R²", "Test R²", "Train AdjR²", "Test AdjR²",
+                                      "Train MAE", "Test MAE", "Train RMSE", "Test RMSE",
+                                      "Train Accuracy%", "Test Accuracy%", "Train MacroF1", "Test MacroF1" })
+                dt.Columns.Add(c);
             string F(double v, string fmt) => double.IsNaN(v) ? "" : v.ToString(fmt);
             foreach (var r in runs)
             {
-                var row = dt.NewRow();
-                row[0] = r.Task; row[1] = r.Algorithm; row[2] = r.Target; row[3] = r.When;
-                row[4] = F(r.R2, "F4"); row[5] = F(r.AdjR2, "F4"); row[6] = F(r.MAE, "G5"); row[7] = F(r.RMSE, "G5");
-                row[8] = F(r.Accuracy, "F2"); row[9] = F(r.MacroF1, "F3");
-                dt.Rows.Add(row);
+                dt.Rows.Add(r.Task, r.Algorithm, r.Target, MLRunHistory.FormatDuration(r.Duration),
+                    F(r.TrainR2, "F4"), F(r.R2, "F4"), F(r.TrainAdjR2, "F4"), F(r.AdjR2, "F4"),
+                    F(r.TrainMAE, "G5"), F(r.MAE, "G5"), F(r.TrainRMSE, "G5"), F(r.RMSE, "G5"),
+                    F(r.TrainAccuracy, "F2"), F(r.Accuracy, "F2"), F(r.TrainMacroF1, "F3"), F(r.MacroF1, "F3"));
             }
+            // Drop metric columns no run filled (e.g. classification columns when only regression ran).
+            for (int c = dt.Columns.Count - 1; c >= 4; c--)
+                if (dt.Rows.Cast<DataRow>().All(row => string.IsNullOrEmpty(row[c] as string)))
+                    dt.Columns.RemoveAt(c);
             CompareGrid.ItemsSource = dt.DefaultView;
 
-            // regression charts
+            // regression charts: train (light) next to test (dark) for each run
             var reg = runs.Where(r => r.Task == "Regression").ToList();
             var regLabels = reg.Select((r, i) => $"{i + 1}.{r.Algorithm}").ToList();
-            CompareRegChart.Series = new ISeries[] { new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Values = reg.Select(r => double.IsNaN(r.R2) ? 0 : r.R2).ToList(), Fill = new SolidColorPaint(ChartTheme.Navy), Stroke = null, MaxBarWidth = 40 } };
+            static double Z(double v) => double.IsNaN(v) ? 0 : v;
+            ColumnSeries<double> Bars(string name, IEnumerable<double> values, SKColor color, double width) => new ColumnSeries<double>
+            {
+                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
+                Name = name, Values = values.ToList(), Fill = new SolidColorPaint(color), Stroke = null, MaxBarWidth = width
+            };
+            CompareRegChart.Series = new ISeries[]
+            {
+                Bars("Train R²", reg.Select(r => Z(r.TrainR2)), ChartTheme.Steel, 24),
+                Bars("Test R²", reg.Select(r => Z(r.R2)), ChartTheme.Navy, 24)
+            };
             CompareRegChart.XAxes = new Axis[] { new Axis { Labels = regLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareRegChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
 
-            CompareRmseChart.Series = new ISeries[] { new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Values = reg.Select(r => double.IsNaN(r.RMSE) ? 0 : r.RMSE).ToList(), Fill = new SolidColorPaint(ChartTheme.Accent), Stroke = null, MaxBarWidth = 40 } };
+            CompareRmseChart.Series = new ISeries[]
+            {
+                Bars("Train RMSE", reg.Select(r => Z(r.TrainRMSE)), ChartTheme.Accent.WithAlpha(110), 24),
+                Bars("Test RMSE", reg.Select(r => Z(r.RMSE)), ChartTheme.Accent, 24)
+            };
             CompareRmseChart.XAxes = new Axis[] { new Axis { Labels = regLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareRmseChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
+            CompareRegChart.LegendPosition = CompareRmseChart.LegendPosition = LiveChartsCore.Measure.LegendPosition.Top;
 
             // classification chart (Accuracy% + MacroF1*100)
             var cls = runs.Where(r => r.Task == "Classification").ToList();

@@ -832,7 +832,7 @@
                                     <Border Grid.Row="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
                                             <TextBlock Text="Actual vs predicted" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="PolyScatterCaption" Text="Navy: train · Blue: test · Dashed: ideal" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
+                                            <TextBlock x:Name="PolyScatterCaption" Text="Light circles: train · Navy squares: test · Dashed: ideal" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyScatterChart" Height="240"/>
                                         </StackPanel>
                                     </Border>
@@ -846,7 +846,7 @@
                                     <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
                                             <TextBlock Text="Coefficient magnitude" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
-                                            <TextBlock Text="Absolute weights in original feature units" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
+                                            <TextBlock Text="Absolute weights of every polynomial term (powers and products), largest first" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyImportanceChart" Height="240"/>
                                         </StackPanel>
                                     </Border>

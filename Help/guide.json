@@ -559,7 +559,7 @@
     "Id": "polynomial",
     "Category": "Regression algorithms",
     "Title": "Polynomial Regression",
-    "Summary": "Add powers of features to capture smooth curvature.",
+    "Summary": "Add powers and products of features to capture curvature and interactions.",
     "Keywords": "",
     "Blocks": [
       {
@@ -577,9 +577,9 @@
       {
         "Kind": "bullets",
         "Items": [
-          "Degree controls the highest power; supported degrees are 1 through 8. Start with degree 2 and compare test performance before increasing it.",
+          "Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2 and compare test performance before increasing it.",
           "Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.",
-          "The implementation adds powers of each individual input. It does not automatically create all cross-feature interaction terms."
+          "Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted."
         ]
       },
       {
@@ -1959,7 +1959,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The history is a session record, not a uniform cross-validation leaderboard. Stored metrics depend on the training path: some CV runs record final-fit values, polynomial CV records its CV summary, and advanced regressors retain holdout metrics. Use the original Combined fold tables for a consistent held-out CV comparison."
+        "Text": "The history is a session record, not a uniform cross-validation leaderboard. Stored metrics depend on the training path: some CV runs record final-fit values, polynomial CV records its CV summary (with the all-data fit as Train), and advanced regressors retain holdout metrics. Each run shows Train and Test values side by side, and Duration is how long training and evaluation took. Use the original Combined fold tables for a consistent held-out CV comparison."
       },
       {
         "Kind": "paragraph",

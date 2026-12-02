@@ -23,6 +23,10 @@ namespace ArchiAI.Views
         public static readonly SKColor Accent = SKColor.Parse(AccentHex);
         public static readonly SKColor Ink = SKColor.Parse(InkHex);
 
+        // UI typeface for chart text that needs real superscript digits (x², x³) and "·".
+        public static readonly SKTypeface Typeface =
+            SKFontManager.Default.MatchCharacter("Segoe UI", '²') ?? SKTypeface.FromFamilyName("Segoe UI") ?? SKTypeface.Default;
+
         // Categorical colours (clusters, pie slices, multi-series): alternating cool and warm tones
         // so neighbouring categories stay distinguishable in print.
         public static readonly string[] CategoricalHex =

@@ -119,7 +119,9 @@ namespace ArchiAI.Views
 
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, split, cv, folds, curves, trainingData));
+            clock.Stop();
             if (resetVersion != _pageResetVersions[2]) { r.FullModel?.Dispose(); return; }
 
             if (r.Error != null)
@@ -161,7 +163,9 @@ namespace ArchiAI.Views
             try
             {
                 string tgt = CmbAdvTarget.SelectedItem?.ToString() ?? "";
-                MLRunHistory.AddRegression(RegModelInfo.Display(AdvType()), tgt, r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE);
+                MLRunHistory.AddRegression(RegModelInfo.Display(AdvType()), tgt,
+                    new RegScores(r.TrTrain.R2, r.TrTrain.AdjR2, r.TrTrain.MAE, r.TrTrain.RMSE),
+                    new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE), clock.Elapsed);
             }
             catch { }
 

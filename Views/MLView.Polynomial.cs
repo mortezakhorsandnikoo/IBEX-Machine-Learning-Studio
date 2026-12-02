@@ -11,6 +11,7 @@ using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using LiveChartsCore.SkiaSharpView.Painting.Effects;
+using LiveChartsCore.SkiaSharpView.Drawing.Geometries;
 using LiveChartsCore.Defaults;
 using SkiaSharp;
 
@@ -123,6 +124,7 @@ namespace ArchiAI.Views
             {
                 var pipeline = CapturePredictionRecipe(target);
                 PolynomialCVResult cv = null;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 var result = await Task.Run(() =>
                 {
                     if (useCV)
@@ -132,6 +134,7 @@ namespace ArchiAI.Views
                     }
                     return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, split);
                 });
+                clock.Stop();
                 _polyResult = result;
                 _polyCrossValidated = useCV;
                 PolyDisplayResults(cv);
@@ -146,12 +149,15 @@ namespace ArchiAI.Views
                 foreach (var chart in new[] { PolyCostChart, PolyScatterChart, PolyResidualChart, PolyImportanceChart })
                     chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
                 BuildPolyPredictInputs(pipeline);
-                PolyScatterCaption.Text = useCV ? "Navy: all-data fit · Dashed: ideal" : "Navy: train · Blue: test · Dashed: ideal";
+                PolyScatterCaption.Text = useCV ? "Navy: all-data fit · Dashed: ideal" : "Light circles: train · Navy squares: test · Dashed: ideal";
                 PolyChartStatus.Text = useCV
                     ? $"{cv.K}-fold validation complete. Metrics summarize held-out folds; charts show the final fit on all data."
                     : $"Training complete · {result.TrainActual.Length} training rows · {result.TestActual.Length} test rows. Scroll to inspect all four charts.";
+                // Train = fit on the training rows (all rows under CV); test = held-out split (CV mean under CV).
                 MLRunHistory.AddRegression("Polynomial Regression", result.TargetName,
-                    cv?.MeanR2 ?? result.R2, double.NaN, cv?.MeanMAE ?? result.MAE, cv?.MeanRMSE ?? result.RMSE);
+                    new RegScores(result.TrainR2, double.NaN, result.TrainMAE, result.TrainRMSE),
+                    new RegScores(cv?.MeanR2 ?? result.R2, double.NaN, cv?.MeanMAE ?? result.MAE, cv?.MeanRMSE ?? result.RMSE),
+                    clock.Elapsed);
             }
             catch (Exception ex)
             {
@@ -173,7 +179,7 @@ namespace ArchiAI.Views
             {
                 if (cv != null)
                     PolyMetricsText.Text =
-                        $"Degree: {r.Degree}\n" +
+                        $"Degree: {r.Degree} · {r.FeatureNames.Length} terms\n" +
                         $"{cv.K}-Fold CV\n" +
                         $"R²:   {cv.MeanR2:0.####} ± {cv.StdR2:0.####}\n" +
                         $"RMSE: {cv.MeanRMSE:0.####} ± {cv.StdRMSE:0.####}\n" +
@@ -181,7 +187,7 @@ namespace ArchiAI.Views
                         $"Full-data R²: {r.TrainR2:0.####}";
                 else
                     PolyMetricsText.Text =
-                        $"Degree: {r.Degree}\n\n" +
+                        $"Degree: {r.Degree} · {r.FeatureNames.Length} terms\n\n" +
                         "══════ TRAIN SET ══════\n" +
                         $"R²:     {r.TrainR2:0.####}\n" +
                         $"MSE:    {r.TrainMSE:0.####}\n" +
@@ -239,15 +245,21 @@ namespace ArchiAI.Views
                     Stroke = new SolidColorPaint(PolyText, 1) { PathEffect = new DashEffect(new float[]{4,4}) },
                     Fill = null, GeometrySize = 0
                 },
+                // Same blue family, but clearly apart: train = light steel-blue circles (behind),
+                // test = navy squares with a white rim (on top).
                 new ScatterSeries<ObservablePoint>
                 {
                     Values = train, Name = _polyCrossValidated ? "All-data fit" : "Train",
-                    Fill = new SolidColorPaint(PolyAccent), GeometrySize = 7
+                    Fill = new SolidColorPaint(_polyCrossValidated ? PolyAccent : ChartTheme.Steel.WithAlpha(200)),
+                    Stroke = _polyCrossValidated ? null : new SolidColorPaint(ChartTheme.Blue, 1),
+                    GeometrySize = 7
                 },
-                new ScatterSeries<ObservablePoint>
+                new ScatterSeries<ObservablePoint, SquareGeometry>
                 {
                     Values = test, Name = "Test",
-                    Fill = new SolidColorPaint(PolyYellow), GeometrySize = 7
+                    Fill = new SolidColorPaint(PolyAccent),
+                    Stroke = new SolidColorPaint(SKColors.White, 1),
+                    GeometrySize = 8
                 }
             };
             PolyScatterChart.XAxes = MakeAxes("Actual");
@@ -272,17 +284,25 @@ namespace ArchiAI.Views
             PolyResidualChart.YAxes = MakeAxes("Residual");
         }
 
+        private const int PolyImportanceMaxBars = 40;
+
         private void PolyDrawImportance()
         {
-            var names = _polyResult.FeatureNames;
-            var vals = _polyResult.Weights.Select(Math.Abs).ToArray();
+            // Largest coefficients first; with many polynomial terms only the top ones are drawn
+            // so every label stays readable.
+            var ranked = _polyResult.FeatureNames
+                .Select((n, i) => (Name: n, Value: Math.Abs(_polyResult.Weights[i])))
+                .OrderByDescending(t => t.Value)
+                .ToList();
+            int total = ranked.Count;
+            if (total > PolyImportanceMaxBars) ranked = ranked.Take(PolyImportanceMaxBars).ToList();
 
             PolyImportanceChart.Series = new ISeries[]
             {
                 new ColumnSeries<double>
                 {
                     YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                    Values = vals, Name = "|Weight|",
+                    Values = ranked.Select(t => t.Value).ToArray(), Name = "|Weight|",
                     Fill = new SolidColorPaint(PolyAccent)
                 }
             };
@@ -290,14 +310,19 @@ namespace ArchiAI.Views
             {
                 new Axis
                 {
-                    Labels = names.ToList(),
-                    MinStep = 1, ForceStepToMin = true,   // show every feature name
-                    LabelsRotation = 45,
-                    LabelsPaint = new SolidColorPaint(PolyText),
+                    Name = total > ranked.Count ? $"Largest {ranked.Count} of {total} terms" : null,
+                    NameTextSize = 12,
+                    NamePaint = new SolidColorPaint(PolyText) { SKTypeface = ChartTheme.Typeface },
+                    Labels = ranked.Select(t => t.Name).ToList(),
+                    MinStep = 1, ForceStepToMin = true,   // show every term
+                    LabelsRotation = -90,                 // vertical, read bottom-to-top: long names never overlap
+                    TextSize = 12,
+                    // Typeface with real superscript digits (x², x³) and the middle dot used for products.
+                    LabelsPaint = new SolidColorPaint(PolyText) { SKTypeface = ChartTheme.Typeface },
                     SeparatorsPaint = new SolidColorPaint(PolyGrid)
                 }
             };
-            PolyImportanceChart.YAxes = MakeAxes("Importance");
+            PolyImportanceChart.YAxes = MakeAxes("|Coefficient|");
         }
 
         // ---- shared small helpers (also used by Visualization partial) ----

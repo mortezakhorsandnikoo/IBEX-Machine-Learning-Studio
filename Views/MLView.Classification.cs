@@ -98,6 +98,7 @@ namespace ArchiAI.Views
             try
             {
                 var pipeline = CapturePredictionRecipe(targetCol);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 if (useCv)
                 {
                     var cv = await Task.Run(() => engine.CrossValidate(trainingData, targetCol, featureNames.ToArray(), folds));
@@ -112,6 +113,7 @@ namespace ArchiAI.Views
                     if (resetVersion != _pageResetVersions[3]) return;
                     _clsResult = result;
                 }
+                clock.Stop();
                 _clsResult.Pipeline = pipeline;
                 _clsResult.TargetName = pipeline.TargetName;
                 DisplayClsResults();
@@ -120,7 +122,8 @@ namespace ArchiAI.Views
                 {
                     string algo = (CmbClsAlgo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Classifier";
                     string tgt = CmbClsTarget.SelectedItem?.ToString() ?? "";
-                    MLRunHistory.AddClassification(algo, tgt, _clsResult.TestAccuracy, _clsResult.MacroF1);
+                    MLRunHistory.AddClassification(algo, tgt, _clsResult.TrainAccuracy, _clsResult.TestAccuracy,
+                        _clsResult.TrainMacroF1, _clsResult.MacroF1, clock.Elapsed);
                 }
                 catch { }
             }

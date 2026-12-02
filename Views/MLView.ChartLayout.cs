@@ -13,6 +13,8 @@ namespace ArchiAI.Views
     {
         private const double ChartRatio = 1.6;     // line, bar and histogram charts (≈ 16:10)
         private const double ScatterRatio = 1.25;  // scatter / actual-vs-predicted charts (≈ 5:4)
+        private const double TallRatio = 1.1;      // bar charts with long vertical labels
+        private static readonly HashSet<string> TallCharts = new() { "PolyImportanceChart" };
         private const double MaxChartWidth = 960, MaxScatterWidth = 760, MinChartHeight = 150;
 
         private static readonly HashSet<string> ScatterCharts = new()
@@ -26,7 +28,7 @@ namespace ArchiAI.Views
             {
                 if (double.IsNaN(chart.Height)) continue;   // charts that fill their panel (Visualization) keep doing so
                 bool scatter = ScatterCharts.Contains(chart.Name);
-                double ratio = scatter ? ScatterRatio : ChartRatio;
+                double ratio = scatter ? ScatterRatio : TallCharts.Contains(chart.Name) ? TallRatio : ChartRatio;
                 // Height always follows width (strictly proportional), so a chart grows and shrinks
                 // with the window instead of jumping between a minimum and a cap. Only very wide rows
                 // stop growing; the chart is then centred (WPF centres a Stretch element once

@@ -11,7 +11,7 @@ namespace ArchiAI.ML
         public int Degree { get; set; }
         public double[] Weights { get; set; }      // raw coefficients (original units)
         public double Bias { get; set; }
-        public string[] FeatureNames { get; set; } // expanded, e.g. "Area", "Area^2"
+        public string[] FeatureNames { get; set; } // expanded, e.g. "Area", "Area²", "Area·Rooms"
         public string TargetName { get; set; }
         public List<double> CostHistory { get; set; } = new List<double>();
         public double[] TrainPredictions { get; set; }
@@ -29,19 +29,85 @@ namespace ArchiAI.ML
         public string Equation { get; set; }
 
         // Predict for one raw feature vector (base features in column order, target excluded).
-        // Expands to powers 1..Degree exactly as training did, then applies raw weights + bias.
+        // Expands to every monomial up to Degree (powers and products) exactly as training did.
         public double Predict(double[] baseFeatures)
         {
-            var expanded = new List<double>();
-            foreach (var v in baseFeatures)
-            {
-                double pow = 1.0;
-                for (int p = 1; p <= Degree; p++) { pow *= v; expanded.Add(pow); }
-            }
+            var expanded = PolynomialFeatures.Expand(baseFeatures, PolynomialFeatures.Terms(baseFeatures.Length, Degree));
             double y = Bias;
-            for (int i = 0; i < Weights.Length && i < expanded.Count; i++)
+            for (int i = 0; i < Weights.Length && i < expanded.Length; i++)
                 y += Weights[i] * expanded[i];
             return y;
+        }
+    }
+
+    // Polynomial feature expansion like scikit-learn's PolynomialFeatures(include_bias=False):
+    // every monomial of total degree 1..Degree, i.e. powers (a², a³) AND products (a·b, a²·b).
+    // Terms are ordered the same way scikit-learn orders them: by degree, then lexicographically.
+    public static class PolynomialFeatures
+    {
+        public const int MaxTerms = 2000;
+
+        // Each term lists the base-feature indices that are multiplied, e.g. {0,0,1} = x0²·x1.
+        public static List<int[]> Terms(int nFeatures, int degree)
+        {
+            var terms = new List<int[]>();
+            if (nFeatures <= 0 || degree < 1) return terms;
+            var current = new int[degree];
+            for (int d = 1; d <= degree; d++)
+                Combine(nFeatures, d, 0, 0, current, terms);
+            return terms;
+        }
+
+        private static void Combine(int n, int d, int pos, int start, int[] current, List<int[]> terms)
+        {
+            if (pos == d) { terms.Add(current.Take(d).ToArray()); return; }
+            for (int i = start; i < n; i++)
+            {
+                current[pos] = i;
+                Combine(n, d, pos + 1, i, current, terms);
+            }
+        }
+
+        // Number of terms = C(n + d, d) − 1, computed without building them.
+        public static long Count(int nFeatures, int degree)
+        {
+            double c = 1;
+            for (int k = 1; k <= degree; k++) c = c * (nFeatures + k) / k;
+            return (long)Math.Round(c) - 1;
+        }
+
+        public static double[] Expand(double[] x, List<int[]> terms)
+        {
+            var e = new double[terms.Count];
+            for (int t = 0; t < terms.Count; t++)
+            {
+                double v = 1.0;
+                foreach (int f in terms[t]) v *= x[f];
+                e[t] = v;
+            }
+            return e;
+        }
+
+        // Readable name with real superscript exponents and a middle dot for products: "Area²·Rooms".
+        public static string Name(int[] term, IReadOnlyList<string> baseNames)
+        {
+            var parts = new List<string>();
+            int i = 0;
+            while (i < term.Length)
+            {
+                int j = i;
+                while (j < term.Length && term[j] == term[i]) j++;
+                int power = j - i;
+                parts.Add(baseNames[term[i]] + (power > 1 ? Superscript(power) : ""));
+                i = j;
+            }
+            return string.Join("·", parts);
+        }
+
+        public static string Superscript(int n)
+        {
+            const string digits = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+            return new string(n.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(ch => digits[ch - '0']).ToArray());
         }
     }
 
@@ -158,32 +224,27 @@ namespace ArchiAI.ML
             if (featureCols.Length == 0)
                 throw new ArgumentException("Need at least one feature column besides the target.");
 
-            var nameList = new List<string>();
-            foreach (int c in featureCols)
-                for (int p = 1; p <= degree; p++)
-                    nameList.Add(p == 1 ? ds.Headers[c] : ds.Headers[c] + "^" + p);
+            long termCount = PolynomialFeatures.Count(featureCols.Length, degree);
+            if (termCount > PolynomialFeatures.MaxTerms)
+                throw new ArgumentException($"Degree {degree} with {featureCols.Length} features creates {termCount:N0} polynomial terms " +
+                    $"(powers and products). The limit is {PolynomialFeatures.MaxTerms:N0}. Lower the degree or remove some feature columns.");
+            var terms = PolynomialFeatures.Terms(featureCols.Length, degree);
+            var baseNames = featureCols.Select(c => ds.Headers[c]).ToArray();
+            var nameList = terms.Select(t => PolynomialFeatures.Name(t, baseNames)).ToList();
 
-            int rows = ds.RowCount, nf = nameList.Count;
+            int rows = ds.RowCount;
             X = new double[rows][];
             y = new double[rows];
+            var baseRow = new double[featureCols.Length];
             for (int i = 0; i < rows; i++)
             {
                 var rowData = ds.Rows[i];
                 if (rowData.Any(v => !double.IsFinite(v)))
                     throw new ArgumentException("Data contains missing or non-finite values. Clean the dataset before training.");
-                var expanded = new double[nf];
-                int kk = 0;
-                foreach (int c in featureCols)
-                {
-                    double v = rowData[c], pow = 1.0;
-                    for (int p = 1; p <= degree; p++)
-                    {
-                        pow *= v;
-                        if (!double.IsFinite(pow))
-                            throw new ArgumentException("Polynomial features overflowed. Normalize your features or lower the degree.");
-                        expanded[kk++] = pow;
-                    }
-                }
+                for (int k = 0; k < featureCols.Length; k++) baseRow[k] = rowData[featureCols[k]];
+                var expanded = PolynomialFeatures.Expand(baseRow, terms);
+                if (expanded.Any(v => !double.IsFinite(v)))
+                    throw new ArgumentException("Polynomial features overflowed. Normalize your features or lower the degree.");
                 X[i] = expanded;
                 y[i] = rowData[targetCol];
             }

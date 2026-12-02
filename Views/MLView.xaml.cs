@@ -459,6 +459,7 @@ namespace ArchiAI.Views
             try
             {
                 var pipeline = CapturePredictionRecipe(targetCol);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 if (useCv)
                 {
                     var cv = await Task.Run(() => engine.CrossValidate(trainingData, targetCol, featureNames.ToArray(), folds));
@@ -473,13 +474,16 @@ namespace ArchiAI.Views
                     if (resetVersion != _pageResetVersions[2]) return;
                     _result = result;
                 }
+                clock.Stop();
                 DisplayResults();
                 BuildLinPredictInputs(pipeline);
                 try
                 {
                     string tgt = CmbTarget.SelectedItem?.ToString() ?? "";
                     // Linear R² values are stored in percent -> convert to 0..1 for the Compare tab
-                    MLRunHistory.AddRegression("Linear Regression", tgt, _result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE);
+                    MLRunHistory.AddRegression("Linear Regression", tgt,
+                        new RegScores(_result.TrainR2 / 100.0, double.NaN, _result.TrainMAE, _result.TrainRMSE),
+                        new RegScores(_result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE), clock.Elapsed);
                 }
                 catch { }
             }
