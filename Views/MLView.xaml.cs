@@ -398,22 +398,15 @@ namespace ArchiAI.Views
             return ChartTheme.Diverging(val);
         }
 
-        // K-fold follows the train/test split: k = 1 / test share (80/20 -> 5 folds, 90/10 -> 10 folds),
-        // so every fold holds out about the same share as the holdout split would.
-        private static int FoldsForTrainShare(double trainShare)
+        // Folds (k) box: 2..20, default 5. Independent of the train/test slider (as in scikit-learn KFold).
+        private static int ParseFolds(string s)
         {
-            double test = 1.0 - trainShare;
-            if (!(test > 0)) return 20;
-            return Math.Clamp((int)Math.Round(1.0 / test, MidpointRounding.AwayFromZero), 2, 20);
+            if (int.TryParse(s, out int k) && k >= 2) return Math.Min(k, 20);
+            return 5;
         }
 
         private static int ParseSeed(string s) =>
             int.TryParse(s?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 42;
-
-        private static void ShowFolds(TextBox box, double trainShare)
-        {
-            if (box != null) box.Text = FoldsForTrainShare(trainShare).ToString(CultureInfo.InvariantCulture);
-        }
 
         // ===================== LINEAR REGRESSION TAB =====================
 
@@ -424,7 +417,6 @@ namespace ArchiAI.Views
                 int train = (int)SliderSplit.Value;
                 TxtSplit.Text = $"{train}/{100 - train}";
             }
-            ShowFolds(TxtFolds, e.NewValue / 100.0);
         }
 
         private async void Train_Click(object sender, RoutedEventArgs e)
@@ -466,7 +458,7 @@ namespace ArchiAI.Views
        
 
         bool useCv = ChkKFold.IsChecked == true;
-            int folds = FoldsForTrainShare(split);
+            int folds = ParseFolds(TxtFolds.Text);
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
             try

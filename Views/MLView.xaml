@@ -628,8 +628,8 @@
                                         <TextBox x:Name="TxtSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                         <CheckBox x:Name="ChkKFold" Content="Use K-Fold CV"
                                                   Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
-                                        <TextBlock Text="Folds (k), set by the train/test split" Foreground="#172B45" FontSize="13"/>
-                                        <TextBox x:Name="TxtFolds" Text="5" FontSize="13" IsReadOnly="True" IsTabStop="False" Background="#E9EEF6" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="K-fold uses the train/test split: k = 1 ÷ test share (20 % test → 5 folds, each 80/20)."/>
+                                        <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                         <Button Content="Train model" Click="Train_Click"
                                                 Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                                 FontSize="15" Padding="10,12" BorderThickness="0"
@@ -777,8 +777,8 @@
                                     <CheckBox x:Name="PolyStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,4,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                     <CheckBox x:Name="PolyUseCV" Content="Use K-Fold CV"
                                               Foreground="#172B45" FontSize="13" Margin="0,4,0,6"/>
-                                    <TextBlock Text="Folds (k), set by the train/test split" Foreground="#172B45" FontSize="13"/>
-                                    <TextBox x:Name="PolyFoldsBox" Text="5" FontSize="13" IsReadOnly="True" IsTabStop="False" Background="#E9EEF6" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="K-fold uses the train/test split: k = 1 ÷ test share (20 % test → 5 folds, each 80/20)."/>
+                                    <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="PolyFoldsBox" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                     <Button Content="Train model" Click="PolyTrain_Click"
                                             Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                             FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -879,8 +879,8 @@
                                         <TextBox x:Name="TxtAdvSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                         <CheckBox x:Name="ChkAdvStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                         <CheckBox x:Name="ChkAdvKFold" Content="Use K-Fold CV" Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
-                                        <TextBlock Text="Folds (k), set by the train/test split" Foreground="#172B45" FontSize="13"/>
-                                        <TextBox x:Name="TxtAdvFolds" Text="5" FontSize="13" IsReadOnly="True" IsTabStop="False" Background="#E9EEF6" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="K-fold uses the train/test split: k = 1 ÷ test share (20 % test → 5 folds, each 80/20)."/>
+                                        <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtAdvFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
                                         <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
                                         <ProgressBar x:Name="AdvProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#22345A"/>
@@ -1033,8 +1033,8 @@
                                 <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                 <CheckBox x:Name="ChkClsKFold" Content="Use K-Fold CV"
                                           Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
-                                <TextBlock Text="Folds (k), set by the train/test split" Foreground="#172B45" FontSize="13"/>
-                                <TextBox x:Name="TxtClsFolds" Text="5" FontSize="13" IsReadOnly="True" IsTabStop="False" Background="#E9EEF6" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="K-fold uses the train/test split: k = 1 ÷ test share (20 % test → 5 folds, each 80/20)."/>
+                                <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
+                                <TextBox x:Name="TxtClsFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                         FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>

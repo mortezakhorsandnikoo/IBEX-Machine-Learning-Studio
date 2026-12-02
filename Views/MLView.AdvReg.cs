@@ -47,7 +47,6 @@ namespace ArchiAI.Views
         private void AdvSplit_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
         {
             if (TxtAdvSplit != null) { int t = (int)SliderAdvSplit.Value; TxtAdvSplit.Text = $"{t}/{100 - t}"; }
-            ShowFolds(TxtAdvFolds, e.NewValue / 100.0);
         }
 
         private void BuildAdvHyper()
@@ -111,7 +110,7 @@ namespace ArchiAI.Views
             var hyper = AdvReadHyper();
             double split = SliderAdvSplit.Value / 100.0;
             bool cv = ChkAdvKFold.IsChecked == true;
-            int folds = FoldsForTrainShare(split);
+            int folds = ParseFolds(TxtAdvFolds.Text);
             int seed = ParseSeed(TxtAdvSeed.Text);
             bool curves = ChkAdvCurves.IsChecked == true;
             bool standardize = ChkAdvStandardize.IsChecked == true;

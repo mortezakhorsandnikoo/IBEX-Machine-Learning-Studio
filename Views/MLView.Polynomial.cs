@@ -92,7 +92,6 @@ namespace ArchiAI.Views
         {
             if (PolySplitLabel != null && PolySplitSlider != null)
                 PolySplitLabel.Text = $"Train: {PolySplitSlider.Value:P0} / Test: {(1 - PolySplitSlider.Value):P0}";
-            if (PolySplitSlider != null) ShowFolds(PolyFoldsBox, PolySplitSlider.Value);
         }
 
         private async void PolyTrain_Click(object sender, RoutedEventArgs e)
@@ -115,7 +114,7 @@ namespace ArchiAI.Views
             int iters = ParseInt(PolyIterationsBox?.Text, 1000, 1, 200000);
             double split = PolySplitSlider?.Value ?? 0.8;
             bool useCV = PolyUseCV?.IsChecked == true;
-            int folds = FoldsForTrainShare(split);
+            int folds = ParseInt(PolyFoldsBox?.Text, 5, 2, 20);
             int seed = ParseSeed(PolySeedBox?.Text);
             bool standardize = PolyStandardize?.IsChecked == true;
             var dataset = _dataset;

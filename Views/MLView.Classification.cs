@@ -53,7 +53,6 @@ namespace ArchiAI.Views
                 int train = (int)SliderClsSplit.Value;
                 TxtClsSplit.Text = $"{train}/{100 - train}";
             }
-            ShowFolds(TxtClsFolds, e.NewValue / 100.0);
         }
 
         private async void ClsTrain_Click(object sender, RoutedEventArgs e)
@@ -93,7 +92,7 @@ namespace ArchiAI.Views
 
             bool useCv = ChkClsKFold.IsChecked == true;
             engine.StandardizeFeatures = ChkClsStandardize.IsChecked == true;
-            int folds = FoldsForTrainShare(engine.TrainTestSplit);
+            int folds = ParseFolds(TxtClsFolds.Text);
             ClsCvTable.Show(null);
             TxtClsResults.Text = "Training...";
             int resetVersion = _pageResetVersions[3];
