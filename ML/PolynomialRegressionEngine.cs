@@ -111,6 +111,16 @@ namespace ArchiAI.ML
         }
     }
 
+    // Training failed for numeric reasons. The page turns this into advice that depends on whether the
+    // data was already normalized, so the message itself stays neutral.
+    public class PolynomialTrainingException : InvalidOperationException
+    {
+        public bool Diverged { get; }                   // cost blew up during gradient descent
+        public double MaxStableLearningRate { get; }    // 2 / largest curvature of the cost (NaN if unknown)
+        public PolynomialTrainingException(string message, bool diverged, double maxStableLearningRate = double.NaN)
+            : base(message) { Diverged = diverged; MaxStableLearningRate = maxStableLearningRate; }
+    }
+
     // Aggregated K-Fold cross-validation result.
     public class PolynomialCVResult
     {
@@ -244,7 +254,7 @@ namespace ArchiAI.ML
                 for (int k = 0; k < featureCols.Length; k++) baseRow[k] = rowData[featureCols[k]];
                 var expanded = PolynomialFeatures.Expand(baseRow, terms);
                 if (expanded.Any(v => !double.IsFinite(v)))
-                    throw new ArgumentException("Polynomial features overflowed. Normalize your features or lower the degree.");
+                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
                 X[i] = expanded;
                 y[i] = rowData[targetCol];
             }
@@ -274,7 +284,7 @@ namespace ArchiAI.ML
                 foreach (int i in trainIdx) { double d = X[i][f] - mean[f]; sq += d * d; }
                 std[f] = Math.Sqrt(sq / trainIdx.Length);
                 if (!double.IsFinite(mean[f]) || !double.IsFinite(std[f]))
-                    throw new ArgumentException("Feature values are too large. Normalize the data or lower the degree.");
+                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
                 if (std[f] < 1e-12) std[f] = 1.0;
             }
 
@@ -300,9 +310,9 @@ namespace ArchiAI.ML
                 b -= learningRate * (gB / m);
                 for (int f = 0; f < nf; f++) w[f] -= learningRate * (gW[f] / m);
                 if (!double.IsFinite(sumSq) || !double.IsFinite(b) || w.Any(v => !double.IsFinite(v)))
-                    throw new InvalidOperationException(standardize
-                        ? "Training diverged. Lower the learning rate or polynomial degree, then try again."
-                        : "Training diverged on the raw (unscaled) polynomial terms. Lower the learning rate, normalize the data on the Prepare data page, or tick \"Standardize features inside the model\".");
+                    throw new PolynomialTrainingException(
+                        $"Training diverged at iteration {it + 1}: learning rate {learningRate:G4} is too large for these {nf} polynomial terms.",
+                        true, MaxStableStep(trainIdx, nf, Sx));
                 cost.Add(sumSq / (2.0 * m));
             }
 
@@ -316,7 +326,7 @@ namespace ArchiAI.ML
             double[] trainPred = trainIdx.Select(Predict).ToArray();
             double[] testPred = testIdx.Select(Predict).ToArray();
             if (trainPred.Concat(testPred).Any(v => !double.IsFinite(v)))
-                throw new InvalidOperationException("Predictions overflowed. Normalize the data or lower the learning rate.");
+                throw new PolynomialTrainingException("Predictions overflowed.", true, MaxStableStep(trainIdx, nf, Sx));
             double[] trainAct = trainIdx.Select(i => y[i]).ToArray();
             double[] testAct = testIdx.Select(i => y[i]).ToArray();
 
@@ -364,6 +374,34 @@ namespace ArchiAI.ML
                 TrainMAE = trainMae,
                 Equation = BuildEquation(targetName, rawB, rawW, names)
             };
+        }
+
+        // Gradient descent on the mean-squared cost is stable only while learning rate < 2 / λmax, where λmax
+        // is the largest eigenvalue of (1/m)·AᵀA (A = [1, terms]). Power iteration estimates λmax.
+        private static double MaxStableStep(int[] trainIdx, int nf, Func<int, int, double> sx)
+        {
+            int m = trainIdx.Length;
+            if (m == 0) return double.NaN;
+            var v = Enumerable.Repeat(1.0 / Math.Sqrt(nf + 1), nf + 1).ToArray();
+            double lambda = 0;
+            for (int iter = 0; iter < 60; iter++)
+            {
+                var next = new double[nf + 1];
+                foreach (int i in trainIdx)
+                {
+                    double dot = v[0];
+                    for (int f = 0; f < nf; f++) dot += v[f + 1] * sx(i, f);
+                    next[0] += dot;
+                    for (int f = 0; f < nf; f++) next[f + 1] += dot * sx(i, f);
+                }
+                double norm = Math.Sqrt(next.Sum(t => t * t)) / m;
+                if (!(norm > 0) || !double.IsFinite(norm)) return double.NaN;
+                for (int k = 0; k <= nf; k++) next[k] /= norm * m;
+                bool done = Math.Abs(norm - lambda) < 1e-6 * norm;
+                lambda = norm; v = next;
+                if (done) break;
+            }
+            return 2.0 / lambda;
         }
 
         // -------- helpers --------

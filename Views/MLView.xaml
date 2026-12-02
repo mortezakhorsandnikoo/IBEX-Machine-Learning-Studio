@@ -846,7 +846,12 @@
                                     </Border>
                                     <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
-                                            <TextBlock Text="Coefficient magnitude" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
+                                            <DockPanel LastChildFill="True">
+                                                <Button DockPanel.Dock="Right" Content="Enlarge" Click="PolyImportanceEnlarge_Click"
+                                                        ToolTip="Open every term in a large window you can scroll and zoom (mouse wheel), and save it as PNG"
+                                                        Background="#E2E7EF" Foreground="#22345A" Padding="10,3" BorderThickness="0" Cursor="Hand"/>
+                                                <TextBlock Text="Coefficient magnitude" Foreground="#172B45" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
                                             <TextBlock Text="Absolute weights of every polynomial term (powers and products), largest first" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyImportanceChart" Height="240"/>
                                         </StackPanel>
