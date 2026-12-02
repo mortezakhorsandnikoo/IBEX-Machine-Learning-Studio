@@ -298,6 +298,24 @@ namespace ArchiAI.ML
             return res;
         }
 
+        // The settings that actually affect the chosen classifier (shown in Compare models).
+        public List<KeyValuePair<string, string>> Settings(double trainFraction, int? folds)
+        {
+            var s = new List<(string, object)>();
+            switch (Type)
+            {
+                case ClassifierType.LogisticRegression: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); break;
+                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); break;
+                case ClassifierType.SVM: s.Add(("C", SvmC)); s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); break;
+                case ClassifierType.RandomForest: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); break;
+                case ClassifierType.FastTree: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); s.Add(("Learning rate", LearningRate)); break;
+                case ClassifierType.XGBoost: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Learning rate", LearningRate)); break;
+                case ClassifierType.ANN: s.Add(("Hidden layers", AnnLayers)); s.Add(("Neurons per layer", AnnHidden)); s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); break;
+            }
+            s.Add(("Validation", folds.HasValue ? $"{folds}-fold CV" : $"Holdout, train {trainFraction:P0}"));
+            return MLRunHistory.Settings(s.ToArray());
+        }
+
         private static double MacroF1Of(int[] actual, int[] predicted, int nClasses)
         {
             var c = new int[nClasses, nClasses];

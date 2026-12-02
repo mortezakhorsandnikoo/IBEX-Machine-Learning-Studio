@@ -483,7 +483,10 @@ namespace ArchiAI.Views
                     // Linear R² values are stored in percent -> convert to 0..1 for the Compare tab
                     MLRunHistory.AddRegression("Linear Regression", tgt,
                         new RegScores(_result.TrainR2 / 100.0, double.NaN, _result.TrainMAE, _result.TrainRMSE),
-                        new RegScores(_result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE), clock.Elapsed);
+                        new RegScores(_result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE), clock.Elapsed,
+                        MLRunHistory.Settings(("Iterations", iterations), ("Learning rate", lr),
+                            ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
+                            ("Validation", useCv ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
                 }
                 catch { }
             }

@@ -165,7 +165,9 @@ namespace ArchiAI.Views
                 string tgt = CmbAdvTarget.SelectedItem?.ToString() ?? "";
                 MLRunHistory.AddRegression(RegModelInfo.Display(AdvType()), tgt,
                     new RegScores(r.TrTrain.R2, r.TrTrain.AdjR2, r.TrTrain.MAE, r.TrTrain.RMSE),
-                    new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE), clock.Elapsed);
+                    new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE), clock.Elapsed,
+                    MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
+                        .Append(("Validation", cv ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")).ToArray()));
             }
             catch { }
 

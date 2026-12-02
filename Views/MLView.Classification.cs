@@ -123,7 +123,8 @@ namespace ArchiAI.Views
                     string algo = (CmbClsAlgo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Classifier";
                     string tgt = CmbClsTarget.SelectedItem?.ToString() ?? "";
                     MLRunHistory.AddClassification(algo, tgt, _clsResult.TrainAccuracy, _clsResult.TestAccuracy,
-                        _clsResult.TrainMacroF1, _clsResult.MacroF1, clock.Elapsed);
+                        _clsResult.TrainMacroF1, _clsResult.MacroF1, clock.Elapsed,
+                        engine.Settings(engine.TrainTestSplit, useCv ? folds : null));
                 }
                 catch { }
             }

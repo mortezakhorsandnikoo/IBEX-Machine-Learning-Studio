@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace ArchiAI.ML
 {
@@ -11,6 +13,8 @@ namespace ArchiAI.ML
         public string When { get; set; }        // clock time the run finished (kept for reference)
         public TimeSpan Duration { get; set; }  // how long training + evaluation took
         public string Target { get; set; }
+        // Settings the run was trained with (name -> shown value), in display order.
+        public List<KeyValuePair<string, string>> Settings { get; set; } = new();
         // Regression metrics, test split (or CV mean) and train split (NaN if not applicable)
         public double R2 { get; set; } = double.NaN;
         public double AdjR2 { get; set; } = double.NaN;
@@ -38,10 +42,12 @@ namespace ArchiAI.ML
     {
         public static readonly List<MLRun> Runs = new List<MLRun>();
 
-        public static void AddRegression(string algo, string target, RegScores train, RegScores test, TimeSpan duration)
+        public static void AddRegression(string algo, string target, RegScores train, RegScores test, TimeSpan duration,
+            IEnumerable<KeyValuePair<string, string>> settings = null)
         {
             Runs.Add(new MLRun
             {
+                Settings = settings?.ToList() ?? new(),
                 Task = "Regression", Algorithm = algo, Target = target,
                 When = DateTime.Now.ToString("HH:mm:ss"), Duration = duration,
                 R2 = test.R2, AdjR2 = test.AdjR2, MAE = test.MAE, RMSE = test.RMSE,
@@ -50,10 +56,11 @@ namespace ArchiAI.ML
         }
 
         public static void AddClassification(string algo, string target, double trainAccuracy, double testAccuracy,
-            double trainMacroF1, double testMacroF1, TimeSpan duration)
+            double trainMacroF1, double testMacroF1, TimeSpan duration, IEnumerable<KeyValuePair<string, string>> settings = null)
         {
             Runs.Add(new MLRun
             {
+                Settings = settings?.ToList() ?? new(),
                 Task = "Classification", Algorithm = algo, Target = target,
                 When = DateTime.Now.ToString("HH:mm:ss"), Duration = duration,
                 Accuracy = testAccuracy, MacroF1 = testMacroF1,
@@ -69,6 +76,32 @@ namespace ArchiAI.ML
             if (t.TotalSeconds < 60) return $"{t.TotalSeconds.ToString("0.00", inv)} s";
             if (t.TotalMinutes < 60) return $"{(int)t.TotalMinutes} min {t.Seconds:00} s";
             return $"{(int)t.TotalHours} h {t.Minutes:00} min";
+        }
+
+        // Builds a settings list; numbers use invariant formatting so equal values compare equal.
+        public static List<KeyValuePair<string, string>> Settings(params (string Name, object Value)[] items) =>
+            items.Select(i => new KeyValuePair<string, string>(i.Name, i.Value switch
+            {
+                double d => d.ToString("G6", CultureInfo.InvariantCulture),
+                float f => f.ToString("G6", CultureInfo.InvariantCulture),
+                null => "",
+                _ => Convert.ToString(i.Value, CultureInfo.InvariantCulture)
+            })).ToList();
+
+        // Hover text for a run: only the settings that differ between runs of the same algorithm
+        // (same task + algorithm name). Settings every such run shares are left out.
+        public static string DifferenceText(MLRun run, string separator = "\n")
+        {
+            var peers = Runs.Where(r => r.Task == run.Task && r.Algorithm == run.Algorithm).ToList();
+            int number = Runs.IndexOf(run) + 1;
+            string head = $"Run {number} · {run.Algorithm}";
+            if (peers.Count < 2) return head + separator + "Only run of this algorithm.";
+
+            var names = peers.SelectMany(r => r.Settings.Select(s => s.Key)).Distinct().ToList();
+            string ValueOf(MLRun r, string name) => r.Settings.FirstOrDefault(s => s.Key == name).Value ?? "—";
+            var changed = names.Where(n => peers.Select(r => ValueOf(r, n)).Distinct().Count() > 1).ToList();
+            if (changed.Count == 0) return head + separator + $"Same settings as the other {peers.Count - 1} run(s) of this algorithm.";
+            return head + separator + string.Join(separator, changed.Select(n => $"{n}: {ValueOf(run, n)}"));
         }
 
         public static void Clear() => Runs.Clear();

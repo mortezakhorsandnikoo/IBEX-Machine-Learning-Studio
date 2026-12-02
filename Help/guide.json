@@ -1959,7 +1959,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The history is a session record, not a uniform cross-validation leaderboard. Stored metrics depend on the training path: some CV runs record final-fit values, polynomial CV records its CV summary (with the all-data fit as Train), and advanced regressors retain holdout metrics. Each run shows Train and Test values side by side, and Duration is how long training and evaluation took. Use the original Combined fold tables for a consistent held-out CV comparison."
+        "Text": "The history is a session record, not a uniform cross-validation leaderboard. Stored metrics depend on the training path: some CV runs record final-fit values, polynomial CV records its CV summary (with the all-data fit as Train), and advanced regressors retain holdout metrics. Each run shows Train and Test values side by side, and Duration is how long training and evaluation took. Hover a run (table row or chart bar) to see the settings that differ from the other runs of the same algorithm; settings they share are not listed. Use the original Combined fold tables for a consistent held-out CV comparison."
       },
       {
         "Kind": "paragraph",

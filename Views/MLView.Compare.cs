@@ -20,6 +20,10 @@ namespace ArchiAI.Views
         private void CompareRefresh_Click(object sender, RoutedEventArgs e) => RefreshCompare();
         private void CompareClear_Click(object sender, RoutedEventArgs e) { MLRunHistory.Clear(); RefreshCompare(); }
 
+        private List<string> _compareRowTips = new();
+        private DataTable _compareTable;
+        private bool _compareTipsHooked;
+
         private void RefreshCompare()
         {
             var runs = MLRunHistory.Runs;
@@ -51,14 +55,27 @@ namespace ArchiAI.Views
                 if (dt.Rows.Cast<DataRow>().All(row => string.IsNullOrEmpty(row[c] as string)))
                     dt.Columns.RemoveAt(c);
             CompareGrid.ItemsSource = dt.DefaultView;
+            // Hover a row: the settings that differ from other runs of the same algorithm.
+            _compareRowTips = runs.Select(r => MLRunHistory.DifferenceText(r)).ToList();
+            _compareTable = dt;
+            if (!_compareTipsHooked)
+            {
+                _compareTipsHooked = true;
+                CompareGrid.LoadingRow += (_, e) =>
+                {
+                    int i = e.Row.Item is DataRowView v && _compareTable != null ? _compareTable.Rows.IndexOf(v.Row) : -1;
+                    e.Row.ToolTip = i >= 0 && i < _compareRowTips.Count ? _compareRowTips[i] : null;
+                };
+            }
 
             // regression charts: train (light) next to test (dark) for each run
             var reg = runs.Where(r => r.Task == "Regression").ToList();
+            var regTips = reg.Select(r => MLRunHistory.DifferenceText(r, " · ")).ToList();
             var regLabels = reg.Select((r, i) => $"{i + 1}.{r.Algorithm}").ToList();
             static double Z(double v) => double.IsNaN(v) ? 0 : v;
             ColumnSeries<double> Bars(string name, IEnumerable<double> values, SKColor color, double width) => new ColumnSeries<double>
             {
-                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
+                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue) + (p.Index < regTips.Count ? "   " + regTips[p.Index] : ""),
                 Name = name, Values = values.ToList(), Fill = new SolidColorPaint(color), Stroke = null, MaxBarWidth = width
             };
             CompareRegChart.Series = new ISeries[]
@@ -81,10 +98,13 @@ namespace ArchiAI.Views
             // classification chart (Accuracy% + MacroF1*100)
             var cls = runs.Where(r => r.Task == "Classification").ToList();
             var clsLabels = cls.Select((r, i) => $"{i + 1}.{r.Algorithm}").ToList();
+            var clsTips = cls.Select(r => MLRunHistory.DifferenceText(r, " · ")).ToList();
+            string ClsTip(LiveChartsCore.Kernel.ChartPoint p) =>
+                ChartTheme.Tip(p.Coordinate.PrimaryValue) + (p.Index < clsTips.Count ? "   " + clsTips[p.Index] : "");
             CompareClsChart.Series = new ISeries[]
             {
-                new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Name = "Accuracy%", Values = cls.Select(r => double.IsNaN(r.Accuracy) ? 0 : r.Accuracy).ToList(), Fill = new SolidColorPaint(ChartTheme.Navy), MaxBarWidth = 24 },
-                new ColumnSeries<double> { YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue), Name = "MacroF1×100", Values = cls.Select(r => double.IsNaN(r.MacroF1) ? 0 : r.MacroF1 * 100).ToList(), Fill = new SolidColorPaint(ChartTheme.Blue), MaxBarWidth = 24 }
+                new ColumnSeries<double> { YToolTipLabelFormatter = ClsTip, Name = "Accuracy%", Values = cls.Select(r => double.IsNaN(r.Accuracy) ? 0 : r.Accuracy).ToList(), Fill = new SolidColorPaint(ChartTheme.Navy), MaxBarWidth = 24 },
+                new ColumnSeries<double> { YToolTipLabelFormatter = ClsTip, Name = "MacroF1×100", Values = cls.Select(r => double.IsNaN(r.MacroF1) ? 0 : r.MacroF1 * 100).ToList(), Fill = new SolidColorPaint(ChartTheme.Blue), MaxBarWidth = 24 }
             };
             CompareClsChart.XAxes = new Axis[] { new Axis { Labels = clsLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareClsChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, MinLimit = 0, MaxLimit = 105 } };

@@ -157,7 +157,9 @@ namespace ArchiAI.Views
                 MLRunHistory.AddRegression("Polynomial Regression", result.TargetName,
                     new RegScores(result.TrainR2, double.NaN, result.TrainMAE, result.TrainRMSE),
                     new RegScores(cv?.MeanR2 ?? result.R2, double.NaN, cv?.MeanMAE ?? result.MAE, cv?.MeanRMSE ?? result.RMSE),
-                    clock.Elapsed);
+                    clock.Elapsed,
+                    MLRunHistory.Settings(("Degree", degree), ("Learning rate", lr), ("Iterations", iters),
+                        ("Validation", useCV ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
             }
             catch (Exception ex)
             {
