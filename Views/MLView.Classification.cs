@@ -53,6 +53,7 @@ namespace ArchiAI.Views
                 int train = (int)SliderClsSplit.Value;
                 TxtClsSplit.Text = $"{train}/{100 - train}";
             }
+            ShowFolds(TxtClsFolds, e.NewValue / 100.0);
         }
 
         private async void ClsTrain_Click(object sender, RoutedEventArgs e)
@@ -75,7 +76,8 @@ namespace ArchiAI.Views
             var engine = new ClassificationEngine
             {
                 Type = (ClassifierType)CmbClsAlgo.SelectedIndex,
-                TrainTestSplit = SliderClsSplit.Value / 100.0
+                TrainTestSplit = SliderClsSplit.Value / 100.0,
+                Seed = ParseSeed(TxtClsSeed.Text)
             };
             if (!int.TryParse(TxtClsIter.Text, out int iters) || iters < 1) iters = 500;
             if (!double.TryParse(TxtClsLR.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double lr) || lr <= 0) lr = 0.1;
@@ -91,7 +93,7 @@ namespace ArchiAI.Views
 
             bool useCv = ChkClsKFold.IsChecked == true;
             engine.StandardizeFeatures = ChkClsStandardize.IsChecked == true;
-            int folds = ParseFolds(TxtClsFolds.Text);
+            int folds = FoldsForTrainShare(engine.TrainTestSplit);
             ClsCvTable.Show(null);
             TxtClsResults.Text = "Training...";
             int resetVersion = _pageResetVersions[3];

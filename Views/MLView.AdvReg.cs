@@ -47,6 +47,7 @@ namespace ArchiAI.Views
         private void AdvSplit_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
         {
             if (TxtAdvSplit != null) { int t = (int)SliderAdvSplit.Value; TxtAdvSplit.Text = $"{t}/{100 - t}"; }
+            ShowFolds(TxtAdvFolds, e.NewValue / 100.0);
         }
 
         private void BuildAdvHyper()
@@ -110,7 +111,8 @@ namespace ArchiAI.Views
             var hyper = AdvReadHyper();
             double split = SliderAdvSplit.Value / 100.0;
             bool cv = ChkAdvKFold.IsChecked == true;
-            int folds = ParseFolds(TxtAdvFolds.Text);
+            int folds = FoldsForTrainShare(split);
+            int seed = ParseSeed(TxtAdvSeed.Text);
             bool curves = ChkAdvCurves.IsChecked == true;
             bool standardize = ChkAdvStandardize.IsChecked == true;
 
@@ -121,7 +123,7 @@ namespace ArchiAI.Views
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, split, cv, folds, curves, trainingData, standardize));
+            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, split, cv, folds, curves, trainingData, standardize, seed));
             clock.Stop();
             if (resetVersion != _pageResetVersions[2]) { r.FullModel?.Dispose(); return; }
 
@@ -169,6 +171,7 @@ namespace ArchiAI.Views
                     new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE), clock.Elapsed,
                     MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
                         .Append(("Standardize inside model", standardize ? "On" : "Off"))
+                        .Append(("Seed", (object)seed))
                         .Append(("Validation", cv ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")).ToArray()));
             }
             catch { }
@@ -191,13 +194,13 @@ namespace ArchiAI.Views
 
         // ---- all heavy work off the UI thread ----
         private AdvResult AdvCompute(RegModelType type, int targetCol, Dictionary<string, double> hyper,
-            double split, bool cv, int folds, bool curves, MLDataset trainingData, bool standardize)
+            double split, bool cv, int folds, bool curves, MLDataset trainingData, bool standardize, int seed)
         {
             try
             {
                 DatasetBuilder.Build(trainingData, targetCol, out float[][] X, out float[] y, out string[] names);
                 int n = X.Length, nf = names.Length;
-                var idx = DatasetBuilder.Shuffle(n);
+                var idx = DatasetBuilder.Shuffle(n, seed);
                 int trainSize = Math.Max(1, (int)(n * split));
                 if (trainSize >= n) trainSize = n - 1;
                 var trIdx = idx.Take(trainSize).ToArray();

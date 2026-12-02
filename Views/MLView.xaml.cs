@@ -398,10 +398,21 @@ namespace ArchiAI.Views
             return ChartTheme.Diverging(val);
         }
 
-        private static int ParseFolds(string s)
+        // K-fold follows the train/test split: k = 1 / test share (80/20 -> 5 folds, 90/10 -> 10 folds),
+        // so every fold holds out about the same share as the holdout split would.
+        private static int FoldsForTrainShare(double trainShare)
         {
-            if (int.TryParse(s, out int k) && k >= 2) return Math.Min(k, 20);
-            return 5;
+            double test = 1.0 - trainShare;
+            if (!(test > 0)) return 20;
+            return Math.Clamp((int)Math.Round(1.0 / test, MidpointRounding.AwayFromZero), 2, 20);
+        }
+
+        private static int ParseSeed(string s) =>
+            int.TryParse(s?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 42;
+
+        private static void ShowFolds(TextBox box, double trainShare)
+        {
+            if (box != null) box.Text = FoldsForTrainShare(trainShare).ToString(CultureInfo.InvariantCulture);
         }
 
         // ===================== LINEAR REGRESSION TAB =====================
@@ -413,6 +424,7 @@ namespace ArchiAI.Views
                 int train = (int)SliderSplit.Value;
                 TxtSplit.Text = $"{train}/{100 - train}";
             }
+            ShowFolds(TxtFolds, e.NewValue / 100.0);
         }
 
         private async void Train_Click(object sender, RoutedEventArgs e)
@@ -447,13 +459,14 @@ namespace ArchiAI.Views
                 LearningRate = lr,
                 Regularization = regType,
                 Normalize = normalize,
-                TrainTestSplit = split
+                TrainTestSplit = split,
+                Seed = ParseSeed(TxtSeed.Text)
             };
 
        
 
         bool useCv = ChkKFold.IsChecked == true;
-            int folds = ParseFolds(TxtFolds.Text);
+            int folds = FoldsForTrainShare(split);
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
             try
@@ -486,7 +499,7 @@ namespace ArchiAI.Views
                         new RegScores(_result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE), clock.Elapsed,
                         MLRunHistory.Settings(("Iterations", iterations), ("Learning rate", lr),
                             ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
-                            ("Validation", useCv ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
+                            ("Seed", engine.Seed), ("Validation", useCv ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
                 }
                 catch { }
             }

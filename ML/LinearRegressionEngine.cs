@@ -77,6 +77,7 @@ namespace ArchiAI.ML
         public double RegularizationLambda { get; set; } = 0.01;
         public bool Normalize { get; set; } = false;
         public double TrainTestSplit { get; set; } = 0.8;
+        public int Seed { get; set; } = 42;   // row shuffle for the split and the K folds
 
         private int batchSize = 32;
         private double beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8;
@@ -113,7 +114,7 @@ namespace ArchiAI.ML
             if (kFolds > total) kFolds = total;
 
             int[] indices = Enumerable.Range(0, total).ToArray();
-            var rand = new Random(42);
+            var rand = new Random(Seed);
             for (int i = total - 1; i > 0; i--)
             {
                 int j = rand.Next(0, i + 1);
@@ -211,7 +212,7 @@ namespace ArchiAI.ML
             int features = X.GetLength(1);
 
             int[] indices = Enumerable.Range(0, total).ToArray();
-            var rand = new Random(42);
+            var rand = new Random(Seed);
             for (int i = total - 1; i > 0; i--)
             {
                 int j = rand.Next(0, i + 1);

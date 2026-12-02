@@ -92,6 +92,7 @@ namespace ArchiAI.Views
         {
             if (PolySplitLabel != null && PolySplitSlider != null)
                 PolySplitLabel.Text = $"Train: {PolySplitSlider.Value:P0} / Test: {(1 - PolySplitSlider.Value):P0}";
+            if (PolySplitSlider != null) ShowFolds(PolyFoldsBox, PolySplitSlider.Value);
         }
 
         private async void PolyTrain_Click(object sender, RoutedEventArgs e)
@@ -114,7 +115,8 @@ namespace ArchiAI.Views
             int iters = ParseInt(PolyIterationsBox?.Text, 1000, 1, 200000);
             double split = PolySplitSlider?.Value ?? 0.8;
             bool useCV = PolyUseCV?.IsChecked == true;
-            int folds = ParseInt(PolyFoldsBox?.Text, 5, 2, 20);
+            int folds = FoldsForTrainShare(split);
+            int seed = ParseSeed(PolySeedBox?.Text);
             bool standardize = PolyStandardize?.IsChecked == true;
             var dataset = _dataset;
             ResetPolynomialResults();
@@ -130,10 +132,10 @@ namespace ArchiAI.Views
                 {
                     if (useCV)
                     {
-                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, standardize: standardize);
+                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, seed, standardize);
                         return cv.FinalModel;
                     }
-                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, split, standardize: standardize);
+                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, split, seed, standardize);
                 });
                 clock.Stop();
                 _polyResult = result;
@@ -160,7 +162,7 @@ namespace ArchiAI.Views
                     new RegScores(cv?.MeanR2 ?? result.R2, double.NaN, cv?.MeanMAE ?? result.MAE, cv?.MeanRMSE ?? result.RMSE),
                     clock.Elapsed,
                     MLRunHistory.Settings(("Degree", degree), ("Learning rate", lr), ("Iterations", iters),
-                        ("Standardize inside model", standardize ? "On" : "Off"), ("Validation", useCV ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
+                        ("Standardize inside model", standardize ? "On" : "Off"), ("Seed", seed), ("Validation", useCV ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
             }
             catch (Exception ex)
             {

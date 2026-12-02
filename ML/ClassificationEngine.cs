@@ -315,6 +315,7 @@ namespace ArchiAI.ML
                 case ClassifierType.ANN: s.Add(("Hidden layers", AnnLayers)); s.Add(("Neurons per layer", AnnHidden)); s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); break;
             }
             s.Add(("Standardize inside model", StandardizeFeatures ? "On" : "Off"));
+            s.Add(("Seed", Seed));
             s.Add(("Validation", folds.HasValue ? $"{folds}-fold CV" : $"Holdout, train {trainFraction:P0}"));
             return MLRunHistory.Settings(s.ToArray());
         }
@@ -577,10 +578,10 @@ namespace ArchiAI.ML
             yIdx = yVals.Select(v => map[v]).ToArray();
         }
 
-        private static int[] Shuffle(int total)
+        private int[] Shuffle(int total)
         {
             var idx = Enumerable.Range(0, total).ToArray();
-            var rand = new Random(42);
+            var rand = new Random(Seed);
             for (int i = total - 1; i > 0; i--)
             {
                 int j = rand.Next(0, i + 1);
