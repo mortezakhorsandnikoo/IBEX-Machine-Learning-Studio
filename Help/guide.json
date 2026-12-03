@@ -1152,7 +1152,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models."
+        "Text": "Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models. Penalty (None, L2, L1 or Elastic-Net), C and L1 ratio set the regularization as in scikit-learn: L2 with C = 1 is the default, a smaller C regularizes more, and L1 can set weak features' weights to exactly zero."
       },
       {
         "Kind": "heading",
@@ -1281,7 +1281,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "C controls the tradeoff between regularization and training classification errors. The algorithm shown is a linear SVM, not an RBF-kernel SVM."
+        "Text": "C controls the tradeoff between regularization and training classification errors; a smaller C regularizes more. Penalty chooses None, L2 (default), L1 or Elastic-Net, with L1 ratio for the mix. The algorithm shown is a linear SVM, not an RBF-kernel SVM."
       },
       {
         "Kind": "heading",
@@ -1410,7 +1410,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "The current classifier uses the underlying LightGBM trainer defaults. The shared Iterations, Learning rate and tree controls are visible but are not passed to this trainer. Changing those fields does not tune this classifier in this version."
+        "Text": "lambda_l2 (default 0.01) and lambda_l1 (default 0) penalize leaf weights; larger values give more conservative trees. Other settings use the LightGBM trainer defaults; the shared Iterations, Learning rate and tree controls are not passed to this trainer."
       },
       {
         "Kind": "heading",
@@ -1453,7 +1453,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Trees sets the number of boosting rounds; Max depth controls tree depth; Learning rate controls update size. The shared Iterations and Min leaf fields are not used by this classifier."
+        "Text": "Trees sets the number of boosting rounds; Max depth controls tree depth; Learning rate controls update size. reg_lambda (L2, default 1) and reg_alpha (L1, default 0) penalize leaf weights. The shared Iterations and Min leaf fields are not used by this classifier."
       },
       {
         "Kind": "heading",
@@ -1496,7 +1496,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Hidden size and Hidden layers set capacity; Iterations and Learning rate control optimization."
+        "Text": "Hidden size and Hidden layers set capacity; Iterations and Learning rate control optimization. L2 alpha (default 0.0001, as in scikit-learn) penalizes large weights; raise it if the training score is far above the test score."
       },
       {
         "Kind": "heading",

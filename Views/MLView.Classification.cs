@@ -44,6 +44,9 @@ namespace ArchiAI.Views
             // trees/depth/leaf used by Random Forest + boosted (FastTree/LightGBM/XGBoost)
             if (ClsRfParams != null) ClsRfParams.Visibility = (i == 4 || i == 5 || i == 6 || i == 7) ? Visibility.Visible : Visibility.Collapsed;
             if (ClsAnnParams != null) ClsAnnParams.Visibility = i == 8 ? Visibility.Visible : Visibility.Collapsed;
+            if (ClsPenaltyParams != null) ClsPenaltyParams.Visibility = (i == 0 || i == 3) ? Visibility.Visible : Visibility.Collapsed;
+            if (ClsXgbRegParams != null) ClsXgbRegParams.Visibility = i == 7 ? Visibility.Visible : Visibility.Collapsed;
+            if (ClsLgbmRegParams != null) ClsLgbmRegParams.Visibility = i == 6 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private async void ClsTrain_Click(object sender, RoutedEventArgs e)
@@ -76,7 +79,18 @@ namespace ArchiAI.Views
             if (!int.TryParse(TxtClsK.Text, out int kn) || kn < 1) kn = 5;
             engine.Iterations = iters; engine.LearningRate = lr; engine.Neighbors = kn;
             // SVM + Random Forest params (fall back to defaults if boxes empty/invalid)
-            if (ClsSvmParams != null && double.TryParse(TxtClsC.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double svmC) && svmC > 0) engine.SvmC = svmC;
+            // Regularization (scikit-learn names). Bad or negative entries fall back to the defaults.
+            double Num(TextBox box, double fallback, double min = 0) =>
+                box != null && double.TryParse(box.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v >= min ? v : fallback;
+            engine.Penalty = (CmbClsPenalty?.SelectedIndex ?? 1) switch { 0 => "none", 2 => "l1", 3 => "elasticnet", _ => "l2" };
+            double c = Num(TxtClsC, 1.0);
+            engine.SvmC = c > 0 ? c : 1.0;
+            engine.L1Ratio = Math.Min(1, Num(TxtClsL1Ratio, 0.5));
+            engine.AnnAlpha = Num(TxtClsAnnAlpha, 0.0001);
+            engine.XgbLambda = Num(TxtClsXgbLambda, 1.0);
+            engine.XgbAlpha = Num(TxtClsXgbAlpha, 0.0);
+            engine.LgbmL2 = Num(TxtClsLgbmL2, 0.01);
+            engine.LgbmL1 = Num(TxtClsLgbmL1, 0.0);
             if (TxtClsTrees != null && int.TryParse(TxtClsTrees.Text, out int trees) && trees > 0) engine.Trees = trees;
             if (TxtClsDepth != null && int.TryParse(TxtClsDepth.Text, out int depth) && depth > 0) engine.MaxDepth = depth;
             if (TxtClsLeaf != null && int.TryParse(TxtClsLeaf.Text, out int leaf) && leaf > 0) engine.MinLeaf = leaf;

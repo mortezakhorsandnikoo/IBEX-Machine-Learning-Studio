@@ -1029,13 +1029,26 @@
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                 </StackPanel>
+                                <!-- Regularization: Logistic regression + SVM (scikit-learn penalty / C / l1_ratio) -->
+                                <StackPanel x:Name="ClsPenaltyParams">
+                                    <TextBlock Text="Penalty (regularization)" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClsPenalty" SelectedIndex="1" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"
+                                              ToolTip="Same as scikit-learn's penalty. L2 (default) shrinks all weights, L1 pushes weak ones to exactly zero, Elastic-Net mixes both.">
+                                        <ComboBoxItem Content="None"/>
+                                        <ComboBoxItem Content="L2 (Ridge)"/>
+                                        <ComboBoxItem Content="L1 (Lasso)"/>
+                                        <ComboBoxItem Content="Elastic-Net"/>
+                                    </ComboBox>
+                                    <TextBlock Text="C (inverse strength)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsC" Text="1.0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="Smaller C = stronger regularization, as in scikit-learn. Ignored when Penalty is None."/>
+                                    <TextBlock Text="L1 ratio (Elastic-Net only)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsL1Ratio" Text="0.5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="0 = pure L2, 1 = pure L1. Used only with Elastic-Net."/>
+                                </StackPanel>
                                 <!-- SVM params -->
                                 <StackPanel x:Name="ClsSvmParams" Visibility="Collapsed">
-                                    <TextBlock Text="C (regularization)" Foreground="#172B45" FontSize="13"/>
-                                    <TextBox x:Name="TxtClsC" Text="1.0" FontSize="13"
-                                             Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                             BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
-                                    <TextBlock Text="(also uses Iterations + Learning Rate above)" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                    <TextBlock Text="(SVM also uses Iterations + Learning Rate above)" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 </StackPanel>
                                 <!-- Random Forest params -->
                                 <StackPanel x:Name="ClsRfParams" Visibility="Collapsed">
@@ -1062,7 +1075,28 @@
                                     <TextBox x:Name="TxtClsAnnLayers" Text="1" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                    <TextBlock Text="L2 alpha (regularization)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsAnnAlpha" Text="0.0001" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L2 penalty on the weights, same as scikit-learn MLP alpha. 0 = none; larger = stronger."/>
                                     <TextBlock Text="(also uses Iterations=epochs + Learning Rate above)" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                </StackPanel>
+                                <!-- XGBoost regularization -->
+                                <StackPanel x:Name="ClsXgbRegParams" Visibility="Collapsed">
+                                    <TextBlock Text="reg_lambda (L2)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsXgbLambda" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L2 penalty on leaf weights (XGBoost default 1). Larger = more conservative trees."/>
+                                    <TextBlock Text="reg_alpha (L1)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsXgbAlpha" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L1 penalty on leaf weights (XGBoost default 0)."/>
+                                </StackPanel>
+                                <!-- LightGBM regularization -->
+                                <StackPanel x:Name="ClsLgbmRegParams" Visibility="Collapsed">
+                                    <TextBlock Text="lambda_l2 (L2)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsLgbmL2" Text="0.01" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L2 penalty on leaf weights (ML.NET LightGBM default 0.01)."/>
+                                    <TextBlock Text="lambda_l1 (L1)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsLgbmL1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L1 penalty on leaf weights (default 0)."/>
                                 </StackPanel>
                                 <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
                                 <StackPanel Margin="0,4,0,0">
