@@ -26,6 +26,14 @@ namespace ArchiAI.ML
         public double TrainMSE { get; set; }
         public double TrainRMSE { get; set; }
         public double TrainMAE { get; set; }
+        // Validation split (empty arrays and NaN metrics when no validation share was set).
+        public double[] ValActual { get; set; } = Array.Empty<double>();
+        public double[] ValPredictions { get; set; } = Array.Empty<double>();
+        public double ValR2 { get; set; } = double.NaN;
+        public double ValMSE { get; set; } = double.NaN;
+        public double ValRMSE { get; set; } = double.NaN;
+        public double ValMAE { get; set; } = double.NaN;
+        public bool HasTest => TestActual != null && TestActual.Length > 0;
         public string Equation { get; set; }
 
         // Predict for one raw feature vector (base features in column order, target excluded).
@@ -144,67 +152,49 @@ namespace ArchiAI.ML
         // -------- Public: holdout train/test (unchanged signature) --------
         public static PolynomialRegressionResult Train(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, double trainRatio, int seed = 42, bool standardize = false)
+            double learningRate, int iterations, SplitRatios ratios, int seed = 42, bool standardize = false)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
-            int rows = y.Length;
-
-            int[] idx = Shuffle(rows, seed);
-            int trainCount = Math.Max(1, (int)Math.Round(rows * Clamp01(trainRatio)));
-            if (trainCount >= rows) trainCount = rows - 1;
-            int[] trainIdx = idx.Take(trainCount).ToArray();
-            int[] testIdx = idx.Skip(trainCount).ToArray();
-
-            return Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations, standardize);
+            var sp = DataSplitter.Split(y.Length, ratios, seed);
+            return Fit(X, y, names, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, standardize);
         }
 
         // -------- Public: K-Fold cross-validation --------
+        // The test share is held out first. K folds split the remaining rows into train / validation;
+        // the final model is fitted on all non-test rows and scored once on the test rows.
+        // Without a test share the final model is fitted on all rows (no test score).
         public static PolynomialCVResult CrossValidate(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, int kFolds, int seed = 42, bool standardize = false)
+            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, bool standardize = false)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
-            int rows = y.Length;
-            if (kFolds < 2) kFolds = 2;
-            if (kFolds > rows) kFolds = rows;
-
-            int[] idx = Shuffle(rows, seed);
-
-            // Partition shuffled indices into k folds (sizes differ by at most 1).
-            var folds = new List<int[]>();
-            int baseSize = rows / kFolds, rem = rows % kFolds, pos = 0;
-            for (int f = 0; f < kFolds; f++)
-            {
-                int size = baseSize + (f < rem ? 1 : 0);
-                folds.Add(idx.Skip(pos).Take(size).ToArray());
-                pos += size;
-            }
+            var sp = DataSplitter.Split(y.Length, ratios, seed);
+            int[] pool = sp.Pool;
+            var folds = DataSplitter.Folds(pool, kFolds);
+            int k = folds.Count;
 
             var report = new CrossValidationReport();
-            var r2 = new double[kFolds];
-            var rmse = new double[kFolds];
-            var mae = new double[kFolds];
-
-            for (int f = 0; f < kFolds; f++)
+            var r2 = new double[k];
+            var rmse = new double[k];
+            var mae = new double[k];
+            for (int f = 0; f < k; f++)
             {
-                int[] testIdx = folds[f];
-                int[] trainIdx = idx.Where(i => !testIdx.Contains(i)).ToArray();
-                var res = Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations, standardize);
+                var res = Fit(X, y, names, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, standardize);
                 report.AddRegression(res.TrainActual, res.TrainPredictions, res.TestActual, res.TestPredictions);
                 r2[f] = res.R2;
                 rmse[f] = res.RMSE;
                 mae[f] = res.MAE;
             }
-
             report.Complete();
-            // Final model on ALL rows (train == test == all) for equation/weights/charts.
-            int[] all = Enumerable.Range(0, rows).ToArray();
-            var final = Fit(X, y, names, targetName, degree, all, all, learningRate, iterations, standardize);
+
+            // Final model on every non-test row; its "test" is the held-out test set (empty if none).
+            var final = Fit(X, y, names, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, standardize);
+            if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainR2, final.R2);
 
             return new PolynomialCVResult
             {
                 Report = report,
-                K = kFolds,
+                K = k,
                 FoldR2 = r2,
                 FoldRMSE = rmse,
                 FoldMAE = mae,
@@ -265,7 +255,7 @@ namespace ArchiAI.ML
         // -------- Shared fit core (standardize on train, GD, evaluate on test) --------
         private static PolynomialRegressionResult Fit(
             double[][] X, double[] y, string[] names, string targetName, int degree,
-            int[] trainIdx, int[] testIdx, double learningRate, int iterations, bool standardize)
+            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, bool standardize)
         {
             if (!double.IsFinite(learningRate) || learningRate <= 0)
                 throw new ArgumentException("Learning rate must be a finite number greater than zero.");
@@ -329,6 +319,10 @@ namespace ArchiAI.ML
                 throw new PolynomialTrainingException("Predictions overflowed.", true, MaxStableStep(trainIdx, nf, Sx));
             double[] trainAct = trainIdx.Select(i => y[i]).ToArray();
             double[] testAct = testIdx.Select(i => y[i]).ToArray();
+            double[] valPred = valIdx.Select(Predict).ToArray();
+            double[] valAct = valIdx.Select(i => y[i]).ToArray();
+            var valScore = RegressionScore.Of(valAct, valPred);
+            bool hasTest = testIdx.Length > 0;
 
             double mse = 0, mae = 0;
             for (int i = 0; i < testPred.Length; i++)
@@ -364,10 +358,16 @@ namespace ArchiAI.ML
                 TestPredictions = testPred,
                 TrainActual = trainAct,
                 TestActual = testAct,
-                MSE = mse,
-                RMSE = Math.Sqrt(mse),
-                MAE = mae,
-                R2 = R2(testAct, testPred),
+                MSE = hasTest ? mse : double.NaN,
+                RMSE = hasTest ? Math.Sqrt(mse) : double.NaN,
+                MAE = hasTest ? mae : double.NaN,
+                R2 = hasTest ? R2(testAct, testPred) : double.NaN,
+                ValActual = valAct,
+                ValPredictions = valPred,
+                ValR2 = valScore.R2,
+                ValRMSE = valScore.RMSE,
+                ValMSE = double.IsNaN(valScore.RMSE) ? double.NaN : valScore.RMSE * valScore.RMSE,
+                ValMAE = valScore.MAE,
                 TrainR2 = R2(trainAct, trainPred),
                 TrainMSE = trainMse,
                 TrainRMSE = Math.Sqrt(trainMse),

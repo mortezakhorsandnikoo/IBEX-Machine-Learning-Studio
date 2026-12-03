@@ -471,7 +471,7 @@
         "Items": [
           "Import and prepare your dataset. Select Regression.",
           "Choose an algorithm and select the target column. All remaining current columns are inputs.",
-          "Set the training percentage and algorithm settings. Start with defaults, then change one setting at a time.",
+          "Type the Train / Validation / Test shares (e.g. 80/20, or 70/15/15 with a validation set) and set the algorithm settings. Start with defaults, then change one setting at a time.",
           "Optionally enable K-fold and set the number of folds. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.",
           "Review train and test R², MAE, RMSE and the available diagnostic plots. When using K-fold, inspect every fold and the Combined row.",
           "Open Predict and enter feature values in the fields shown. Save the model and export your results."
@@ -519,7 +519,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select Linear Regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -566,7 +566,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select Polynomial Regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -614,7 +614,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select Normal Equation.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -660,7 +660,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select Locally Weighted Regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -707,7 +707,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select Random Forest regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -754,7 +754,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select Neural Net (MLP) regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -801,7 +801,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select RBF Surrogate.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -848,7 +848,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select FastTree (boosted) regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -895,7 +895,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select LightGBM regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -942,7 +942,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select Online Gradient Descent regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -988,7 +988,7 @@
         "Kind": "steps",
         "Items": [
           "Open Regression and select XGBoost regression.",
-          "Choose the target, training percentage and optional K-fold settings.",
+          "Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.",
           "Set the controls described below, then train and inspect the results."
         ]
       },
@@ -1104,7 +1104,7 @@
         "Kind": "steps",
         "Items": [
           "Import data with numeric class codes and select Classification.",
-          "Choose the algorithm and target class column. Set the training percentage and the settings visible for that algorithm.",
+          "Choose the algorithm and target class column. Type the Train / Validation / Test shares (validation optional) and set the settings visible for that algorithm.",
           "Optionally enable K-fold and choose the fold count. The Random seed (default 42) fixes the row shuffle. Train the classifier.",
           "Review accuracy, precision, recall, F1 and the confusion matrix. With K-fold, inspect the fold table and Combined test accuracy.",
           "Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed."
@@ -1561,7 +1561,7 @@
         "Kind": "steps",
         "Items": [
           "Enable Use K-fold CV in the regression or classification training page.",
-          "Choose the number of folds, commonly 5; the train/test slider is not used under K-fold. The Random seed controls how rows are shuffled into folds. Ensure each fold has enough observations and that classes are adequately represented.",
+          "Choose the number of folds, commonly 5. The test share is held out first; the folds split the remaining (train + validation) rows into train and validation, and the final model, refitted on those rows, is scored once on the test set. With a 0 test share the folds use every row. The Random seed controls how rows are shuffled into folds. Ensure each fold has enough observations and that classes are adequately represented.",
           "Train. The fold table records training and test sample counts and scores for each split.",
           "Read the Combined test score, then inspect variation between folds. Export the table to keep all fold results."
         ]

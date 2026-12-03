@@ -88,12 +88,6 @@ namespace ArchiAI.Views
             if (idx >= 2) AdvOnSelected();   // populate target + build hyperparameter sliders
         }
 
-        private void PolySplit_Changed(object sender, RoutedEventArgs e)
-        {
-            if (PolySplitLabel != null && PolySplitSlider != null)
-                PolySplitLabel.Text = $"Train: {PolySplitSlider.Value:P0} / Test: {(1 - PolySplitSlider.Value):P0}";
-        }
-
         private async void PolyTrain_Click(object sender, RoutedEventArgs e)
         {
             if (IsTrainingPolynomial) return;
@@ -112,7 +106,7 @@ namespace ArchiAI.Views
             int degree = ParseInt(PolyDegreeBox?.Text, 2, 1, 8);
             double lr = ParseDouble(PolyLearningRateBox?.Text, 0.01);
             int iters = ParseInt(PolyIterationsBox?.Text, 1000, 1, 200000);
-            double split = PolySplitSlider?.Value ?? 0.8;
+            if (!TryReadSplit(PolySplitBox, out var ratios, out string splitError)) { SetPolyStatus(splitError, warning: true); return; }
             bool useCV = PolyUseCV?.IsChecked == true;
             int folds = ParseInt(PolyFoldsBox?.Text, 5, 2, 20);
             int seed = ParseSeed(PolySeedBox?.Text);
@@ -131,10 +125,10 @@ namespace ArchiAI.Views
                 {
                     if (useCV)
                     {
-                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, seed, standardize);
+                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, ratios, seed, standardize);
                         return cv.FinalModel;
                     }
-                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, split, seed, standardize);
+                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, ratios, seed, standardize);
                 });
                 clock.Stop();
                 _polyResult = result;
@@ -151,17 +145,21 @@ namespace ArchiAI.Views
                 foreach (var chart in new[] { PolyCostChart, PolyScatterChart, PolyResidualChart, PolyImportanceChart })
                     chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
                 BuildPolyPredictInputs(pipeline);
-                PolyScatterCaption.Text = useCV ? "Navy: all-data fit · Dashed: ideal" : "Light circles: train · Navy squares: test · Dashed: ideal";
+                PolyScatterCaption.Text = "Light circles: train · Hollow circles: validation · Navy squares: test · Dashed: ideal";
                 SetPolyStatus(useCV
-                    ? $"{cv.K}-fold validation complete. Metrics summarize held-out folds; charts show the final fit on all data."
-                    : $"Training complete · {result.TrainActual.Length} training rows · {result.TestActual.Length} test rows. Scroll to inspect all four charts.");
-                // Train = fit on the training rows (all rows under CV); test = held-out split (CV mean under CV).
+                    ? $"{cv.K}-fold validation complete on {result.TrainActual.Length} train + validation rows" +
+                      (result.HasTest ? $"; final model scored on {result.TestActual.Length} test rows." : "; no test share, so the final model uses all rows.")
+                    : $"Training complete · {result.TrainActual.Length} train · {result.ValActual.Length} validation · {result.TestActual.Length} test rows. Scroll to inspect all four charts.");
+                // Train = fit on the training rows (all non-test rows under CV); validation = validation split
+                // or K-fold mean; test = held-out test split (empty without a test share).
                 MLRunHistory.AddRegression("Polynomial Regression", result.TargetName,
                     new RegScores(result.TrainR2, double.NaN, result.TrainMAE, result.TrainRMSE),
-                    new RegScores(cv?.MeanR2 ?? result.R2, double.NaN, cv?.MeanMAE ?? result.MAE, cv?.MeanRMSE ?? result.RMSE),
+                    cv != null ? new RegScores(cv.MeanR2, double.NaN, cv.MeanMAE, cv.MeanRMSE)
+                               : new RegScores(result.ValR2, double.NaN, result.ValMAE, result.ValRMSE),
+                    new RegScores(result.R2, double.NaN, result.MAE, result.RMSE),
                     clock.Elapsed,
                     MLRunHistory.Settings(("Degree", degree), ("Learning rate", lr), ("Iterations", iters),
-                        ("Standardize inside model", standardize ? "On" : "Off"), ("Seed", seed), ("Validation", useCV ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")));
+                        ("Standardize inside model", standardize ? "On" : "Off"), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
             }
             catch (PolynomialTrainingException ex)
             {
@@ -244,27 +242,20 @@ namespace ArchiAI.Views
             var r = _polyResult;
             if (PolyMetricsText != null)
             {
+                var sb = new System.Text.StringBuilder($"Degree: {r.Degree} · {r.FeatureNames.Length} terms\n\n");
                 if (cv != null)
-                    PolyMetricsText.Text =
-                        $"Degree: {r.Degree} · {r.FeatureNames.Length} terms\n" +
-                        $"{cv.K}-Fold CV\n" +
-                        $"R²:   {cv.MeanR2:0.####} ± {cv.StdR2:0.####}\n" +
-                        $"RMSE: {cv.MeanRMSE:0.####} ± {cv.StdRMSE:0.####}\n" +
-                        $"MAE:  {cv.MeanMAE:0.####} ± {cv.StdMAE:0.####}\n" +
-                        $"Full-data R²: {r.TrainR2:0.####}";
-                else
-                    PolyMetricsText.Text =
-                        $"Degree: {r.Degree} · {r.FeatureNames.Length} terms\n\n" +
-                        "══════ TRAIN SET ══════\n" +
-                        $"R²:     {r.TrainR2:0.####}\n" +
-                        $"MSE:    {r.TrainMSE:0.####}\n" +
-                        $"RMSE:   {r.TrainRMSE:0.####}\n" +
-                        $"MAE:    {r.TrainMAE:0.####}\n\n" +
-                        "══════ TEST SET ═══════\n" +
-                        $"R²:     {r.R2:0.####}\n" +
-                        $"MSE:    {r.MSE:0.####}\n" +
-                        $"RMSE:   {r.RMSE:0.####}\n" +
-                        $"MAE:    {r.MAE:0.####}";
+                {
+                    sb.AppendLine($"══════ {cv.K}-FOLD CV (validation folds) ══════");
+                    sb.AppendLine($"R²:     {cv.MeanR2:0.####} ± {cv.StdR2:0.####}");
+                    sb.AppendLine($"RMSE:   {cv.MeanRMSE:0.####} ± {cv.StdRMSE:0.####}");
+                    sb.AppendLine($"MAE:    {cv.MeanMAE:0.####} ± {cv.StdMAE:0.####}");
+                    sb.AppendLine();
+                }
+                AppendRegBlock(sb, cv == null ? "TRAIN SET" : (r.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)"),
+                    r.TrainR2, r.TrainMAE, r.TrainRMSE, false, r.TrainMSE);
+                AppendRegBlock(sb, "VALIDATION SET", r.ValR2, r.ValMAE, r.ValRMSE, false, r.ValMSE);
+                AppendRegBlock(sb, "TEST SET", r.R2, r.MAE, r.RMSE, false, r.MSE);
+                PolyMetricsText.Text = sb.ToString().TrimEnd();
             }
             if (PolyEquationText != null)
                 PolyEquationText.Text = r.Equation;
@@ -295,11 +286,13 @@ namespace ArchiAI.Views
         {
             var train = _polyResult.TrainActual
                 .Select((a, i) => new ObservablePoint(a, _polyResult.TrainPredictions[i])).ToArray();
-            var test = (_polyCrossValidated ? Array.Empty<double>() : _polyResult.TestActual)
+            var test = _polyResult.TestActual
                 .Select((a, i) => new ObservablePoint(a, _polyResult.TestPredictions[i])).ToArray();
+            var val = _polyResult.ValActual
+                .Select((a, i) => new ObservablePoint(a, _polyResult.ValPredictions[i])).ToArray();
 
             // Ideal y = x reference line spanning the actual range.
-            var allActual = _polyResult.TrainActual.Concat(_polyResult.TestActual).ToArray();
+            var allActual = _polyResult.TrainActual.Concat(_polyResult.TestActual).Concat(_polyResult.ValActual).ToArray();
             double lo = allActual.Min(), hi = allActual.Max();
             if (lo == hi) { lo -= 0.5; hi += 0.5; }
 
@@ -313,13 +306,20 @@ namespace ArchiAI.Views
                     Fill = null, GeometrySize = 0
                 },
                 // Same blue family, but clearly apart: train = light steel-blue circles (behind),
-                // test = navy squares with a white rim (on top).
+                // validation = hollow blue circles, test = navy squares with a white rim (on top).
                 new ScatterSeries<ObservablePoint>
                 {
-                    Values = train, Name = _polyCrossValidated ? "All-data fit" : "Train",
-                    Fill = new SolidColorPaint(_polyCrossValidated ? PolyAccent : ChartTheme.Steel.WithAlpha(200)),
-                    Stroke = _polyCrossValidated ? null : new SolidColorPaint(ChartTheme.Blue, 1),
+                    Values = train, Name = "Train",
+                    Fill = new SolidColorPaint(ChartTheme.Steel.WithAlpha(200)),
+                    Stroke = new SolidColorPaint(ChartTheme.Blue, 1),
                     GeometrySize = 7
+                },
+                new ScatterSeries<ObservablePoint>
+                {
+                    Values = val, Name = "Validation",
+                    Fill = new SolidColorPaint(SKColors.White),
+                    Stroke = new SolidColorPaint(ChartTheme.Blue, 1.6f),
+                    GeometrySize = 8
                 },
                 new ScatterSeries<ObservablePoint, SquareGeometry>
                 {
@@ -335,9 +335,11 @@ namespace ArchiAI.Views
 
         private void PolyDrawResidual()
         {
-            var res = _polyResult.TestActual
-                .Select((a, i) => new ObservablePoint(_polyResult.TestPredictions[i], a - _polyResult.TestPredictions[i]))
-                .ToArray();
+            // Test residuals; without a test share, validation residuals; otherwise training residuals.
+            var (act, pred) = _polyResult.HasTest ? (_polyResult.TestActual, _polyResult.TestPredictions)
+                : _polyResult.ValActual.Length > 0 ? (_polyResult.ValActual, _polyResult.ValPredictions)
+                : (_polyResult.TrainActual, _polyResult.TrainPredictions);
+            var res = act.Select((a, i) => new ObservablePoint(pred[i], a - pred[i])).ToArray();
 
             PolyResidualChart.Series = new ISeries[]
             {

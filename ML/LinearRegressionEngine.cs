@@ -25,6 +25,13 @@ namespace ArchiAI.ML
         public double[] TestActual { get; set; }
         public double[] Residuals { get; set; }
         public string[] FeatureNames { get; set; }
+        // Validation split (R² in percent like the others); NaN / empty without a validation share.
+        public double ValR2 { get; set; } = double.NaN;
+        public double ValMAE { get; set; } = double.NaN;
+        public double ValRMSE { get; set; } = double.NaN;
+        public double[] ValActual { get; set; } = Array.Empty<double>();
+        public double[] ValPredictions { get; set; } = Array.Empty<double>();
+        public bool HasTest => TestActual != null && TestActual.Length > 0;
 
         // Normalization stats used at train time (null if Normalize was off).
         // Needed so manual predictions scale raw input the same way.
@@ -76,7 +83,8 @@ namespace ArchiAI.ML
         public RegularizationType Regularization { get; set; } = RegularizationType.None;
         public double RegularizationLambda { get; set; } = 0.01;
         public bool Normalize { get; set; } = false;
-        public double TrainTestSplit { get; set; } = 0.8;
+        public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
+        public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         public int Seed { get; set; } = 42;   // row shuffle for the split and the K folds
 
         private int batchSize = 32;
@@ -97,67 +105,73 @@ namespace ArchiAI.ML
             BuildXY(dataset, targetCol, out double[,] X, out double[] y);
             _normMeans = _normStds = null;
             if (Normalize) X = NormalizeFeatures(X);
-            SplitData(X, y);
-            return Train(featureNames);
+            var sp = DataSplitter.Split(dataset.RowCount, Ratios, Seed);
+            return FitAndScore(X, y, sp.Train, sp.Test, sp.Validation, featureNames);
+        }
+
+        // Train on trainIdx; "test" metrics on testIdx (NaN when empty); validation metrics on valIdx.
+        private LinearRegressionResult FitAndScore(double[,] X, double[] y, int[] trainIdx, int[] testIdx, int[] valIdx, string[] featureNames)
+        {
+            int features = X.GetLength(1);
+            bool hasTest = testIdx.Length > 0;
+            SetSplit(X, y, trainIdx, hasTest ? testIdx : trainIdx, features);   // MathNet needs non-empty matrices
+            var res = Train(featureNames);
+            if (!hasTest)
+            {
+                res.TestR2 = res.TestMAE = res.TestRMSE = double.NaN;
+                res.TestActual = res.TestPredictions = res.Residuals = Array.Empty<double>();
+            }
+            if (valIdx.Length > 0)
+            {
+                var act = valIdx.Select(i => y[i]).ToArray();
+                var pred = valIdx.Select(i =>
+                {
+                    double p = res.Bias;
+                    for (int j = 0; j < features; j++) p += res.Weights[j] * X[i, j];
+                    return p;
+                }).ToArray();
+                var sc = RegressionScore.Of(act, pred);
+                res.ValActual = act; res.ValPredictions = pred;
+                res.ValR2 = sc.R2 * 100; res.ValMAE = sc.MAE; res.ValRMSE = sc.RMSE;
+            }
+            return res;
         }
 
         // ---------------- K-FOLD CROSS-VALIDATION ----------------
+        // Test share held out first; K folds split the other rows into train / validation; the final
+        // model is fitted on all non-test rows and scored on the test rows (no test score without one).
         public LinearCVResult CrossValidate(MLDataset dataset, int targetCol, string[] featureNames, int kFolds)
         {
             BuildXY(dataset, targetCol, out double[,] X, out double[] y);
             _normMeans = _normStds = null;
             if (Normalize) X = NormalizeFeatures(X);
 
-            int total = dataset.RowCount;
-            int features = X.GetLength(1);
-            if (kFolds < 2) kFolds = 2;
-            if (kFolds > total) kFolds = total;
-
-            int[] indices = Enumerable.Range(0, total).ToArray();
-            var rand = new Random(Seed);
-            for (int i = total - 1; i > 0; i--)
-            {
-                int j = rand.Next(0, i + 1);
-                (indices[i], indices[j]) = (indices[j], indices[i]);
-            }
-
-            // Partition shuffled indices into k folds.
-            var folds = new List<int[]>();
-            int baseSize = total / kFolds, rem = total % kFolds, pos = 0;
-            for (int f = 0; f < kFolds; f++)
-            {
-                int size = baseSize + (f < rem ? 1 : 0);
-                folds.Add(indices.Skip(pos).Take(size).ToArray());
-                pos += size;
-            }
+            var sp = DataSplitter.Split(dataset.RowCount, Ratios, Seed);
+            int[] pool = sp.Pool;
+            var folds = DataSplitter.Folds(pool, kFolds);
+            int k = folds.Count;
 
             var report = new CrossValidationReport();
-            var r2 = new double[kFolds];
-            var rmse = new double[kFolds];
-            var mae = new double[kFolds];
-
-            for (int f = 0; f < kFolds; f++)
+            var r2 = new double[k];
+            var rmse = new double[k];
+            var mae = new double[k];
+            for (int f = 0; f < k; f++)
             {
-                int[] testIdx = folds[f];
-                int[] trainIdx = indices.Where(i => !testIdx.Contains(i)).ToArray();
-                SetSplit(X, y, trainIdx, testIdx, features);
-                var res = Train(featureNames);
+                var res = FitAndScore(X, y, folds[f].Train, folds[f].Validation, Array.Empty<int>(), featureNames);
                 report.AddRegression(res.TrainActual, res.TrainPredictions, res.TestActual, res.TestPredictions);
                 r2[f] = res.TestR2;      // percent
                 rmse[f] = res.TestRMSE;
                 mae[f] = res.TestMAE;
             }
-
             report.Complete();
-            // Final model on ALL rows (for equation/weights/charts).
-            int[] all = Enumerable.Range(0, total).ToArray();
-            SetSplit(X, y, all, all, features);
-            var final = Train(featureNames);
+
+            var final = FitAndScore(X, y, pool, sp.Test, Array.Empty<int>(), featureNames);
+            if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainR2 / 100.0, final.TestR2 / 100.0);
 
             return new LinearCVResult
             {
                 Report = report,
-                K = kFolds,
+                K = k,
                 FoldR2 = r2,
                 FoldRMSE = rmse,
                 FoldMAE = mae,

@@ -36,7 +36,8 @@ namespace ArchiAI.Views
             header.Setters.Add(new Setter(Control.ForegroundProperty, Brushes.DarkSlateGray));
             header.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(8)));
             grid.ColumnHeaderStyle = header;
-            grid.LoadingRow += (_, e) => e.Row.FontWeight = e.Row.Item is DataRowView row && (string)row[0] == "Combined"
+            grid.LoadingRow += (_, e) => e.Row.FontWeight = e.Row.Item is DataRowView row
+                && ((string)row[0] == "Combined" || (string)row[0] == CrossValidationReport.FinalTestLabel)
                 ? FontWeights.Bold : FontWeights.Normal;
             panel.Children.Add(grid);
         }
@@ -49,11 +50,13 @@ namespace ArchiAI.Views
             if (report == null) return;
             string metric = report.Classification ? "accuracy (%)" : "R²";
             var table = new DataTable();
-            foreach (string name in new[] { "Fold", "Train rows", "Test rows", "Train " + metric, "Test " + metric }) table.Columns.Add(name);
+            // Fold rows: train vs validation. The last row (if a test share is set): final model vs test set.
+            foreach (string name in new[] { "Fold", "Train rows", "Validation / test rows", "Train " + metric, "Validation / test " + metric }) table.Columns.Add(name);
             string Score(double value) => double.IsFinite(value) ? value.ToString(report.Classification ? "F2" : "F4", CultureInfo.CurrentCulture) : "N/A";
             foreach (var row in report.Rows) table.Rows.Add(row.Fold, row.TrainRows, row.TestRows, Score(row.TrainScore), Score(row.TestScore));
             grid.ItemsSource = table.DefaultView;
-            caption.Text = "Combined test: all held-out predictions, with each row tested once. Combined train: all training predictions, including repeated rows across folds. "
+            caption.Text = "Each fold trains on part of the non-test rows and validates on the rest. Combined validation: all validation predictions, with each row validated once. Combined train: all training predictions, including repeated rows across folds. "
+                + "\"" + CrossValidationReport.FinalTestLabel + "\": the model refitted on all non-test rows, scored once on the held-out test set. "
                 + (report.Classification ? "Accuracy is weighted by row count." : "R² is recalculated from pooled predictions; N/A means fewer than two rows or a constant target. R² can be negative.");
         }
     }

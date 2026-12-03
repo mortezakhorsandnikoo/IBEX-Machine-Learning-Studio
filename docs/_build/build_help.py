@@ -163,7 +163,7 @@ topic('regression','Regression','Train a regression model',
       'Predict a continuous target and inspect error on data not used to fit the model.',[
     steps('Import and prepare your dataset. Select Regression.',
           'Choose an algorithm and select the target column. All remaining current columns are inputs.',
-          'Set the training percentage and algorithm settings. Start with defaults, then change one setting at a time.',
+          'Type the Train / Validation / Test shares (e.g. 80/20, or 70/15/15 with a validation set) and set the algorithm settings. Start with defaults, then change one setting at a time.',
           'Optionally enable K-fold and set the number of folds. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
           'Review train and test R², MAE, RMSE and the available diagnostic plots. When using K-fold, inspect every fold and the Combined row.',
           'Open Predict and enter feature values in the fields shown. Save the model and export your results.'),
@@ -223,7 +223,7 @@ regressors = [
 ]
 for id,title,summary,settings,advice,related in regressors:
     topic(id,'Regression algorithms',title,summary,[
-        steps('Open Regression and select '+title+'.','Choose the target, training percentage and optional K-fold settings.','Set the controls described below, then train and inspect the results.'),
+        steps('Open Regression and select '+title+'.','Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.','Set the controls described below, then train and inspect the results.'),
         h('Settings'),bullets(*settings),h('Interpret and refine'),p(advice),
         p('Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe.')],
         ('regression',)+related+('cross-validation','prediction'))
@@ -251,7 +251,7 @@ topic('curves','Evaluation','Learning and validation curves',
 topic('classification','Classification','Train a classification model',
       'Predict numeric class labels and check which classes the model confuses.',[
     steps('Import data with numeric class codes and select Classification.',
-          'Choose the algorithm and target class column. Set the training percentage and the settings visible for that algorithm.',
+          'Choose the algorithm and target class column. Type the Train / Validation / Test shares (validation optional) and set the settings visible for that algorithm.',
           'Optionally enable K-fold and choose the fold count. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
           'Review accuracy, precision, recall, F1 and the confusion matrix. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
@@ -292,7 +292,7 @@ topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion 
 topic('cross-validation','Evaluation','K-fold: per-fold and combined results',
       'See training and test scores for each fold and understand the final Combined row.',[
     steps('Enable Use K-fold CV in the regression or classification training page.',
-          'Choose the number of folds, commonly 5; the train/test slider is not used under K-fold. The Random seed controls how rows are shuffled into folds. Ensure each fold has enough observations and that classes are adequately represented.',
+          'Choose the number of folds, commonly 5. The test share is held out first; the folds split the remaining (train + validation) rows into train and validation, and the final model, refitted on those rows, is scored once on the test set. With a 0 test share the folds use every row. The Random seed controls how rows are shuffled into folds. Ensure each fold has enough observations and that classes are adequately represented.',
           'Train. The fold table records training and test sample counts and scores for each split.',
           'Read the Combined test score, then inspect variation between folds. Export the table to keep all fold results.'),
     image('folds.png','Example fold table. The Combined row summarizes predictions across folds.'),

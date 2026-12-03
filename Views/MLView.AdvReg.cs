@@ -44,10 +44,6 @@ namespace ArchiAI.Views
                 AdvTreeBorder.Visibility = (AdvType() == RegModelType.RandomForest) ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void AdvSplit_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (TxtAdvSplit != null) { int t = (int)SliderAdvSplit.Value; TxtAdvSplit.Text = $"{t}/{100 - t}"; }
-        }
 
         private void BuildAdvHyper()
         {
@@ -82,7 +78,8 @@ namespace ArchiAI.Views
         {
             public CrossValidationReport Report;
             public string[] FeatureNames;
-            public RegMetrics TrTrain, TrTest;
+            public RegMetrics TrTrain, TrTest, TrVal;
+            public bool HasVal, HasTest;
             public bool Cv; public double CvR2, CvR2Std, CvRMSE, CvMAE; public int K;
             public double[] ScAct, ScPred, ResPred, ResVal;
             public double[] LcSize, LcTrain, LcVal;
@@ -108,7 +105,7 @@ namespace ArchiAI.Views
 
             var type = AdvType();
             var hyper = AdvReadHyper();
-            double split = SliderAdvSplit.Value / 100.0;
+            if (!TryReadSplit(TxtAdvSplit, out var ratios, out string splitError)) { TxtAdvResults.Text = splitError; return; }
             bool cv = ChkAdvKFold.IsChecked == true;
             int folds = ParseFolds(TxtAdvFolds.Text);
             int seed = ParseSeed(TxtAdvSeed.Text);
@@ -122,7 +119,7 @@ namespace ArchiAI.Views
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, split, cv, folds, curves, trainingData, standardize, seed));
+            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, ratios, cv, folds, curves, trainingData, standardize, seed));
             clock.Stop();
             if (resetVersion != _pageResetVersions[2]) { r.FullModel?.Dispose(); return; }
 
@@ -142,23 +139,25 @@ namespace ArchiAI.Views
             var sb = new StringBuilder();
             if (r.Cv)
             {
-                sb.AppendLine($"══════ {r.K}-FOLD CV ══════");
+                sb.AppendLine($"══════ {r.K}-FOLD CV (validation folds) ══════");
                 sb.AppendLine($"R²:   {r.CvR2:F4} ± {r.CvR2Std:F4}");
                 sb.AppendLine($"RMSE: {r.CvRMSE:G5}");
                 sb.AppendLine($"MAE:  {r.CvMAE:G5}");
                 sb.AppendLine();
             }
-            sb.AppendLine("══════ TRAIN ══════");
-            sb.AppendLine($"R²:     {r.TrTrain.R2:F4}");
-            sb.AppendLine($"AdjR²:  {r.TrTrain.AdjR2:F4}");
-            sb.AppendLine($"MAE:    {r.TrTrain.MAE:G5}");
-            sb.AppendLine($"RMSE:   {r.TrTrain.RMSE:G5}");
-            sb.AppendLine();
-            sb.AppendLine("══════ TEST ══════");
-            sb.AppendLine($"R²:     {r.TrTest.R2:F4}");
-            sb.AppendLine($"AdjR²:  {r.TrTest.AdjR2:F4}");
-            sb.AppendLine($"MAE:    {r.TrTest.MAE:G5}");
-            sb.AppendLine($"RMSE:   {r.TrTest.RMSE:G5}");
+            void Block(string title, RegMetrics m)
+            {
+                sb.AppendLine($"══════ {title} ══════");
+                sb.AppendLine($"R²:     {m.R2:F4}");
+                sb.AppendLine($"AdjR²:  {m.AdjR2:F4}");
+                sb.AppendLine($"MAE:    {m.MAE:G5}");
+                sb.AppendLine($"RMSE:   {m.RMSE:G5}");
+                sb.AppendLine();
+            }
+            Block(r.Cv ? (r.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)") : "TRAIN", r.TrTrain);
+            if (r.HasVal) Block("VALIDATION", r.TrVal);
+            if (r.HasTest) Block("TEST", r.TrTest);
+            sb.AppendLine("Predict and Save use a model refitted on all rows.");
             TxtAdvResults.Text = sb.ToString();
 
             // record for the Compare tab
@@ -167,11 +166,13 @@ namespace ArchiAI.Views
                 string tgt = CmbAdvTarget.SelectedItem?.ToString() ?? "";
                 MLRunHistory.AddRegression(RegModelInfo.Display(AdvType()), tgt,
                     new RegScores(r.TrTrain.R2, r.TrTrain.AdjR2, r.TrTrain.MAE, r.TrTrain.RMSE),
-                    new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE), clock.Elapsed,
+                    r.Cv ? new RegScores(r.CvR2, double.NaN, r.CvMAE, r.CvRMSE)
+                         : r.HasVal ? new RegScores(r.TrVal.R2, r.TrVal.AdjR2, r.TrVal.MAE, r.TrVal.RMSE) : RegScores.None,
+                    r.HasTest ? new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE) : RegScores.None, clock.Elapsed,
                     MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
                         .Append(("Standardize inside model", standardize ? "On" : "Off"))
                         .Append(("Seed", (object)seed))
-                        .Append(("Validation", cv ? $"{folds}-fold CV" : $"Holdout, train {split:P0}")).ToArray()));
+                        .Append(("Validation", MLRunHistory.ValidationText(ratios, cv ? folds : null))).ToArray()));
             }
             catch { }
 
@@ -193,21 +194,23 @@ namespace ArchiAI.Views
 
         // ---- all heavy work off the UI thread ----
         private AdvResult AdvCompute(RegModelType type, int targetCol, Dictionary<string, double> hyper,
-            double split, bool cv, int folds, bool curves, MLDataset trainingData, bool standardize, int seed)
+            SplitRatios ratios, bool cv, int folds, bool curves, MLDataset trainingData, bool standardize, int seed)
         {
             try
             {
                 DatasetBuilder.Build(trainingData, targetCol, out float[][] X, out float[] y, out string[] names);
                 int n = X.Length, nf = names.Length;
-                var idx = DatasetBuilder.Shuffle(n, seed);
-                int trainSize = Math.Max(1, (int)(n * split));
-                if (trainSize >= n) trainSize = n - 1;
-                var trIdx = idx.Take(trainSize).ToArray();
-                var teIdx = idx.Skip(trainSize).ToArray();
-                if (teIdx.Length == 0) teIdx = trIdx;
+                var split = DataSplitter.Split(n, ratios, seed);
+                var trIdx = cv ? split.Pool : split.Train;          // K-fold: the final model uses train + validation rows
+                var vaIdx = cv ? Array.Empty<int>() : split.Validation;
+                var teIdx = split.Test;
+                // Rows the charts and curves are scored on: test, else validation, else train.
+                var evIdx = teIdx.Length > 0 ? teIdx : vaIdx.Length > 0 ? vaIdx : trIdx;
+                var curveIdx = split.Validation.Length > 0 && !cv ? split.Validation : evIdx;
 
                 var trDs = DatasetBuilder.Subset(X, y, trIdx);
-                var teDs = DatasetBuilder.Subset(X, y, teIdx);
+                var teDs = DatasetBuilder.Subset(X, y, evIdx);
+                var cvDs = DatasetBuilder.Subset(X, y, curveIdx);
 
                 IRegressionModel Make(Dictionary<string, double> hp)
                 {
@@ -216,7 +219,7 @@ namespace ArchiAI.Views
                     return m;
                 }
 
-                var res = new AdvResult { NFeatures = nf, FeatureNames = names };
+                var res = new AdvResult { NFeatures = nf, FeatureNames = names, HasVal = vaIdx.Length > 0, HasTest = teIdx.Length > 0 };
 
                 using (var splitModel = Make(hyper))
                 {
@@ -225,6 +228,11 @@ namespace ArchiAI.Views
                     var pTe = splitModel.Predict(teDs.X);
                     res.TrTrain = RegressionMetrics.Compute(trDs.y, pTr, nf);
                     res.TrTest = RegressionMetrics.Compute(teDs.y, pTe, nf);
+                    if (res.HasVal)
+                    {
+                        var vaDs = DatasetBuilder.Subset(X, y, vaIdx);
+                        res.TrVal = RegressionMetrics.Compute(vaDs.y, splitModel.Predict(vaDs.X), nf);
+                    }
                     res.ScAct = teDs.y.Select(v => (double)v).ToArray();
                     res.ScPred = pTe.Select(v => (double)v).ToArray();
                     res.ResPred = res.ScPred;
@@ -235,14 +243,12 @@ namespace ArchiAI.Views
                 if (cv)
                 {
                     res.Report = new CrossValidationReport();
-                    if (folds < 2) folds = 2; if (folds > n) folds = n;
                     var r2 = new List<double>(); var rmse = new List<double>(); var mae = new List<double>();
-                    var parts = new List<int[]>();
-                    int bs = n / folds, rem = n % folds, pos = 0;
-                    for (int f = 0; f < folds; f++) { int sz = bs + (f < rem ? 1 : 0); parts.Add(idx.Skip(pos).Take(sz).ToArray()); pos += sz; }
+                    var parts = DataSplitter.Folds(split.Pool, folds);   // train / validation folds over the non-test rows
+                    folds = parts.Count;
                     for (int f = 0; f < folds; f++)
                     {
-                        var teI = parts[f]; var trI = idx.Where(i => !teI.Contains(i)).ToArray();
+                        var teI = parts[f].Validation; var trI = parts[f].Train;
                         using (var m = Make(hyper))
                         {
                             m.Train(DatasetBuilder.Subset(X, y, trI));
@@ -260,6 +266,7 @@ namespace ArchiAI.Views
                     res.Report.Complete();
                     res.CvR2 = r2.Average(); res.CvRMSE = rmse.Average(); res.CvMAE = mae.Average();
                     res.CvR2Std = Math.Sqrt(r2.Select(v => (v - res.CvR2) * (v - res.CvR2)).Sum() / Math.Max(1, r2.Count));
+                    if (res.HasTest) res.Report.AddFinalTest(trIdx.Length, teIdx.Length, res.TrTrain.R2, res.TrTest.R2);
                 }
 
                 // full-data model for predict + tree diagram
@@ -281,10 +288,10 @@ namespace ArchiAI.Views
                             m.Train(DatasetBuilder.Subset(X, y, sub));
                             var subDs = DatasetBuilder.Subset(X, y, sub);
                             var pt = m.Predict(subDs.X);
-                            var pv = m.Predict(teDs.X);
+                            var pv = m.Predict(cvDs.X);
                             lcS.Add(s);
                             lcT.Add(RegressionMetrics.Compute(subDs.y, pt, nf).R2);
-                            lcV.Add(RegressionMetrics.Compute(teDs.y, pv, nf).R2);
+                            lcV.Add(RegressionMetrics.Compute(cvDs.y, pv, nf).R2);
                         }
                     }
                     res.LcSize = lcS.ToArray(); res.LcTrain = lcT.ToArray(); res.LcVal = lcV.ToArray();
@@ -306,10 +313,10 @@ namespace ArchiAI.Views
                             {
                                 m.Train(trDs);
                                 var pt = m.Predict(trDs.X);
-                                var pv = m.Predict(teDs.X);
+                                var pv = m.Predict(cvDs.X);
                                 vals.Add(val);
                                 vt.Add(RegressionMetrics.Compute(trDs.y, pt, nf).R2);
-                                vv.Add(RegressionMetrics.Compute(teDs.y, pv, nf).R2);
+                                vv.Add(RegressionMetrics.Compute(cvDs.y, pv, nf).R2);
                             }
                         }
                         res.VcVal = vals.ToArray(); res.VcTrain = vt.ToArray(); res.VcVal2 = vv.ToArray();

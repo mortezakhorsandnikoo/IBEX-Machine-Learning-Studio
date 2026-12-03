@@ -25,6 +25,9 @@ namespace ArchiAI.ML
         public double[] F1 { get; set; }
         public double MacroF1 { get; set; }
         public double TrainMacroF1 { get; set; }        // macro F1 on the training rows
+        public double ValAccuracy { get; set; } = double.NaN;   // validation split (NaN without one)
+        public double ValMacroF1 { get; set; } = double.NaN;
+        public bool HasTest => TestActual != null && TestActual.Length > 0;
         public int[,] Confusion { get; set; }          // [actualClassIdx, predClassIdx] on test
         public double[] TestActual { get; set; }
         public double[] TestPredictions { get; set; }
@@ -113,7 +116,8 @@ namespace ArchiAI.ML
         public int Iterations { get; set; } = 500;
         public double LearningRate { get; set; } = 0.1;
         public int Neighbors { get; set; } = 5;
-        public double TrainTestSplit { get; set; } = 0.8;
+        public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
+        public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
         public bool StandardizeFeatures { get; set; }
         public double SvmC { get; set; } = 1.0;         // SVM regularization strength
@@ -127,49 +131,36 @@ namespace ArchiAI.ML
         public ClassificationResult Run(MLDataset dataset, int targetCol, string[] featureNames)
         {
             Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
-            int total = X.Length;
-            var idx = Shuffle(total);
-            int trainSize = Math.Max(1, (int)(total * TrainTestSplit));
-            var trainIdx = idx.Take(trainSize).ToArray();
-            var testIdx = idx.Skip(trainSize).ToArray();
-            if (testIdx.Length == 0) testIdx = trainIdx;
-            return BuildResult(X, yIdx, classes, means, stds, trainIdx, testIdx, featureNames);
+            var sp = DataSplitter.Split(X.Length, Ratios, Seed);
+            return BuildResult(X, yIdx, classes, means, stds, sp.Train, sp.Test, featureNames, sp.Validation);
         }
 
+        // Test share held out first; K folds split the other rows into train / validation; the final
+        // model is fitted on all non-test rows and scored once on the test rows.
         public ClassificationCVResult CrossValidate(MLDataset dataset, int targetCol, string[] featureNames, int kFolds)
         {
             Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
-            int total = X.Length;
-            if (kFolds < 2) kFolds = 2;
-            if (kFolds > total) kFolds = total;
-            var idx = Shuffle(total);
-            var folds = new List<int[]>();
-            int baseSize = total / kFolds, rem = total % kFolds, pos = 0;
-            for (int f = 0; f < kFolds; f++)
-            {
-                int size = baseSize + (f < rem ? 1 : 0);
-                folds.Add(idx.Skip(pos).Take(size).ToArray());
-                pos += size;
-            }
+            var sp = DataSplitter.Split(X.Length, Ratios, Seed);
+            int[] pool = sp.Pool;
+            var folds = DataSplitter.Folds(pool, kFolds);
+            int k = folds.Count;
             var report = new CrossValidationReport(true);
-            var acc = new double[kFolds];
-            var f1 = new double[kFolds];
-            for (int f = 0; f < kFolds; f++)
+            var acc = new double[k];
+            var f1 = new double[k];
+            for (int f = 0; f < k; f++)
             {
-                var testIdx = folds[f];
-                var trainIdx = idx.Where(i => !testIdx.Contains(i)).ToArray();
-                var r = BuildResult(X, yIdx, classes, means, stds, trainIdx, testIdx, featureNames);
-                report.AddClassification(trainIdx.Length, testIdx.Length, r.TrainAccuracy, r.TestAccuracy);
+                var r = BuildResult(X, yIdx, classes, means, stds, folds[f].Train, folds[f].Validation, featureNames);
+                report.AddClassification(folds[f].Train.Length, folds[f].Validation.Length, r.TrainAccuracy, r.TestAccuracy);
                 acc[f] = r.TestAccuracy;
                 f1[f] = r.MacroF1;
             }
             report.Complete();
-            var all = Enumerable.Range(0, total).ToArray();
-            var final = BuildResult(X, yIdx, classes, means, stds, all, all, featureNames);
+            var final = BuildResult(X, yIdx, classes, means, stds, pool, sp.Test, featureNames);
+            if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainAccuracy, final.TestAccuracy);
             return new ClassificationCVResult
             {
                 Report = report,
-                K = kFolds,
+                K = k,
                 FoldAccuracy = acc,
                 FoldF1 = f1,
                 MeanAccuracy = acc.Average(),
@@ -182,8 +173,9 @@ namespace ArchiAI.ML
 
         // ---------------- core ----------------
         private ClassificationResult BuildResult(double[][] X, int[] yIdx, double[] classes,
-            double[] means, double[] stds, int[] trainIdx, int[] testIdx, string[] featureNames)
+            double[] means, double[] stds, int[] trainIdx, int[] testIdx, string[] featureNames, int[] valIdx = null)
         {
+            valIdx ??= Array.Empty<int>();
             int nFeat = X[0].Length;
             int nClasses = classes.Length;
             var Xtr = trainIdx.Select(i => X[i]).ToArray();
@@ -271,7 +263,7 @@ namespace ArchiAI.ML
             var tePred = Xte.Select(classify).ToArray();
 
             res.TrainAccuracy = ytr.Zip(trPred, (a, p) => a == p ? 1 : 0).Average() * 100;
-            res.TestAccuracy = yte.Zip(tePred, (a, p) => a == p ? 1 : 0).Average() * 100;
+            res.TestAccuracy = yte.Length == 0 ? double.NaN : yte.Zip(tePred, (a, p) => a == p ? 1 : 0).Average() * 100;
 
             var conf = new int[nClasses, nClasses];
             for (int i = 0; i < yte.Length; i++) conf[yte[i], tePred[i]]++;
@@ -293,7 +285,14 @@ namespace ArchiAI.ML
                 f1[c] = (prec[c] + rec[c]) == 0 ? 0 : 2 * prec[c] * rec[c] / (prec[c] + rec[c]);
             }
             res.Precision = prec; res.Recall = rec; res.F1 = f1;
-            res.MacroF1 = f1.Average();
+            res.MacroF1 = yte.Length == 0 ? double.NaN : f1.Average();
+            if (valIdx.Length > 0)
+            {
+                var yva = valIdx.Select(i => yIdx[i]).ToArray();
+                var vaPred = valIdx.Select(i => classify(X[i])).ToArray();
+                res.ValAccuracy = yva.Zip(vaPred, (a, p) => a == p ? 1 : 0).Average() * 100;
+                res.ValMacroF1 = MacroF1Of(yva, vaPred, nClasses);
+            }
             res.TrainMacroF1 = MacroF1Of(ytr, trPred, nClasses);
             res.TestActual = yte.Select(i => classes[i]).ToArray();
             res.TestPredictions = tePred.Select(i => classes[i]).ToArray();
@@ -301,7 +300,7 @@ namespace ArchiAI.ML
         }
 
         // The settings that actually affect the chosen classifier (shown in Compare models).
-        public List<KeyValuePair<string, string>> Settings(double trainFraction, int? folds)
+        public List<KeyValuePair<string, string>> Settings(SplitRatios ratios, int? folds)
         {
             var s = new List<(string, object)>();
             switch (Type)
@@ -316,7 +315,7 @@ namespace ArchiAI.ML
             }
             s.Add(("Standardize inside model", StandardizeFeatures ? "On" : "Off"));
             s.Add(("Seed", Seed));
-            s.Add(("Validation", folds.HasValue ? $"{folds}-fold CV" : $"Holdout, train {trainFraction:P0}"));
+            s.Add(("Validation", MLRunHistory.ValidationText(ratios, folds)));
             return MLRunHistory.Settings(s.ToArray());
         }
 

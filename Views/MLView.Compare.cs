@@ -37,18 +37,19 @@ namespace ArchiAI.Views
 
             // table: train and test side by side for every metric; Duration = how long the run took
             var dt = new DataTable();
+            // "Val" = validation split, or the K-fold mean over validation folds.
             foreach (var c in new[] { "Task", "Algorithm", "Target", "Duration",
-                                      "Train R²", "Test R²", "Train AdjR²", "Test AdjR²",
-                                      "Train MAE", "Test MAE", "Train RMSE", "Test RMSE",
-                                      "Train Accuracy%", "Test Accuracy%", "Train MacroF1", "Test MacroF1" })
+                                      "Train R²", "Val R²", "Test R²", "Train AdjR²", "Val AdjR²", "Test AdjR²",
+                                      "Train MAE", "Val MAE", "Test MAE", "Train RMSE", "Val RMSE", "Test RMSE",
+                                      "Train Accuracy%", "Val Accuracy%", "Test Accuracy%", "Train MacroF1", "Val MacroF1", "Test MacroF1" })
                 dt.Columns.Add(c);
             string F(double v, string fmt) => double.IsNaN(v) ? "" : v.ToString(fmt);
             foreach (var r in runs)
             {
                 dt.Rows.Add(r.Task, r.Algorithm, r.Target, MLRunHistory.FormatDuration(r.Duration),
-                    F(r.TrainR2, "F4"), F(r.R2, "F4"), F(r.TrainAdjR2, "F4"), F(r.AdjR2, "F4"),
-                    F(r.TrainMAE, "G5"), F(r.MAE, "G5"), F(r.TrainRMSE, "G5"), F(r.RMSE, "G5"),
-                    F(r.TrainAccuracy, "F2"), F(r.Accuracy, "F2"), F(r.TrainMacroF1, "F3"), F(r.MacroF1, "F3"));
+                    F(r.TrainR2, "F4"), F(r.ValR2, "F4"), F(r.R2, "F4"), F(r.TrainAdjR2, "F4"), F(r.ValAdjR2, "F4"), F(r.AdjR2, "F4"),
+                    F(r.TrainMAE, "G5"), F(r.ValMAE, "G5"), F(r.MAE, "G5"), F(r.TrainRMSE, "G5"), F(r.ValRMSE, "G5"), F(r.RMSE, "G5"),
+                    F(r.TrainAccuracy, "F2"), F(r.ValAccuracy, "F2"), F(r.Accuracy, "F2"), F(r.TrainMacroF1, "F3"), F(r.ValMacroF1, "F3"), F(r.MacroF1, "F3"));
             }
             // Drop metric columns no run filled (e.g. classification columns when only regression ran).
             for (int c = dt.Columns.Count - 1; c >= 4; c--)
@@ -78,19 +79,19 @@ namespace ArchiAI.Views
                 YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue) + (p.Index < regTips.Count ? "   " + regTips[p.Index] : ""),
                 Name = name, Values = values.ToList(), Fill = new SolidColorPaint(color), Stroke = null, MaxBarWidth = width
             };
-            CompareRegChart.Series = new ISeries[]
-            {
-                Bars("Train R²", reg.Select(r => Z(r.TrainR2)), ChartTheme.Steel, 24),
-                Bars("Test R²", reg.Select(r => Z(r.R2)), ChartTheme.Navy, 24)
-            };
+            bool anyVal = reg.Any(r => !double.IsNaN(r.ValR2));   // validation bars only when some run has them
+            ISeries[] Three(ISeries train, ISeries val, ISeries test) => anyVal ? new[] { train, val, test } : new[] { train, test };
+            CompareRegChart.Series = Three(
+                Bars("Train R²", reg.Select(r => Z(r.TrainR2)), ChartTheme.Steel, 18),
+                Bars("Val R²", reg.Select(r => Z(r.ValR2)), ChartTheme.Blue, 18),
+                Bars("Test R²", reg.Select(r => Z(r.R2)), ChartTheme.Navy, 18));
             CompareRegChart.XAxes = new Axis[] { new Axis { Labels = regLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareRegChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
 
-            CompareRmseChart.Series = new ISeries[]
-            {
-                Bars("Train RMSE", reg.Select(r => Z(r.TrainRMSE)), ChartTheme.Accent.WithAlpha(110), 24),
-                Bars("Test RMSE", reg.Select(r => Z(r.RMSE)), ChartTheme.Accent, 24)
-            };
+            CompareRmseChart.Series = Three(
+                Bars("Train RMSE", reg.Select(r => Z(r.TrainRMSE)), ChartTheme.Accent.WithAlpha(90), 18),
+                Bars("Val RMSE", reg.Select(r => Z(r.ValRMSE)), ChartTheme.Accent.WithAlpha(170), 18),
+                Bars("Test RMSE", reg.Select(r => Z(r.RMSE)), ChartTheme.Accent, 18));
             CompareRmseChart.XAxes = new Axis[] { new Axis { Labels = regLabels, LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, LabelsRotation = 25 } };
             CompareRmseChart.YAxes = new Axis[] { new Axis { LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
             CompareRegChart.LegendPosition = CompareRmseChart.LegendPosition = LiveChartsCore.Measure.LegendPosition.Top;

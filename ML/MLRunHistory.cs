@@ -24,11 +24,17 @@ namespace ArchiAI.ML
         public double TrainAdjR2 { get; set; } = double.NaN;
         public double TrainMAE { get; set; } = double.NaN;
         public double TrainRMSE { get; set; } = double.NaN;
+        public double ValR2 { get; set; } = double.NaN;      // validation split, or K-fold mean
+        public double ValAdjR2 { get; set; } = double.NaN;
+        public double ValMAE { get; set; } = double.NaN;
+        public double ValRMSE { get; set; } = double.NaN;
         // Classification metrics, test and train (NaN if not applicable)
         public double Accuracy { get; set; } = double.NaN;
         public double MacroF1 { get; set; } = double.NaN;
         public double TrainAccuracy { get; set; } = double.NaN;
         public double TrainMacroF1 { get; set; } = double.NaN;
+        public double ValAccuracy { get; set; } = double.NaN;
+        public double ValMacroF1 { get; set; } = double.NaN;
     }
 
     // Regression scores for one split.
@@ -42,7 +48,7 @@ namespace ArchiAI.ML
     {
         public static readonly List<MLRun> Runs = new List<MLRun>();
 
-        public static void AddRegression(string algo, string target, RegScores train, RegScores test, TimeSpan duration,
+        public static void AddRegression(string algo, string target, RegScores train, RegScores validation, RegScores test, TimeSpan duration,
             IEnumerable<KeyValuePair<string, string>> settings = null)
         {
             Runs.Add(new MLRun
@@ -51,12 +57,13 @@ namespace ArchiAI.ML
                 Task = "Regression", Algorithm = algo, Target = target,
                 When = DateTime.Now.ToString("HH:mm:ss"), Duration = duration,
                 R2 = test.R2, AdjR2 = test.AdjR2, MAE = test.MAE, RMSE = test.RMSE,
-                TrainR2 = train.R2, TrainAdjR2 = train.AdjR2, TrainMAE = train.MAE, TrainRMSE = train.RMSE
+                TrainR2 = train.R2, TrainAdjR2 = train.AdjR2, TrainMAE = train.MAE, TrainRMSE = train.RMSE,
+                ValR2 = validation.R2, ValAdjR2 = validation.AdjR2, ValMAE = validation.MAE, ValRMSE = validation.RMSE
             });
         }
 
-        public static void AddClassification(string algo, string target, double trainAccuracy, double testAccuracy,
-            double trainMacroF1, double testMacroF1, TimeSpan duration, IEnumerable<KeyValuePair<string, string>> settings = null)
+        public static void AddClassification(string algo, string target, double trainAccuracy, double valAccuracy, double testAccuracy,
+            double trainMacroF1, double valMacroF1, double testMacroF1, TimeSpan duration, IEnumerable<KeyValuePair<string, string>> settings = null)
         {
             Runs.Add(new MLRun
             {
@@ -64,7 +71,8 @@ namespace ArchiAI.ML
                 Task = "Classification", Algorithm = algo, Target = target,
                 When = DateTime.Now.ToString("HH:mm:ss"), Duration = duration,
                 Accuracy = testAccuracy, MacroF1 = testMacroF1,
-                TrainAccuracy = trainAccuracy, TrainMacroF1 = trainMacroF1
+                TrainAccuracy = trainAccuracy, TrainMacroF1 = trainMacroF1,
+                ValAccuracy = valAccuracy, ValMacroF1 = valMacroF1
             });
         }
 
@@ -77,6 +85,11 @@ namespace ArchiAI.ML
             if (t.TotalMinutes < 60) return $"{(int)t.TotalMinutes} min {t.Seconds:00} s";
             return $"{(int)t.TotalHours} h {t.Minutes:00} min";
         }
+
+        // "Holdout 70/15/15" or "5-fold CV on train+validation, test 20 %" for the Compare hover text.
+        public static string ValidationText(SplitRatios r, int? folds) => folds.HasValue
+            ? $"{folds}-fold CV" + (r.HasTest ? $" + test {r.Test * 100:0.#}%" : " on all rows")
+            : $"Holdout {r}";
 
         // Builds a settings list; numbers use invariant formatting so equal values compare equal.
         public static List<KeyValuePair<string, string>> Settings(params (string Name, object Value)[] items) =>
