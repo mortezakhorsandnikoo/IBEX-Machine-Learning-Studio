@@ -611,11 +611,18 @@
                                         <TextBlock Text="Regularization" Foreground="#172B45" FontSize="13"/>
                                         <ComboBox x:Name="CmbReg" Background="#F1F5F9" Foreground="#172B45"
                                                   FontSize="13" Padding="8,5" Margin="0,3,0,10"
-                                                  SelectedIndex="2">
+                                                  SelectedIndex="2" SelectionChanged="CmbReg_Changed">
                                             <ComboBoxItem Content="L1 (LASSO)"/>
                                             <ComboBoxItem Content="L2 (Ridge)"/>
                                             <ComboBoxItem Content="None"/>
                                         </ComboBox>
+                                        <StackPanel x:Name="LinLambdaRow" Visibility="Collapsed">
+                                            <TextBlock Text="Lambda (λ)" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtLinLambda" Text="0.01" FontSize="13"
+                                                     Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
+                                                     BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                                     ToolTip="Penalty strength. L2 adds λ·Σw², L1 adds λ·Σ|w| to the cost. 0 = no penalty; larger = smaller weights."/>
+                                        </StackPanel>
                                         <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
                                         <StackPanel Margin="0,4,0,0">
                                         <Grid Margin="0,0,0,6">
@@ -1029,22 +1036,26 @@
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                 </StackPanel>
-                                <!-- Regularization: Logistic regression + SVM (scikit-learn penalty / C / l1_ratio) -->
+                                <!-- Regularization: Logistic regression + SVM (penalty, λ, L1 ratio) -->
                                 <StackPanel x:Name="ClsPenaltyParams">
-                                    <TextBlock Text="Penalty (regularization)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBlock Text="Regularization" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClsPenalty" SelectedIndex="1" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"
-                                              ToolTip="Same as scikit-learn's penalty. L2 (default) shrinks all weights, L1 pushes weak ones to exactly zero, Elastic-Net mixes both.">
-                                        <ComboBoxItem Content="None"/>
-                                        <ComboBoxItem Content="L2 (Ridge)"/>
-                                        <ComboBoxItem Content="L1 (Lasso)"/>
-                                        <ComboBoxItem Content="Elastic-Net"/>
+                                              SelectionChanged="ClsPenalty_Changed">
+                                        <ComboBoxItem Content="None" ToolTip="No penalty: the weights are fitted to the training data only."/>
+                                        <ComboBoxItem Content="L2 (Ridge)" ToolTip="Adds λ·Σw²: shrinks every weight toward zero, but rarely to exactly zero."/>
+                                        <ComboBoxItem Content="L1 (LASSO)" ToolTip="Adds λ·Σ|w|: pushes weak features' weights to exactly zero (feature selection)."/>
+                                        <ComboBoxItem Content="Elastic-Net (L1 + L2)" ToolTip="A mix of L1 and L2; the mix is set by L1 ratio."/>
                                     </ComboBox>
-                                    <TextBlock Text="C (inverse strength)" Foreground="#172B45" FontSize="13"/>
-                                    <TextBox x:Name="TxtClsC" Text="1.0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
-                                             ToolTip="Smaller C = stronger regularization, as in scikit-learn. Ignored when Penalty is None."/>
-                                    <TextBlock Text="L1 ratio (Elastic-Net only)" Foreground="#172B45" FontSize="13"/>
-                                    <TextBox x:Name="TxtClsL1Ratio" Text="0.5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
-                                             ToolTip="0 = pure L2, 1 = pure L1. Used only with Elastic-Net."/>
+                                    <StackPanel x:Name="ClsLambdaRow">
+                                        <TextBlock Text="Lambda (λ)" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtClsLambda" Text="0.01" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                                 ToolTip="Penalty strength, same meaning as in Linear regression. 0 = no penalty; larger = simpler model. (scikit-learn's C is the inverse: a larger λ is a smaller C.)"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="ClsL1RatioRow" Visibility="Collapsed">
+                                        <TextBlock Text="L1 ratio" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtClsL1Ratio" Text="0.5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                                 ToolTip="Share of L1 in Elastic-Net, between 0 and 1. 0 = pure L2 (Ridge), 1 = pure L1 (LASSO), 0.5 = half of each."/>
+                                    </StackPanel>
                                 </StackPanel>
                                 <!-- SVM params -->
                                 <StackPanel x:Name="ClsSvmParams" Visibility="Collapsed">

@@ -33,6 +33,15 @@ namespace ArchiAI.Views
             CmbClsTarget.SelectedIndex = _dataset.ColCount - 1;
         }
 
+        // λ is hidden for "None"; L1 ratio only shows for Elastic-Net.
+        private void ClsPenalty_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (CmbClsPenalty == null || ClsLambdaRow == null || ClsL1RatioRow == null) return;
+            int p = CmbClsPenalty.SelectedIndex;
+            ClsLambdaRow.Visibility = p == 0 ? Visibility.Collapsed : Visibility.Visible;
+            ClsL1RatioRow.Visibility = p == 3 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         private void ClsAlgo_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (ClsLogRegParams == null || ClsKnnParams == null) return;
@@ -45,6 +54,7 @@ namespace ArchiAI.Views
             if (ClsRfParams != null) ClsRfParams.Visibility = (i == 4 || i == 5 || i == 6 || i == 7) ? Visibility.Visible : Visibility.Collapsed;
             if (ClsAnnParams != null) ClsAnnParams.Visibility = i == 8 ? Visibility.Visible : Visibility.Collapsed;
             if (ClsPenaltyParams != null) ClsPenaltyParams.Visibility = (i == 0 || i == 3) ? Visibility.Visible : Visibility.Collapsed;
+            ClsPenalty_Changed(null, null);
             if (ClsXgbRegParams != null) ClsXgbRegParams.Visibility = i == 7 ? Visibility.Visible : Visibility.Collapsed;
             if (ClsLgbmRegParams != null) ClsLgbmRegParams.Visibility = i == 6 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -83,8 +93,7 @@ namespace ArchiAI.Views
             double Num(TextBox box, double fallback, double min = 0) =>
                 box != null && double.TryParse(box.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v >= min ? v : fallback;
             engine.Penalty = (CmbClsPenalty?.SelectedIndex ?? 1) switch { 0 => "none", 2 => "l1", 3 => "elasticnet", _ => "l2" };
-            double c = Num(TxtClsC, 1.0);
-            engine.SvmC = c > 0 ? c : 1.0;
+            engine.Lambda = Num(TxtClsLambda, 0.01);
             engine.L1Ratio = Math.Min(1, Num(TxtClsL1Ratio, 0.5));
             engine.AnnAlpha = Num(TxtClsAnnAlpha, 0.0001);
             engine.XgbLambda = Num(TxtClsXgbLambda, 1.0);

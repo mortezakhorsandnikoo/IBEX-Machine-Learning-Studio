@@ -120,9 +120,12 @@ namespace ArchiAI.ML
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
         public bool StandardizeFeatures { get; set; }
-        public double SvmC { get; set; } = 1.0;         // C for Logistic regression and SVM (inverse regularization strength, as in scikit-learn)
-        // Penalty for Logistic regression and SVM, as in scikit-learn: "none", "l2" (default), "l1" or "elasticnet".
+        // Penalty for Logistic regression and SVM: "none", "l2" (default), "l1" or "elasticnet".
         public string Penalty { get; set; } = "l2";
+        // λ (lambda): penalty strength, same meaning as in Linear regression. The objective is
+        // mean loss + λ·‖w‖² (L2), + λ·‖w‖₁ (L1), or + λ·(r·‖w‖₁ + (1−r)·‖w‖²) (Elastic-Net, r = L1Ratio).
+        // In scikit-learn terms C = 1 / (2·λ·n) for L2 and 1 / (λ·n) for L1.
+        public double Lambda { get; set; } = 0.01;
         public double L1Ratio { get; set; } = 0.5;      // elastic-net mix: 0 = pure L2, 1 = pure L1
         public double AnnAlpha { get; set; } = 0.0001;  // ANN L2 penalty (scikit-learn MLP "alpha")
         public double XgbLambda { get; set; } = 1.0;    // XGBoost reg_lambda (L2 on leaf weights)
@@ -335,24 +338,25 @@ namespace ArchiAI.ML
         private string PenaltyText() => PenaltyKey switch
         {
             "none" => "no penalty",
-            "l1" => $"L1, C={G(SvmC)}",
-            "elasticnet" => $"elastic-net, C={G(SvmC)}, l1_ratio={G(L1Ratio)}",
-            _ => $"L2, C={G(SvmC)}"
+            "l1" => $"L1, λ={G(Lambda)}",
+            "elasticnet" => $"elastic-net, λ={G(Lambda)}, L1 ratio={G(L1Ratio)}",
+            _ => $"L2, λ={G(Lambda)}"
         };
 
         private void AddPenalty(List<(string, object)> s)
         {
             s.Add(("Penalty", PenaltyKey == "elasticnet" ? "Elastic-Net" : PenaltyKey == "none" ? "None" : PenaltyKey.ToUpperInvariant()));
-            if (PenaltyKey != "none") s.Add(("C", SvmC));
+            if (PenaltyKey != "none") s.Add(("Lambda (λ)", Lambda));
             if (PenaltyKey == "elasticnet") s.Add(("L1 ratio", L1Ratio));
         }
 
-        // Splits 1/(C·m) into the L2 part (added to the gradient) and the L1 part (applied as a soft-threshold).
+        // l2 = the factor added to the gradient as l2·w (d/dw of λ·‖w‖² is 2λ·w);
+        // l1 = the soft-threshold step for λ·‖w‖₁. m is unused but kept for the call sites.
         private void PenaltyParts(int m, out double l2, out double l1)
         {
-            double alpha = PenaltyKey == "none" ? 0 : 1.0 / (Math.Max(1e-12, SvmC) * Math.Max(1, m));
+            double lam = PenaltyKey == "none" ? 0 : Math.Max(0, Lambda);
             double r = PenaltyKey == "l1" ? 1 : PenaltyKey == "elasticnet" ? Math.Clamp(L1Ratio, 0, 1) : 0;
-            l1 = alpha * r; l2 = alpha * (1 - r);
+            l1 = lam * r; l2 = 2 * lam * (1 - r);
         }
 
         private static void SoftThreshold(double[] w, double t)

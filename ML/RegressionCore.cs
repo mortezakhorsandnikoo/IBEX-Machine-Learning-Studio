@@ -152,7 +152,8 @@ namespace ArchiAI.ML
                 case RegModelType.OGD:
                     return new List<HyperSpec> {
                         new HyperSpec("iterations", 10, 500, 50, true),
-                        new HyperSpec("learningRate", 1e-3, 0.5, 0.01, false) };
+                        new HyperSpec("learningRate", 1e-3, 0.5, 0.01, false),
+                        new HyperSpec("l2", 0, 0.1, 0.001, false) };
                 case RegModelType.XGBoost:
                     return new List<HyperSpec> {
                         new HyperSpec("numRounds", 50, 500, 200, true),

@@ -430,6 +430,13 @@ namespace ArchiAI.Views
             sb.AppendLine();
         }
 
+        // λ box only matters when L1 or L2 is chosen.
+        private void CmbReg_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (LinLambdaRow == null || CmbReg == null) return;
+            LinLambdaRow.Visibility = CmbReg.SelectedIndex == (int)RegularizationType.None ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private async void Train_Click(object sender, RoutedEventArgs e)
         {
             if (_dataset == null) { TxtResults.Text = "Load data first!"; return; }
@@ -444,6 +451,10 @@ namespace ArchiAI.Views
             { TxtResults.Text = "Invalid learning rate."; return; }
 
             var regType = (RegularizationType)CmbReg.SelectedIndex;
+            double lambda = 0.01;
+            if (regType != RegularizationType.None &&
+                (!double.TryParse(TxtLinLambda.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out lambda) || lambda < 0))
+            { TxtResults.Text = "Invalid lambda (λ): type a number ≥ 0."; return; }
             bool normalize= false;
             if (!TryReadSplit(TxtSplitTrain, TxtSplitVal, TxtSplitTest, out var ratios, out string splitError)) { TxtResults.Text = splitError; return; }
             double split = ratios.Train;
@@ -462,6 +473,7 @@ namespace ArchiAI.Views
                 Iterations = iterations,
                 LearningRate = lr,
                 Regularization = regType,
+                RegularizationLambda = lambda,
                 Normalize = normalize,
                 TrainTestSplit = split,
                 Ratios = ratios,
@@ -508,6 +520,7 @@ namespace ArchiAI.Views
                         new RegScores(_result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE), clock.Elapsed,
                         MLRunHistory.Settings(("Iterations", iterations), ("Learning rate", lr),
                             ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
+                            ("Lambda (λ)", regType == RegularizationType.None ? "—" : lambda.ToString("G4", CultureInfo.InvariantCulture)),
                             ("Seed", engine.Seed), ("Validation", MLRunHistory.ValidationText(ratios, useCv ? folds : null))));
                 }
                 catch { }

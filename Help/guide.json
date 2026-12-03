@@ -531,7 +531,7 @@
         "Kind": "bullets",
         "Items": [
           "Iterations controls optimization steps; Learning rate controls step size. If loss rises or becomes invalid, reduce the learning rate and check feature scales.",
-          "Regularization can be None, L1 (LASSO) or L2 (Ridge). L1 encourages sparse weights; L2 discourages large weights."
+          "Regularization can be None, L1 (LASSO) or L2 (Ridge). L1 encourages sparse weights; L2 discourages large weights. When L1 or L2 is chosen, Lambda (λ) sets the penalty strength (default 0.01): L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost."
         ]
       },
       {
@@ -953,7 +953,7 @@
       {
         "Kind": "bullets",
         "Items": [
-          "iterations sets the number of training passes; learningRate controls the update size."
+          "iterations sets the number of training passes; learningRate controls the update size; l2 is the L2 penalty on the weights (default 0.001)."
         ]
       },
       {
@@ -1152,7 +1152,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models. Penalty (None, L2, L1 or Elastic-Net), C and L1 ratio set the regularization as in scikit-learn: L2 with C = 1 is the default, a smaller C regularizes more, and L1 can set weak features' weights to exactly zero."
+        "Text": "Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models. Regularization (None, L2, L1 or Elastic-Net) and Lambda (λ) set the penalty, with the same meaning as in Linear regression: L2 with λ = 0.01 is the default, a larger λ regularizes more, and L1 can set weak features' weights to exactly zero. L1 ratio appears only for Elastic-Net and sets the share of L1 (0 = pure L2, 1 = pure L1). scikit-learn's C is the inverse of λ."
       },
       {
         "Kind": "heading",
@@ -1281,7 +1281,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "C controls the tradeoff between regularization and training classification errors; a smaller C regularizes more. Penalty chooses None, L2 (default), L1 or Elastic-Net, with L1 ratio for the mix. The algorithm shown is a linear SVM, not an RBF-kernel SVM."
+        "Text": "Regularization chooses None, L2 (default), L1 or Elastic-Net, and Lambda (λ) sets its strength: a larger λ gives a wider margin and smaller weights. L1 ratio appears only for Elastic-Net. The algorithm shown is a linear SVM, not an RBF-kernel SVM."
       },
       {
         "Kind": "heading",

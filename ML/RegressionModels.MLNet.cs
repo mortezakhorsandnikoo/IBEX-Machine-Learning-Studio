@@ -125,14 +125,16 @@ namespace ArchiAI.ML
         private DataViewSchema _schema;
         private int _iterations = 50;
         private double _lr = 0.01;
+        private double _l2 = 0.001;
         public OgdModel() { _adapter = new MLNetAdapter(_ml); }
         public string Name => "OGD";
         public Dictionary<string, double> GetDefaultHyperparameters() => new Dictionary<string, double>
-        { { "iterations", 50 }, { "learningRate", 0.01 } };
+        { { "iterations", 50 }, { "learningRate", 0.01 }, { "l2", 0.001 } };
         public void SetHyperparameters(Dictionary<string, double> p)
         {
             if (p.ContainsKey("iterations")) _iterations = Math.Max(1, (int)Math.Round(p["iterations"]));
             if (p.ContainsKey("learningRate")) _lr = Math.Max(1e-4, p["learningRate"]);
+            if (p.ContainsKey("l2")) _l2 = Math.Max(0, p["l2"]);
         }
         public void Train(Dataset data)
         {
@@ -142,7 +144,7 @@ namespace ArchiAI.ML
             {
                 LearningRate = (float)_lr,
                 NumberOfIterations = _iterations,
-                L2Regularization = 0.001f,
+                L2Regularization = (float)_l2,
                 LabelColumnName = "Label",
                 FeatureColumnName = "Features"
             });
