@@ -410,9 +410,13 @@ namespace ArchiAI.Views
 
         // ===================== LINEAR REGRESSION TAB =====================
 
-        // Reads a "train/validation/test" box; on a typing error shows why and returns false.
-        private static bool TryReadSplit(TextBox box, out SplitRatios ratios, out string error) =>
-            SplitRatios.TryParse(box?.Text, out ratios, out error);
+        // Reads the Train % / Validation % / Test % boxes; on a typing error shows why and returns false.
+        // An empty Validation box counts as 0 (no validation set).
+        private static bool TryReadSplit(TextBox train, TextBox val, TextBox test, out SplitRatios ratios, out string error)
+        {
+            string Part(TextBox b, string fallback) => string.IsNullOrWhiteSpace(b?.Text) ? fallback : b.Text.Trim();
+            return SplitRatios.TryParse($"{Part(train, "")}/{Part(val, "0")}/{Part(test, "")}", out ratios, out error);
+        }
 
         // Metrics block for one split of a regression result (skipped when the split is empty).
         private static void AppendRegBlock(StringBuilder sb, string title, double r2, double mae, double rmse, bool percent, double mse = double.NaN)
@@ -441,7 +445,7 @@ namespace ArchiAI.Views
 
             var regType = (RegularizationType)CmbReg.SelectedIndex;
             bool normalize= false;
-            if (!TryReadSplit(TxtSplit, out var ratios, out string splitError)) { TxtResults.Text = splitError; return; }
+            if (!TryReadSplit(TxtSplitTrain, TxtSplitVal, TxtSplitTest, out var ratios, out string splitError)) { TxtResults.Text = splitError; return; }
             double split = ratios.Train;
 
             // Feature names (all except target)

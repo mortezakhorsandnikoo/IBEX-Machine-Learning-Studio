@@ -616,9 +616,25 @@
                                             <ComboBoxItem Content="L2 (Ridge)"/>
                                             <ComboBoxItem Content="None"/>
                                         </ComboBox>
-                                        <TextBlock Text="Train / Validation / Test (%)" Foreground="#172B45" FontSize="13"/>
-                                        <TextBox x:Name="TxtSplit" Text="80/0/20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,2" ToolTip="Train / validation / test shares in percent, e.g. 70/15/15. Validation is optional: 80/0/20 or 80/20 means no validation set. With K-fold, the test share is held out first, the folds split the remaining rows into train and validation, and the final model is scored once on the test rows."/>
-                                        <TextBlock Text="Validation optional, e.g. 70/15/15" Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                        <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
+                                        <StackPanel Margin="0,4,0,0">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtSplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtSplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtSplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                        </Grid>
+                                        </StackPanel>
+                                        <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
                                         <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                         <CheckBox x:Name="ChkKFold" Content="Use K-Fold CV"
@@ -762,9 +778,25 @@
                                     <TextBox x:Name="PolyIterationsBox" Text="1000" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
-                                    <TextBlock Text="Train / Validation / Test (%)" Foreground="#172B45" FontSize="13"/>
-                                    <TextBox x:Name="PolySplitBox" Text="80/0/20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,2" ToolTip="Train / validation / test shares in percent, e.g. 70/15/15. Validation is optional: 80/0/20 or 80/20 means no validation set. With K-fold, the test share is held out first, the folds split the remaining rows into train and validation, and the final model is scored once on the test rows."/>
-                                    <TextBlock Text="Validation optional, e.g. 70/15/15" Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                    <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
+                                    <StackPanel Margin="0,4,0,0">
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="PolySplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="PolySplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,2">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="PolySplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                    </Grid>
+                                    </StackPanel>
+                                    <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
                                     <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="PolySeedBox" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                     <CheckBox x:Name="PolyStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,4,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
@@ -868,9 +900,25 @@
                                         <ComboBox x:Name="CmbAdvTarget" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"/>
                                         <TextBlock Text="Hyperparameters" Foreground="#22345A" FontWeight="Bold" FontSize="13" Margin="0,4,0,4"/>
                                         <StackPanel x:Name="AdvHyperPanel"/>
-                                        <TextBlock Text="Train / Validation / Test (%)" Foreground="#172B45" FontSize="13" Margin="0,10,0,0"/>
-                                        <TextBox x:Name="TxtAdvSplit" Text="80/0/20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,2" ToolTip="Train / validation / test shares in percent, e.g. 70/15/15. Validation is optional: 80/0/20 or 80/20 means no validation set. With K-fold, the test share is held out first, the folds split the remaining rows into train and validation, and the final model is scored once on the test rows."/>
-                                        <TextBlock Text="Validation optional, e.g. 70/15/15" Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                        <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold" Margin="0,10,0,0"/>
+                                        <StackPanel Margin="0,4,0,0">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtAdvSplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtAdvSplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtAdvSplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                        </Grid>
+                                        </StackPanel>
+                                        <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
                                         <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtAdvSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                         <CheckBox x:Name="ChkAdvStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
@@ -1016,9 +1064,25 @@
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                     <TextBlock Text="(also uses Iterations=epochs + Learning Rate above)" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 </StackPanel>
-                                <TextBlock Text="Train / Validation / Test (%)" Foreground="#172B45" FontSize="13"/>
-                                <TextBox x:Name="TxtClsSplit" Text="80/0/20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,2" ToolTip="Train / validation / test shares in percent, e.g. 70/15/15. Validation is optional: 80/0/20 or 80/20 means no validation set. With K-fold, the test share is held out first, the folds split the remaining rows into train and validation, and the final model is scored once on the test rows."/>
-                                <TextBlock Text="Validation optional, e.g. 70/15/15" Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
+                                <StackPanel Margin="0,4,0,0">
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtClsSplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                </Grid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtClsSplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                </Grid>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtClsSplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                </Grid>
+                                </StackPanel>
+                                <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
                                 <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                 <TextBox x:Name="TxtClsSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                 <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>

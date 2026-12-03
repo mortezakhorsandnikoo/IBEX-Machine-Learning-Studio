@@ -63,7 +63,7 @@ namespace ArchiAI.Views
             for (int i = 0; i < _dataset.ColCount; i++)
                 if (i != targetCol) featureNames.Add(_dataset.Headers[i]);
 
-            if (!TryReadSplit(TxtClsSplit, out var clsRatios, out string splitError)) { TxtClsResults.Text = splitError; return; }
+            if (!TryReadSplit(TxtClsSplitTrain, TxtClsSplitVal, TxtClsSplitTest, out var clsRatios, out string splitError)) { TxtClsResults.Text = splitError; return; }
             var engine = new ClassificationEngine
             {
                 Type = (ClassifierType)CmbClsAlgo.SelectedIndex,

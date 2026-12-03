@@ -173,7 +173,7 @@ internal static partial class Smoke
         Find<ComboBox>(view, "CmbClsAlgo").SelectedIndex = 1;
         Find<CheckBox>(view, "ChkClsKFold").IsChecked = true;
         Find<TextBox>(view, "TxtClsFolds").Text = "3";
-        Find<TextBox>(view, "TxtClsSplit").Text = "100/0/0";   // no test share: K-fold over every row
+        Find<TextBox>(view, "TxtClsSplitTrain").Text = "100"; Find<TextBox>(view, "TxtClsSplitTest").Text = "0";   // no test share: K-fold over every row
         await TrainCv("ClsTrain_Click", "ClsCvTable");
         Render(window, "cv-classification");
 
@@ -185,7 +185,7 @@ internal static partial class Smoke
         await TrainCv("Train_Click", "LinCvTable");
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 1;
         Find<CheckBox>(view, "PolyUseCV").IsChecked = true;
-        Find<TextBox>(view, "PolySplitBox").Text = "100/0/0";
+        Find<TextBox>(view, "PolySplitTrain").Text = "100"; Find<TextBox>(view, "PolySplitTest").Text = "0";
         await Train(view); await Settle(window);
         var poly = Find<CrossValidationTable>(view, "PolyCvTable").Report;
         Assert(poly != null && poly.Rows.Last().TestRows == 80 && poly.Rows.Last().TestScore > 0.98,
@@ -193,7 +193,7 @@ internal static partial class Smoke
         window.Width = 1120; window.Height = 700; await Settle(window); Render(window, "cv-polynomial-small");
         Assert(view.BuildExportTables()["cross_validation"].Contains("Combined"), "CSV includes the combined row");
         Find<CheckBox>(view, "PolyUseCV").IsChecked = false;
-        Find<TextBox>(view, "PolySplitBox").Text = "80/20";
+        Find<TextBox>(view, "PolySplitTrain").Text = "80"; Find<TextBox>(view, "PolySplitTest").Text = "20";
         await Train(view);
         Assert(Find<CrossValidationTable>(view, "PolyCvTable").Visibility == Visibility.Collapsed
             && !view.BuildExportTables().ContainsKey("cross_validation"), "Holdout training clears and stops exporting the old fold table");

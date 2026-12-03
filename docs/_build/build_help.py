@@ -163,7 +163,7 @@ topic('regression','Regression','Train a regression model',
       'Predict a continuous target and inspect error on data not used to fit the model.',[
     steps('Import and prepare your dataset. Select Regression.',
           'Choose an algorithm and select the target column. All remaining current columns are inputs.',
-          'Type the Train / Validation / Test shares (e.g. 80/20, or 70/15/15 with a validation set) and set the algorithm settings. Start with defaults, then change one setting at a time.',
+          'Type the Train %, Validation % and Test % in their three boxes (they must add up to 100; Validation 0 means no validation set) and set the algorithm settings. Start with defaults, then change one setting at a time.',
           'Optionally enable K-fold and set the number of folds. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
           'Review train and test R², MAE, RMSE and the available diagnostic plots. When using K-fold, inspect every fold and the Combined row.',
           'Open Predict and enter feature values in the fields shown. Save the model and export your results.'),
@@ -223,7 +223,7 @@ regressors = [
 ]
 for id,title,summary,settings,advice,related in regressors:
     topic(id,'Regression algorithms',title,summary,[
-        steps('Open Regression and select '+title+'.','Choose the target, type the Train / Validation / Test shares (e.g. 80/20 or 70/15/15; validation is optional) and optional K-fold settings.','Set the controls described below, then train and inspect the results.'),
+        steps('Open Regression and select '+title+'.','Choose the target, type the Train %, Validation % and Test % in their three boxes (they must add up to 100; Validation 0 means no validation set) and optional K-fold settings.','Set the controls described below, then train and inspect the results.'),
         h('Settings'),bullets(*settings),h('Interpret and refine'),p(advice),
         p('Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe.')],
         ('regression',)+related+('cross-validation','prediction'))

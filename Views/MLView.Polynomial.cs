@@ -106,7 +106,7 @@ namespace ArchiAI.Views
             int degree = ParseInt(PolyDegreeBox?.Text, 2, 1, 8);
             double lr = ParseDouble(PolyLearningRateBox?.Text, 0.01);
             int iters = ParseInt(PolyIterationsBox?.Text, 1000, 1, 200000);
-            if (!TryReadSplit(PolySplitBox, out var ratios, out string splitError)) { SetPolyStatus(splitError, warning: true); return; }
+            if (!TryReadSplit(PolySplitTrain, PolySplitVal, PolySplitTest, out var ratios, out string splitError)) { SetPolyStatus(splitError, warning: true); return; }
             bool useCV = PolyUseCV?.IsChecked == true;
             int folds = ParseInt(PolyFoldsBox?.Text, 5, 2, 20);
             int seed = ParseSeed(PolySeedBox?.Text);
