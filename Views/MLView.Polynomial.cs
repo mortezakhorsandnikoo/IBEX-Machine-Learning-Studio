@@ -11,6 +11,7 @@ using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using LiveChartsCore.SkiaSharpView.Painting.Effects;
+using LiveChartsCore.SkiaSharpView.Drawing.Geometries;
 using LiveChartsCore.Defaults;
 using SkiaSharp;
 
@@ -35,7 +36,7 @@ namespace ArchiAI.Views
             PolyMetricsText.Text = "Train a model to see metrics.";
             PolyEquationText.Text = "";
             // Keep plot surfaces measured, even without data: collapsing them can skip the first render.
-            PolyChartStatus.Text = "Ready to explore. Select a target and train your model to reveal the charts.";
+            SetPolyStatus("Ready to explore. Select a target and train your model to reveal the charts.");
             foreach (var chart in new[] { PolyCostChart, PolyScatterChart, PolyResidualChart, PolyImportanceChart })
                 chart.Series = Array.Empty<ISeries>();
         }
@@ -87,23 +88,17 @@ namespace ArchiAI.Views
             if (idx >= 2) AdvOnSelected();   // populate target + build hyperparameter sliders
         }
 
-        private void PolySplit_Changed(object sender, RoutedEventArgs e)
-        {
-            if (PolySplitLabel != null && PolySplitSlider != null)
-                PolySplitLabel.Text = $"Train: {PolySplitSlider.Value:P0} / Test: {(1 - PolySplitSlider.Value):P0}";
-        }
-
         private async void PolyTrain_Click(object sender, RoutedEventArgs e)
         {
             if (IsTrainingPolynomial) return;
             if (_dataset == null || _dataset.RowCount < 2)
             {
-                PolyChartStatus.Text = "Import a CSV with at least two numeric rows from the Dataset page.";
+                SetPolyStatus("Import a CSV with at least two numeric rows from the Dataset page.", warning: true);
                 return;
             }
             if (PolyTargetCombo.SelectedIndex < 0)
             {
-                PolyChartStatus.Text = "Select the target column you want to predict.";
+                SetPolyStatus("Select the target column you want to predict.", warning: true);
                 return;
             }
 
@@ -111,27 +106,31 @@ namespace ArchiAI.Views
             int degree = ParseInt(PolyDegreeBox?.Text, 2, 1, 8);
             double lr = ParseDouble(PolyLearningRateBox?.Text, 0.01);
             int iters = ParseInt(PolyIterationsBox?.Text, 1000, 1, 200000);
-            double split = PolySplitSlider?.Value ?? 0.8;
+            if (!TryReadSplit(PolySplitTrain, PolySplitVal, PolySplitTest, out var ratios, out string splitError)) { SetPolyStatus(splitError, warning: true); return; }
             bool useCV = PolyUseCV?.IsChecked == true;
             int folds = ParseInt(PolyFoldsBox?.Text, 5, 2, 20);
+            int seed = ParseSeed(PolySeedBox?.Text);
+            bool standardize = PolyStandardize?.IsChecked == true;
             var dataset = _dataset;
             ResetPolynomialResults();
             IsTrainingPolynomial = true;
             IsEnabled = false;
-            PolyChartStatus.Text = "Training polynomial model… Your results will appear here.";
+            SetPolyStatus("Training polynomial model… Your results will appear here.");
             try
             {
                 var pipeline = CapturePredictionRecipe(target);
                 PolynomialCVResult cv = null;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 var result = await Task.Run(() =>
                 {
                     if (useCV)
                     {
-                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds);
+                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, ratios, seed, standardize);
                         return cv.FinalModel;
                     }
-                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, split);
+                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, ratios, seed, standardize);
                 });
+                clock.Stop();
                 _polyResult = result;
                 _polyCrossValidated = useCV;
                 PolyDisplayResults(cv);
@@ -146,17 +145,31 @@ namespace ArchiAI.Views
                 foreach (var chart in new[] { PolyCostChart, PolyScatterChart, PolyResidualChart, PolyImportanceChart })
                     chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
                 BuildPolyPredictInputs(pipeline);
-                PolyScatterCaption.Text = useCV ? "Navy: all-data fit · Dashed: ideal" : "Navy: train · Blue: test · Dashed: ideal";
-                PolyChartStatus.Text = useCV
-                    ? $"{cv.K}-fold validation complete. Metrics summarize held-out folds; charts show the final fit on all data."
-                    : $"Training complete · {result.TrainActual.Length} training rows · {result.TestActual.Length} test rows. Scroll to inspect all four charts.";
+                PolyScatterCaption.Text = "Light circles: train · Hollow circles: validation · Navy squares: test · Dashed: ideal";
+                SetPolyStatus(useCV
+                    ? $"{cv.K}-fold validation complete on {result.TrainActual.Length} train + validation rows" +
+                      (result.HasTest ? $"; final model scored on {result.TestActual.Length} test rows." : "; no test share, so the final model uses all rows.")
+                    : $"Training complete · {result.TrainActual.Length} train · {result.ValActual.Length} validation · {result.TestActual.Length} test rows. Scroll to inspect all four charts.");
+                // Train = fit on the training rows (all non-test rows under CV); validation = validation split
+                // or K-fold mean; test = held-out test split (empty without a test share).
                 MLRunHistory.AddRegression("Polynomial Regression", result.TargetName,
-                    cv?.MeanR2 ?? result.R2, double.NaN, cv?.MeanMAE ?? result.MAE, cv?.MeanRMSE ?? result.RMSE);
+                    new RegScores(result.TrainR2, double.NaN, result.TrainMAE, result.TrainRMSE),
+                    cv != null ? new RegScores(cv.MeanR2, double.NaN, cv.MeanMAE, cv.MeanRMSE)
+                               : new RegScores(result.ValR2, double.NaN, result.ValMAE, result.ValRMSE),
+                    new RegScores(result.R2, double.NaN, result.MAE, result.RMSE),
+                    clock.Elapsed,
+                    MLRunHistory.Settings(("Degree", degree), ("Learning rate", lr), ("Iterations", iters),
+                        ("Standardize inside model", standardize ? "On" : "Off"), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
+            }
+            catch (PolynomialTrainingException ex)
+            {
+                ResetPolynomialResults();
+                SetPolyStatus(PolyFailureAdvice(ex, target, degree, lr, standardize), warning: true);
             }
             catch (Exception ex)
             {
                 ResetPolynomialResults();
-                PolyChartStatus.Text = "Could not train: " + ex.Message;
+                SetPolyStatus("Could not train: " + ex.Message, warning: true);
             }
             finally
             {
@@ -165,33 +178,84 @@ namespace ArchiAI.Views
             }
         }
 
+        private static readonly System.Windows.Media.Brush PolyStatusNormal =
+            new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0x34, 0x5A));
+        private static readonly System.Windows.Media.Brush PolyStatusWarning =
+            new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC6, 0x28, 0x28));
+
+        // Status line under the charts; warnings and errors are shown in red.
+        private void SetPolyStatus(string text, bool warning = false)
+        {
+            PolyChartStatus.Text = text;
+            PolyChartStatus.Foreground = warning ? PolyStatusWarning : PolyStatusNormal;
+        }
+
+        // Feature columns (target excluded) that no Normalize step has scaled. PCA outputs count as scaled.
+        private List<string> UnscaledFeatures(int target)
+        {
+            var scaled = new HashSet<string>(_preprocessingSteps
+                .SelectMany(s => s.Normalization?.Columns ?? (s.Outputs ?? Array.Empty<string>())), StringComparer.Ordinal);
+            return _dataset.Headers.Where((h, i) => i != target && !scaled.Contains(h)).ToList();
+        }
+
+        // Advice that fits the situation: "normalize first" only when the data is not normalized yet.
+        private string PolyFailureAdvice(PolynomialTrainingException ex, int target, int degree, double lr, bool standardize)
+        {
+            var sb = new System.Text.StringBuilder("Could not train: " + ex.Message);
+            var unscaled = _dataset == null ? new List<string>() : UnscaledFeatures(target);
+            if (!standardize && unscaled.Count > 0)
+            {
+                string cols = unscaled.Count <= 4 ? string.Join(", ", unscaled) : $"{string.Join(", ", unscaled.Take(4))} and {unscaled.Count - 4} more";
+                sb.Append($"\n• The data is not normalized ({cols}). If you haven't done it yet, go to Prepare data → Normalize and do it first, then train again.");
+            }
+            if (ex.Diverged)
+            {
+                double max = ex.MaxStableLearningRate;
+                if (double.IsFinite(max) && max > 0)
+                    sb.Append($"\n• Lower the learning rate. With degree {degree} the largest stable value is about {max:G2}; try {NiceBelow(max / 2):G2} (you used {lr:G4}).");
+                else
+                    sb.Append($"\n• Lower the learning rate (you used {lr:G4}), for example by a factor of 10.");
+                if (!standardize)
+                    sb.Append("\n• Normalizing the columns does not scale their powers and products (a z-score of 5 becomes 125 as x³), " +
+                              "so the terms stay very uneven. Tick \"Standardize features inside the model\" to scale each polynomial term; " +
+                              "the current learning rate then usually works." +
+                              (double.IsFinite(ex.MaxStableLearningRate) && ex.MaxStableLearningRate < 1e-4
+                                  ? " (A learning rate this small would need a very large number of iterations.)" : ""));
+                sb.Append("\n• Or lower the degree: higher powers make the terms much larger and more alike, so gradient descent needs a smaller step.");
+            }
+            else
+                sb.Append("\n• Lower the degree, or normalize the data so powers of large values stay finite.");
+            return sb.ToString();
+        }
+
+        // Largest 1, 2 or 5 × 10^k that is not above v (a readable learning rate to suggest).
+        private static double NiceBelow(double v)
+        {
+            double p = Math.Pow(10, Math.Floor(Math.Log10(v)));
+            foreach (double m in new[] { 5.0, 2.0, 1.0 }) if (m * p <= v) return m * p;
+            return p;
+        }
+
         private void PolyDisplayResults(PolynomialCVResult cv = null)
         {
             PolyCvTable.Show(cv?.Report);
             var r = _polyResult;
             if (PolyMetricsText != null)
             {
+                var sb = new System.Text.StringBuilder($"Degree: {r.Degree} · {r.FeatureNames.Length} terms\n\n");
                 if (cv != null)
-                    PolyMetricsText.Text =
-                        $"Degree: {r.Degree}\n" +
-                        $"{cv.K}-Fold CV\n" +
-                        $"R²:   {cv.MeanR2:0.####} ± {cv.StdR2:0.####}\n" +
-                        $"RMSE: {cv.MeanRMSE:0.####} ± {cv.StdRMSE:0.####}\n" +
-                        $"MAE:  {cv.MeanMAE:0.####} ± {cv.StdMAE:0.####}\n" +
-                        $"Full-data R²: {r.TrainR2:0.####}";
-                else
-                    PolyMetricsText.Text =
-                        $"Degree: {r.Degree}\n\n" +
-                        "══════ TRAIN SET ══════\n" +
-                        $"R²:     {r.TrainR2:0.####}\n" +
-                        $"MSE:    {r.TrainMSE:0.####}\n" +
-                        $"RMSE:   {r.TrainRMSE:0.####}\n" +
-                        $"MAE:    {r.TrainMAE:0.####}\n\n" +
-                        "══════ TEST SET ═══════\n" +
-                        $"R²:     {r.R2:0.####}\n" +
-                        $"MSE:    {r.MSE:0.####}\n" +
-                        $"RMSE:   {r.RMSE:0.####}\n" +
-                        $"MAE:    {r.MAE:0.####}";
+                {
+                    sb.AppendLine($"══════ {cv.K}-FOLD CV (validation folds) ══════");
+                    sb.AppendLine($"R²:     {cv.MeanR2:0.####} ± {cv.StdR2:0.####}");
+                    sb.AppendLine($"RMSE:   {cv.MeanRMSE:0.####} ± {cv.StdRMSE:0.####}");
+                    sb.AppendLine($"MAE:    {cv.MeanMAE:0.####} ± {cv.StdMAE:0.####}");
+                    sb.AppendLine();
+                }
+                AppendRegBlock(sb, cv == null ? "TRAIN SET" : (r.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)"),
+                    r.TrainR2, r.TrainMAE, r.TrainRMSE, false, r.TrainMSE);
+                AppendRegBlock(sb, "VALIDATION SET", r.ValR2, r.ValMAE, r.ValRMSE, false, r.ValMSE);
+                AppendRegBlock(sb, "TEST SET", r.R2, r.MAE, r.RMSE, false, r.MSE);
+                PolyMetricsText.Text = sb.ToString().TrimEnd();
             }
             if (PolyEquationText != null)
                 PolyEquationText.Text = r.Equation;
@@ -222,11 +286,13 @@ namespace ArchiAI.Views
         {
             var train = _polyResult.TrainActual
                 .Select((a, i) => new ObservablePoint(a, _polyResult.TrainPredictions[i])).ToArray();
-            var test = (_polyCrossValidated ? Array.Empty<double>() : _polyResult.TestActual)
+            var test = _polyResult.TestActual
                 .Select((a, i) => new ObservablePoint(a, _polyResult.TestPredictions[i])).ToArray();
+            var val = _polyResult.ValActual
+                .Select((a, i) => new ObservablePoint(a, _polyResult.ValPredictions[i])).ToArray();
 
             // Ideal y = x reference line spanning the actual range.
-            var allActual = _polyResult.TrainActual.Concat(_polyResult.TestActual).ToArray();
+            var allActual = _polyResult.TrainActual.Concat(_polyResult.TestActual).Concat(_polyResult.ValActual).ToArray();
             double lo = allActual.Min(), hi = allActual.Max();
             if (lo == hi) { lo -= 0.5; hi += 0.5; }
 
@@ -239,15 +305,28 @@ namespace ArchiAI.Views
                     Stroke = new SolidColorPaint(PolyText, 1) { PathEffect = new DashEffect(new float[]{4,4}) },
                     Fill = null, GeometrySize = 0
                 },
+                // Same blue family, but clearly apart: train = light steel-blue circles (behind),
+                // validation = hollow blue circles, test = navy squares with a white rim (on top).
                 new ScatterSeries<ObservablePoint>
                 {
-                    Values = train, Name = _polyCrossValidated ? "All-data fit" : "Train",
-                    Fill = new SolidColorPaint(PolyAccent), GeometrySize = 7
+                    Values = train, Name = "Train",
+                    Fill = new SolidColorPaint(ChartTheme.Steel.WithAlpha(200)),
+                    Stroke = new SolidColorPaint(ChartTheme.Blue, 1),
+                    GeometrySize = 7
                 },
                 new ScatterSeries<ObservablePoint>
                 {
+                    Values = val, Name = "Validation",
+                    Fill = new SolidColorPaint(SKColors.White),
+                    Stroke = new SolidColorPaint(ChartTheme.Blue, 1.6f),
+                    GeometrySize = 8
+                },
+                new ScatterSeries<ObservablePoint, SquareGeometry>
+                {
                     Values = test, Name = "Test",
-                    Fill = new SolidColorPaint(PolyYellow), GeometrySize = 7
+                    Fill = new SolidColorPaint(PolyAccent),
+                    Stroke = new SolidColorPaint(SKColors.White, 1),
+                    GeometrySize = 8
                 }
             };
             PolyScatterChart.XAxes = MakeAxes("Actual");
@@ -256,9 +335,11 @@ namespace ArchiAI.Views
 
         private void PolyDrawResidual()
         {
-            var res = _polyResult.TestActual
-                .Select((a, i) => new ObservablePoint(_polyResult.TestPredictions[i], a - _polyResult.TestPredictions[i]))
-                .ToArray();
+            // Test residuals; without a test share, validation residuals; otherwise training residuals.
+            var (act, pred) = _polyResult.HasTest ? (_polyResult.TestActual, _polyResult.TestPredictions)
+                : _polyResult.ValActual.Length > 0 ? (_polyResult.ValActual, _polyResult.ValPredictions)
+                : (_polyResult.TrainActual, _polyResult.TrainPredictions);
+            var res = act.Select((a, i) => new ObservablePoint(pred[i], a - pred[i])).ToArray();
 
             PolyResidualChart.Series = new ISeries[]
             {
@@ -272,32 +353,104 @@ namespace ArchiAI.Views
             PolyResidualChart.YAxes = MakeAxes("Residual");
         }
 
+        private const int PolyImportanceMaxBars = 40;
+
+        // Terms ranked by |coefficient|, largest first.
+        private List<(string Name, double Value)> PolyRankedTerms() => _polyResult.FeatureNames
+            .Select((n, i) => (Name: n, Value: Math.Abs(_polyResult.Weights[i])))
+            .OrderByDescending(t => t.Value)
+            .ToList();
+
+        private static ISeries[] PolyImportanceSeries(List<(string Name, double Value)> terms) => new ISeries[]
+        {
+            new ColumnSeries<double>
+            {
+                YToolTipLabelFormatter = p => (p.Index < terms.Count ? terms[p.Index].Name + ": " : "") + ChartTheme.Tip(p.Coordinate.PrimaryValue),
+                Values = terms.Select(t => t.Value).ToArray(), Name = "|Weight|",
+                Fill = new SolidColorPaint(PolyAccent), MaxBarWidth = 28
+            }
+        };
+
+        private static Axis PolyTermAxis(List<(string Name, double Value)> terms, int total, double textSize) => new Axis
+        {
+            Name = total > terms.Count ? $"Largest {terms.Count} of {total} terms" : null,
+            NameTextSize = textSize,
+            NamePaint = new SolidColorPaint(PolyText) { SKTypeface = ChartTheme.Typeface },
+            Labels = terms.Select(t => t.Name).ToList(),
+            MinStep = 1, ForceStepToMin = true,   // show every term
+            LabelsRotation = -90,                 // vertical, read bottom-to-top: long names never overlap
+            TextSize = textSize,
+            // Typeface with real superscript digits (x², x³) and the middle dot used for products.
+            LabelsPaint = new SolidColorPaint(PolyText) { SKTypeface = ChartTheme.Typeface },
+            SeparatorsPaint = new SolidColorPaint(PolyGrid)
+        };
+
         private void PolyDrawImportance()
         {
-            var names = _polyResult.FeatureNames;
-            var vals = _polyResult.Weights.Select(Math.Abs).ToArray();
+            // Largest coefficients first; the panel shows the top 40 so labels stay readable.
+            // Enlarge shows every term.
+            var ranked = PolyRankedTerms();
+            int total = ranked.Count;
+            if (total > PolyImportanceMaxBars) ranked = ranked.Take(PolyImportanceMaxBars).ToList();
+            PolyImportanceChart.Series = PolyImportanceSeries(ranked);
+            PolyImportanceChart.XAxes = new Axis[] { PolyTermAxis(ranked, total, ranked.Count > 25 ? 10 : 12) };
+            PolyImportanceChart.YAxes = MakeAxes("|Coefficient|");
+        }
 
-            PolyImportanceChart.Series = new ISeries[]
+        // Large window with every term: wide enough for one readable label per bar, horizontal
+        // scrolling, mouse-wheel zoom on the term axis, and a PNG export sized for a paper figure.
+        private void PolyImportanceEnlarge_Click(object sender, RoutedEventArgs e)
+        {
+            if (_polyResult == null) { SetPolyStatus("Train a model first, then enlarge the coefficient chart.", warning: true); return; }
+            var terms = PolyRankedTerms();
+            const double slot = 24;   // px per bar at 13 px labels
+            var chart = new LiveChartsCore.SkiaSharpView.WPF.CartesianChart
             {
-                new ColumnSeries<double>
-                {
-                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                    Values = vals, Name = "|Weight|",
-                    Fill = new SolidColorPaint(PolyAccent)
-                }
+                Series = PolyImportanceSeries(terms),
+                XAxes = new Axis[] { PolyTermAxis(terms, terms.Count, 13) },
+                YAxes = MakeAxes("|Coefficient|"),
+                ZoomMode = LiveChartsCore.Measure.ZoomAndPanMode.X,
+                Width = Math.Max(1000, terms.Count * slot + 120),
+                Height = 620
             };
-            PolyImportanceChart.XAxes = new Axis[]
+            var scroll = new ScrollViewer
             {
-                new Axis
-                {
-                    Labels = names.ToList(),
-                    MinStep = 1, ForceStepToMin = true,   // show every feature name
-                    LabelsRotation = 45,
-                    LabelsPaint = new SolidColorPaint(PolyText),
-                    SeparatorsPaint = new SolidColorPaint(PolyGrid)
-                }
+                Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Background = System.Windows.Media.Brushes.White
             };
-            PolyImportanceChart.YAxes = MakeAxes("Importance");
+            var save = new Button
+            {
+                Content = "Save PNG", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0),
+                Background = PolyStatusNormal, Foreground = System.Windows.Media.Brushes.White, BorderThickness = new Thickness(0)
+            };
+            var hint = new TextBlock
+            {
+                Text = $"{terms.Count} terms, largest first · mouse wheel zooms the term axis, drag to pan · Save PNG uses the Export sizes",
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x64, 0x74, 0x8B)),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0)
+            };
+            var bar = new DockPanel { Margin = new Thickness(12) };
+            DockPanel.SetDock(save, Dock.Right);
+            bar.Children.Add(save);
+            bar.Children.Add(hint);
+            var root = new DockPanel { Background = System.Windows.Media.Brushes.White };
+            DockPanel.SetDock(bar, Dock.Bottom);
+            root.Children.Add(bar);
+            root.Children.Add(scroll);
+            var win = new Window
+            {
+                Title = "Coefficient magnitude", Width = 1100, Height = 760, Content = root,
+                Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = System.Windows.Media.Brushes.White
+            };
+            save.Click += (_, __) =>
+            {
+                var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "PNG image (*.png)|*.png", FileName = "poly_coefficients.png" };
+                if (dlg.ShowDialog(win) != true) return;
+                try { MlExportChart(chart, dlg.FileName); }
+                catch (Exception ex) { MessageBox.Show(win, "Could not save: " + ex.Message, "Save PNG"); }
+            };
+            win.Show();
         }
 
         // ---- shared small helpers (also used by Visualization partial) ----

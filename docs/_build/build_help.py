@@ -163,8 +163,8 @@ topic('regression','Regression','Train a regression model',
       'Predict a continuous target and inspect error on data not used to fit the model.',[
     steps('Import and prepare your dataset. Select Regression.',
           'Choose an algorithm and select the target column. All remaining current columns are inputs.',
-          'Set the training percentage and algorithm settings. Start with defaults, then change one setting at a time.',
-          'Optionally enable K-fold and set the number of folds. Train the model and wait for completion.',
+          'Type the Train %, Validation % and Test % in their three boxes (they must add up to 100; Validation 0 means no validation set) and set the algorithm settings. Start with defaults, then change one setting at a time.',
+          'Optionally enable K-fold and set the number of folds. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
           'Review train and test R², MAE, RMSE and the available diagnostic plots. When using K-fold, inspect every fold and the Combined row.',
           'Open Predict and enter feature values in the fields shown. Save the model and export your results.'),
     image('regression.png','Example polynomial regression workflow with synthetic data.'),
@@ -179,12 +179,12 @@ topic('regression','Regression','Train a regression model',
 regressors = [
  ('linear','Linear Regression','A readable baseline for approximately linear relationships.',
   ['Iterations controls optimization steps; Learning rate controls step size. If loss rises or becomes invalid, reduce the learning rate and check feature scales.',
-   'Regularization can be None, L1 (LASSO) or L2 (Ridge). L1 encourages sparse weights; L2 discourages large weights.'],
+   'Regularization can be None, L1 (LASSO) or L2 (Ridge). L1 encourages sparse weights; L2 discourages large weights. When L1 or L2 is chosen, Lambda (λ) sets the penalty strength (default 0.01): L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost.'],
   'Compare residuals against actual values. Structured curvature suggests a linear model may be too simple; poor train and test scores can also indicate weak features.',('normalization','reg-metrics')),
- ('polynomial','Polynomial Regression','Add powers of features to capture smooth curvature.',
-  ['Degree controls the highest power; supported degrees are 1 through 8. Start with degree 2 and compare test performance before increasing it.',
+ ('polynomial','Polynomial Regression','Add powers and products of features to capture curvature and interactions.',
+  ['Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2 and compare test performance before increasing it.',
    'Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.',
-   'The implementation adds powers of each individual input. It does not automatically create all cross-feature interaction terms.'],
+   'Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges after normalizing, tick Standardize features inside the model: normalizing columns does not scale their powers and products.'],
   'A high degree can fit noise and behave badly outside the training range. Check held-out error, residuals and the stability of predictions near the range limits.',('linear','normalization')),
  ('normal-equation','Normal Equation','Solve a linear regression problem directly rather than iterating gradient steps.',
   ['ridge adds regularization to stabilize the linear solution. Its default is 0; increasing it penalizes larger coefficients.'],
@@ -214,7 +214,7 @@ regressors = [
    'learningRate controls update size; minExamplesPerLeaf limits leaf size.'],
   'Increase model complexity gradually. Compare results using the same target, data and validation method as other regressors.',('curves','compare')),
  ('ogd','Online Gradient Descent regression','Fit a linear model through iterative updates.',
-  ['iterations sets the number of training passes; learningRate controls the update size.'],
+  ['iterations sets the number of training passes; learningRate controls the update size; l2 is the L2 penalty on the weights (default 0.001).'],
   'Scale inputs and inspect held-out error. The algorithm name describes its optimization method; this app trains from the imported dataset and does not provide a live streaming data service.',('linear','normalization')),
  ('reg-xgboost','XGBoost regression','Use boosted trees to capture nonlinear tabular relationships.',
   ['numRounds controls boosting rounds; maxDepth controls the depth of trees.',
@@ -223,7 +223,7 @@ regressors = [
 ]
 for id,title,summary,settings,advice,related in regressors:
     topic(id,'Regression algorithms',title,summary,[
-        steps('Open Regression and select '+title+'.','Choose the target, training percentage and optional K-fold settings.','Set the controls described below, then train and inspect the results.'),
+        steps('Open Regression and select '+title+'.','Choose the target, type the Train %, Validation % and Test % in their three boxes (they must add up to 100; Validation 0 means no validation set) and optional K-fold settings.','Set the controls described below, then train and inspect the results.'),
         h('Settings'),bullets(*settings),h('Interpret and refine'),p(advice),
         p('Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe.')],
         ('regression',)+related+('cross-validation','prediction'))
@@ -251,31 +251,31 @@ topic('curves','Evaluation','Learning and validation curves',
 topic('classification','Classification','Train a classification model',
       'Predict numeric class labels and check which classes the model confuses.',[
     steps('Import data with numeric class codes and select Classification.',
-          'Choose the algorithm and target class column. Set the training percentage and the settings visible for that algorithm.',
-          'Optionally enable K-fold and choose the fold count. Train the classifier.',
+          'Choose the algorithm and target class column. Type the Train / Validation / Test shares (validation optional) and set the settings visible for that algorithm.',
+          'Optionally enable K-fold and choose the fold count. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
           'Review accuracy, precision, recall, F1 and the confusion matrix. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
     image('classification.png','Classification example with fold-by-fold training and test results.'),
-    note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are standardized internally by the classifier; avoid interpreting standardized feature weights as raw-unit effects.'),
+    note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects.'),
     p('Random splitting is not stratified or grouped. With few examples in a class, a training fold may not represent that class adequately. Inspect class counts before trusting a high overall accuracy.')
 ],('cls-logistic','cls-metrics','cross-validation','prediction'))
 
 classifiers = [
- ('cls-logistic','Logistic Regression','A baseline classifier using linear decision scores.','Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models.','Use it when a simple, interpretable baseline is valuable. Nonlinear class boundaries may require richer features or a different classifier.'),
+ ('cls-logistic','Logistic Regression','A baseline classifier using linear decision scores.','Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models. Regularization (None, L2, L1 or Elastic-Net) and Lambda (λ) set the penalty, with the same meaning as in Linear regression: L2 with λ = 0.01 is the default, a larger λ regularizes more, and L1 can set weak features' weights to exactly zero. L1 ratio appears only for Elastic-Net and sets the share of L1 (0 = pure L2, 1 = pure L1). scikit-learn's C is the inverse of λ.','Use it when a simple, interpretable baseline is valuable. Nonlinear class boundaries may require richer features or a different classifier.'),
  ('cls-knn','K-Nearest Neighbors','Assign a class using nearby training examples.','K is the number of neighbors. Small K is sensitive to individual observations; larger K smooths the decision but can obscure small classes.','Distances depend on scaling and on which features you include. Training accuracy need not be 100% when K is greater than one.'),
  ('cls-naive','Naive Bayes','Use a Gaussian probability model within each class.','The Gaussian model estimates a mean and variance for features within each class. It does not use a neighbor count or a tree depth.','This is a useful fast baseline. Strongly dependent features or non-Gaussian class distributions can limit its assumptions.'),
- ('cls-svm','SVM (linear)','Separate classes using linear margin-based decision rules.','C controls the tradeoff between regularization and training classification errors. The algorithm shown is a linear SVM, not an RBF-kernel SVM.','Scaling matters. A curved class boundary may remain difficult even after changing C.'),
+ ('cls-svm','SVM (linear)','Separate classes using linear margin-based decision rules.','Regularization chooses None, L2 (default), L1 or Elastic-Net, and Lambda (λ) sets its strength: a larger λ gives a wider margin and smaller weights. L1 ratio appears only for Elastic-Net. The algorithm shown is a linear SVM, not an RBF-kernel SVM.','Scaling matters. A curved class boundary may remain difficult even after changing C.'),
  ('cls-forest','Random Forest','Combine decision trees for nonlinear class boundaries.','Trees, Max depth and Min leaf control ensemble size and tree complexity. More depth and smaller leaves allow a closer fit.','Inspect per-class scores and held-out accuracy. A very accurate training fit alone does not establish generalization.'),
  ('cls-fasttree','FastTree (boosted)','Use boosted trees for classification.','Trees controls the number of trees; Learning rate controls each boosting step; Min leaf controls the minimum examples per leaf. In this classifier, Max depth is converted to a leaf limit of twice its value, rather than a direct depth limit. The displayed Iterations field is not used. Multiclass training uses one-versus-all models.','Change settings one at a time and compare class-specific errors, not only overall accuracy.'),
- ('cls-lightgbm','LightGBM','Fit boosted decision trees to numeric tabular features.','The current classifier uses the underlying LightGBM trainer defaults. The shared Iterations, Learning rate and tree controls are visible but are not passed to this trainer. Changing those fields does not tune this classifier in this version.','Compare against Logistic Regression and Random Forest using the same data and validation procedure.'),
- ('cls-xgboost','XGBoost','Fit a gradient-boosted tree classifier.','Trees sets the number of boosting rounds; Max depth controls tree depth; Learning rate controls update size. The shared Iterations and Min leaf fields are not used by this classifier.','Check minority-class recall. Improvements in overall accuracy can conceal a worse result for a rare class.'),
- ('cls-ann','Neural Net (ANN)','Learn nonlinear boundaries with a feed-forward neural network.','Hidden size and Hidden layers set capacity; Iterations and Learning rate control optimization.','Start small and inspect training versus test performance. More units or layers do not guarantee better predictions.')
+ ('cls-lightgbm','LightGBM','Fit boosted decision trees to numeric tabular features.','lambda_l2 (default 0.01) and lambda_l1 (default 0) penalize leaf weights; larger values give more conservative trees. Other settings use the LightGBM trainer defaults; the shared Iterations, Learning rate and tree controls are not passed to this trainer.','Compare against Logistic Regression and Random Forest using the same data and validation procedure.'),
+ ('cls-xgboost','XGBoost','Fit a gradient-boosted tree classifier.','Trees sets the number of boosting rounds; Max depth controls tree depth; Learning rate controls update size. reg_lambda (L2, default 1) and reg_alpha (L1, default 0) penalize leaf weights. The shared Iterations and Min leaf fields are not used by this classifier.','Check minority-class recall. Improvements in overall accuracy can conceal a worse result for a rare class.'),
+ ('cls-ann','Neural Net (ANN)','Learn nonlinear boundaries with a feed-forward neural network.','Hidden size and Hidden layers set capacity; Iterations and Learning rate control optimization. L2 alpha (default 0.0001, as in scikit-learn) penalizes large weights; raise it if the training score is far above the test score.','Start small and inspect training versus test performance. More units or layers do not guarantee better predictions.')
 ]
 for id,title,summary,settings,advice in classifiers:
     topic(id,'Classification algorithms',title+' classifier',summary,[
         steps('Select Classification and choose '+title+'.','Choose the numeric class target and evaluation settings.','Train, then review the confusion matrix and per-class results.'),
         h('Settings and behavior'),p(settings),h('What to check'),p(advice),
-        note('The classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results.')],
+        note('If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results.')],
         ('classification','cls-metrics','evaluation','cross-validation'))
 
 topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion matrix',
@@ -292,7 +292,7 @@ topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion 
 topic('cross-validation','Evaluation','K-fold: per-fold and combined results',
       'See training and test scores for each fold and understand the final Combined row.',[
     steps('Enable Use K-fold CV in the regression or classification training page.',
-          'Choose the number of folds, commonly 5. Ensure each fold has enough observations and that classes are adequately represented.',
+          'Choose the number of folds, commonly 5. The test share is held out first; the folds split the remaining (train + validation) rows into train and validation, and the final model, refitted on those rows, is scored once on the test set. With a 0 test share the folds use every row. The Random seed controls how rows are shuffled into folds. Ensure each fold has enough observations and that classes are adequately represented.',
           'Train. The fold table records training and test sample counts and scores for each split.',
           'Read the Combined test score, then inspect variation between folds. Export the table to keep all fold results.'),
     image('folds.png','Example fold table. The Combined row summarizes predictions across folds.'),
@@ -313,7 +313,7 @@ topic('evaluation','Evaluation','Evaluate without misleading yourself',
             'Do not include outcome-derived columns or future information among inputs.',
             'A random row split does not respect time order, subjects or groups. Related observations can make scores look too optimistic.',
             'Preprocessing fitted on all data and repeated tuning against the same test rows reduce evaluation independence.'),
-    p('The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation.'),
+    p('The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and optional classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation.'),
     note('For a final benchmark, reserve independent observations and use a pipeline that fits transformations only on training data, applying the fitted transforms unchanged to evaluation data. Report the exact procedure with your scores.'),
     p('Large differences between folds can reflect small samples, unusual observations, imbalanced classes or real variability. Investigate rather than reporting only the best fold.')
 ],('cross-validation','compare','prepare','reg-metrics','cls-metrics'))
@@ -325,7 +325,7 @@ topic('clustering','Clustering','Find groups without a target',
           'Open Clustering, choose an algorithm and set its parameters.',
           'Run clustering and inspect labels, cluster sizes, silhouette and the scatter plot.',
           'Use Assign for an additional observation where available, and export the assignments and chart.'),
-    p('Clustering uses all current numeric columns and standardizes them internally. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters.'),
+    p('Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters.'),
     p('Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure.'),
     note('Cluster numbers are identifiers, not ordered quality scores or known ground-truth classes. Different settings or runs can change both the grouping and its numbering.')
 ],('kmeans','dbscan','hierarchical','fuzzy','save'))
@@ -335,7 +335,7 @@ for id,title,summary,settings,behavior in [
   'Click Show elbow method first: it plots the within-cluster sum of squares (WCSS) for k = 1 up to the largest k you enter and suggests the bend. Click a point (or type k) to choose the number of clusters, then run. Iterations limits optimization; also inspect sizes and silhouette.',
   'Works best for compact groups under the selected distance representation. It assigns new observations to the nearest center and does not identify noise by itself.'),
  ('dbscan','DBSCAN','Find dense groups and identify noise without fixing the number of clusters.',
-  'Eps sets the neighborhood radius in standardized feature space; MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily.',
+  'Eps sets the neighborhood radius in feature space (standardized only when that option is ticked); MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily.',
   'Noise has label −1. Assign uses the nearest non-noise labeled training observation; it does not rerun a density test for the new point. Even a distant input may receive a cluster label. If every training point is noise, assignment remains −1.'),
  ('hierarchical','Hierarchical clustering','Merge nearby groups until the requested number remains.',
   'Choose a linkage rule, then click Show dendrogram to see the full merge tree. Click the tree at a height (or type the number of clusters): every branch crossing the red cut line becomes one cluster. Then run. Single linkage uses the nearest pair and can form chains; Complete uses the farthest pair; Average uses average pairwise distance.',
@@ -378,7 +378,7 @@ topic('compare','Insights','Compare models in this session',
           'Open Compare models and refresh the history if needed.',
           'Compare the recorded metrics and review the original page for diagnostic plots and fold tables.',
           'Export the table before clearing history or closing the application.'),
-    note('The history is a session record, not a uniform cross-validation leaderboard. Stored metrics depend on the training path: some CV runs record final-fit values, polynomial CV records its CV summary, and advanced regressors retain holdout metrics. Use the original Combined fold tables for a consistent held-out CV comparison.'),
+    note('The history is a session record, not a uniform cross-validation leaderboard. Stored metrics depend on the training path: some CV runs record final-fit values, polynomial CV records its CV summary (with the all-data fit as Train), and advanced regressors retain holdout metrics. Each run shows Train and Test values side by side, and Duration is how long training and evaluation took. Hover a run (table row or chart bar) to see the settings that differ from the other runs of the same algorithm; settings they share are not listed. Use the original Combined fold tables for a consistent held-out CV comparison.'),
     p('Do not compare R² with classification accuracy, or raw-target error with error after target normalization. Record dataset, target, transformations and split settings alongside each experiment.'),
     p('Clear history or Reset page removes comparison records without deleting models retained on other pages.')
 ],('evaluation','cross-validation','reg-metrics','cls-metrics'))

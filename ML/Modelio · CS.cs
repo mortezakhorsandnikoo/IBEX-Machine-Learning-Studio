@@ -16,6 +16,9 @@ namespace ArchiAI.ML
         public string TargetName;
         public string[] FeatureNames;  // base features (columns excl. target), in order
         public int Degree = 1;         // 1 for linear
+        // Polynomial: true = every monomial up to Degree (powers and products, like scikit-learn).
+        // Files saved before this option existed hold powers only, so they load with false.
+        public bool PolyInteractions = true;
         public double Bias;
         public double[] Weights;       // linear: per feature; poly: per expanded feature
         public double[] Means;         // linear + engine-normalized (else null)
@@ -44,14 +47,21 @@ namespace ArchiAI.ML
         {
             if (string.Equals(Type, "Polynomial", StringComparison.OrdinalIgnoreCase))
             {
-                var exp = new List<double>();
-                foreach (var v in x)
+                double[] exp;
+                if (PolyInteractions)
+                    exp = PolynomialFeatures.Expand(x, PolynomialFeatures.Terms(x.Length, Degree));
+                else
                 {
-                    double pow = 1.0;
-                    for (int p = 1; p <= Degree; p++) { pow *= v; exp.Add(pow); }
+                    var legacy = new List<double>();
+                    foreach (var v in x)
+                    {
+                        double pow = 1.0;
+                        for (int p = 1; p <= Degree; p++) { pow *= v; legacy.Add(pow); }
+                    }
+                    exp = legacy.ToArray();
                 }
                 double yp = Bias;
-                for (int i = 0; i < Weights.Length && i < exp.Count; i++) yp += Weights[i] * exp[i];
+                for (int i = 0; i < Weights.Length && i < exp.Length; i++) yp += Weights[i] * exp[i];
                 return yp;
             }
 
@@ -84,6 +94,8 @@ namespace ArchiAI.ML
             if (m.Pipeline != null) sb.AppendLine("Pipeline=" + System.Text.Json.JsonSerializer.Serialize(m.Pipeline));
             sb.AppendLine("Target=" + m.TargetName);
             sb.AppendLine("Degree=" + m.Degree.ToString(INV));
+            if (string.Equals(m.Type, "Polynomial", StringComparison.OrdinalIgnoreCase))
+                sb.AppendLine("PolyTerms=" + (m.PolyInteractions ? "AllMonomials" : "PowersOnly"));
             sb.AppendLine("Features=" + string.Join(",", m.FeatureNames ?? new string[0]));
             sb.AppendLine("Bias=" + m.Bias.ToString("R", INV));
             sb.AppendLine("Weights=" + Join(m.Weights));
@@ -118,7 +130,8 @@ namespace ArchiAI.ML
                 Bias = ParseD(Get(map, "Bias", "0")),
                 Weights = ParseArr(Get(map, "Weights", "")),
                 Means = ParseNullableArr(Get(map, "Means", "NONE")),
-                Stds = ParseNullableArr(Get(map, "Stds", "NONE"))
+                Stds = ParseNullableArr(Get(map, "Stds", "NONE")),
+                PolyInteractions = string.Equals(Get(map, "PolyTerms", "PowersOnly"), "AllMonomials", StringComparison.OrdinalIgnoreCase)
             };
 
             if (map.ContainsKey("NormCols"))

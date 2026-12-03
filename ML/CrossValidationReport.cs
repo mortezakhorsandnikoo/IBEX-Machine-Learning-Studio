@@ -37,9 +37,19 @@ namespace ArchiAI.ML
                 TrainRows = trainCount, TestRows = testCount, TrainScore = trainAccuracy, TestScore = testAccuracy });
         }
 
+        public const string FinalTestLabel = "Final model → test";
+
+        // After Complete(): the model refitted on all non-test rows, scored on the held-out test set.
+        // TrainRows/TrainScore = all non-test rows; TestRows/TestScore = the test set.
+        public void AddFinalTest(int trainRows, int testRows, double trainScore, double testScore)
+        {
+            Rows.Add(new CrossValidationRow { Fold = FinalTestLabel, TrainRows = trainRows, TestRows = testRows,
+                TrainScore = trainScore, TestScore = testScore });
+        }
+
         public void Complete()
         {
-            if (Rows.Count == 0 || Rows.Last().Fold == "Combined") return;
+            if (Rows.Count == 0 || Rows.Any(r => r.Fold == "Combined" || r.Fold == FinalTestLabel)) return;
             int tr = Rows.Sum(r => r.TrainRows), te = Rows.Sum(r => r.TestRows);
             Rows.Add(new CrossValidationRow { Fold = "Combined", TrainRows = tr, TestRows = te,
                 TrainScore = Classification ? Rows.Sum(r => r.TrainScore * r.TrainRows) / tr : R2(trainActual, trainPredicted),

@@ -398,21 +398,43 @@ namespace ArchiAI.Views
             return ChartTheme.Diverging(val);
         }
 
+        // Folds (k) box: 2..20, default 5. Independent of the train/test slider (as in scikit-learn KFold).
         private static int ParseFolds(string s)
         {
             if (int.TryParse(s, out int k) && k >= 2) return Math.Min(k, 20);
             return 5;
         }
 
+        private static int ParseSeed(string s) =>
+            int.TryParse(s?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 42;
+
         // ===================== LINEAR REGRESSION TAB =====================
 
-        private void Split_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+        // Reads the Train % / Validation % / Test % boxes; on a typing error shows why and returns false.
+        // An empty Validation box counts as 0 (no validation set).
+        private static bool TryReadSplit(TextBox train, TextBox val, TextBox test, out SplitRatios ratios, out string error)
         {
-            if (TxtSplit != null)
-            {
-                int train = (int)SliderSplit.Value;
-                TxtSplit.Text = $"{train}/{100 - train}";
-            }
+            string Part(TextBox b, string fallback) => string.IsNullOrWhiteSpace(b?.Text) ? fallback : b.Text.Trim();
+            return SplitRatios.TryParse($"{Part(train, "")}/{Part(val, "0")}/{Part(test, "")}", out ratios, out error);
+        }
+
+        // Metrics block for one split of a regression result (skipped when the split is empty).
+        private static void AppendRegBlock(StringBuilder sb, string title, double r2, double mae, double rmse, bool percent, double mse = double.NaN)
+        {
+            if (double.IsNaN(r2) && double.IsNaN(mae)) return;
+            sb.AppendLine($"══════ {title} ══════");
+            sb.AppendLine(percent ? $"R²:     {r2:F4}%" : $"R²:     {r2:0.####}");
+            if (!double.IsNaN(mse)) sb.AppendLine($"MSE:    {mse:0.####}");
+            sb.AppendLine($"MAE:    {mae:G6}");
+            sb.AppendLine($"RMSE:   {rmse:G6}");
+            sb.AppendLine();
+        }
+
+        // λ box only matters when L1 or L2 is chosen.
+        private void CmbReg_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (LinLambdaRow == null || CmbReg == null) return;
+            LinLambdaRow.Visibility = CmbReg.SelectedIndex == (int)RegularizationType.None ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private async void Train_Click(object sender, RoutedEventArgs e)
@@ -429,8 +451,13 @@ namespace ArchiAI.Views
             { TxtResults.Text = "Invalid learning rate."; return; }
 
             var regType = (RegularizationType)CmbReg.SelectedIndex;
+            double lambda = 0.01;
+            if (regType != RegularizationType.None &&
+                (!double.TryParse(TxtLinLambda.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out lambda) || lambda < 0))
+            { TxtResults.Text = "Invalid lambda (λ): type a number ≥ 0."; return; }
             bool normalize= false;
-            double split = SliderSplit.Value / 100.0;
+            if (!TryReadSplit(TxtSplitTrain, TxtSplitVal, TxtSplitTest, out var ratios, out string splitError)) { TxtResults.Text = splitError; return; }
+            double split = ratios.Train;
 
             // Feature names (all except target)
             var featureNames = new List<string>();
@@ -446,8 +473,11 @@ namespace ArchiAI.Views
                 Iterations = iterations,
                 LearningRate = lr,
                 Regularization = regType,
+                RegularizationLambda = lambda,
                 Normalize = normalize,
-                TrainTestSplit = split
+                TrainTestSplit = split,
+                Ratios = ratios,
+                Seed = ParseSeed(TxtSeed.Text)
             };
 
        
@@ -459,6 +489,7 @@ namespace ArchiAI.Views
             try
             {
                 var pipeline = CapturePredictionRecipe(targetCol);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 if (useCv)
                 {
                     var cv = await Task.Run(() => engine.CrossValidate(trainingData, targetCol, featureNames.ToArray(), folds));
@@ -473,13 +504,24 @@ namespace ArchiAI.Views
                     if (resetVersion != _pageResetVersions[2]) return;
                     _result = result;
                 }
+                clock.Stop();
                 DisplayResults();
                 BuildLinPredictInputs(pipeline);
                 try
                 {
                     string tgt = CmbTarget.SelectedItem?.ToString() ?? "";
                     // Linear R² values are stored in percent -> convert to 0..1 for the Compare tab
-                    MLRunHistory.AddRegression("Linear Regression", tgt, _result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE);
+                    // Validation = holdout validation split, or the K-fold mean under K-fold.
+                    var val = _linCv != null
+                        ? new RegScores(_linCv.MeanR2 / 100.0, double.NaN, _linCv.MeanMAE, _linCv.MeanRMSE)
+                        : new RegScores(_result.ValR2 / 100.0, double.NaN, _result.ValMAE, _result.ValRMSE);
+                    MLRunHistory.AddRegression("Linear Regression", tgt,
+                        new RegScores(_result.TrainR2 / 100.0, double.NaN, _result.TrainMAE, _result.TrainRMSE), val,
+                        new RegScores(_result.TestR2 / 100.0, double.NaN, _result.TestMAE, _result.TestRMSE), clock.Elapsed,
+                        MLRunHistory.Settings(("Iterations", iterations), ("Learning rate", lr),
+                            ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
+                            ("Lambda (λ)", regType == RegularizationType.None ? "—" : lambda.ToString("G4", CultureInfo.InvariantCulture)),
+                            ("Seed", engine.Seed), ("Validation", MLRunHistory.ValidationText(ratios, useCv ? folds : null))));
                 }
                 catch { }
             }
@@ -496,7 +538,7 @@ namespace ArchiAI.Views
             if (_linCv != null)
             {
                 var cvsb = new StringBuilder();
-                cvsb.AppendLine($"══════ {_linCv.K}-FOLD CV ══════");
+                cvsb.AppendLine($"══════ {_linCv.K}-FOLD CV (validation folds) ══════");
                 cvsb.AppendLine($"R²:   {_linCv.MeanR2:F2}% ± {_linCv.StdR2:F2}");
                 cvsb.AppendLine($"RMSE: {_linCv.MeanRMSE:G4} ± {_linCv.StdRMSE:G4}");
                 cvsb.AppendLine($"MAE:  {_linCv.MeanMAE:G4} ± {_linCv.StdMAE:G4}");
@@ -509,19 +551,10 @@ namespace ArchiAI.Views
             if (_linCv != null) sb.Append(TxtResults.Text);
             sb.AppendLine($"Status: {_result.ConvergenceMessage}");
             sb.AppendLine();
-            sb.AppendLine(_linCv == null ? "══════ TRAIN SET ══════" : "══════ ALL-DATA FIT ══════");
-            sb.AppendLine($"R²:     {_result.TrainR2:F4}%");
-            sb.AppendLine($"MAE:    {_result.TrainMAE:G6}");
-            sb.AppendLine($"RMSE:   {_result.TrainRMSE:G6}");
-            sb.AppendLine();
-            if (_linCv == null)
-            {
-                sb.AppendLine("══════ TEST SET ═══════");
-                sb.AppendLine($"R²:     {_result.TestR2:F4}%");
-                sb.AppendLine($"MAE:    {_result.TestMAE:G6}");
-                sb.AppendLine($"RMSE:   {_result.TestRMSE:G6}");
-            }
-            sb.AppendLine();
+            AppendRegBlock(sb, _linCv == null ? "TRAIN SET" : (_result.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)"),
+                _result.TrainR2, _result.TrainMAE, _result.TrainRMSE, true);
+            AppendRegBlock(sb, "VALIDATION SET", _result.ValR2, _result.ValMAE, _result.ValRMSE, true);
+            AppendRegBlock(sb, "TEST SET", _result.TestR2, _result.TestMAE, _result.TestRMSE, true);
             sb.AppendLine($"Bias:   {_result.Bias:G6}");
             TxtResults.Text = sb.ToString();
 
@@ -618,7 +651,7 @@ namespace ArchiAI.Views
             for (int i = 0; i < _result.TestActual.Length; i++)
                 testPts.Add(new ObservablePoint(_result.TestActual[i], _result.TestPredictions[i]));
 
-            double minTe = _result.TestActual.Min(), maxTe = _result.TestActual.Max();
+            double minTe = _result.TestActual.DefaultIfEmpty(0).Min(), maxTe = _result.TestActual.DefaultIfEmpty(0).Max();
             var perfectTest = new List<ObservablePoint>
             {
                 new ObservablePoint(minTe, minTe),
@@ -653,7 +686,7 @@ namespace ArchiAI.Views
                 pts.Add(new ObservablePoint(_result.TestPredictions[i], _result.Residuals[i]));
 
             // Zero line
-            double minP = _result.TestPredictions.Min(), maxP = _result.TestPredictions.Max();
+            double minP = _result.TestPredictions.DefaultIfEmpty(0).Min(), maxP = _result.TestPredictions.DefaultIfEmpty(0).Max();
             var zeroLine = new List<ObservablePoint>
             {
                 new ObservablePoint(minP, 0),
