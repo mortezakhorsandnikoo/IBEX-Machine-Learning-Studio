@@ -170,6 +170,41 @@ internal static partial class Smoke
         Assert(Math.Abs(Knn.Distance(new[] { 0.0, 0.0 }, new[] { 3.0, 4.0 }, 2, "euclidean") - 5) < 1e-12, "Euclidean distance");
         Assert(Knn.Distance(new[] { 0.0, 0.0 }, new[] { 3.0, -4.0 }, 2, "manhattan") == 7, "Manhattan distance");
         Assert(Knn.Distance(new[] { 0.0, 0.0 }, new[] { 3.0, -4.0 }, 2, "chebyshev") == 4, "Chebyshev distance");
+        // KNN neighbor search: KD Tree and Ball Tree must give exactly the brute-force neighbors and votes
+        {
+            var rnd = new Random(7);
+            var tx = new double[400][]; var ty = new int[400];
+            for (int i = 0; i < tx.Length; i++)
+            {
+                tx[i] = new[] { Math.Round(rnd.NextDouble() * 10), Math.Round(rnd.NextDouble() * 10, 1), rnd.NextDouble() };
+                ty[i] = (int)(tx[i][0] + tx[i][1]) % 3;
+            }
+            tx[5] = (double[])tx[4].Clone();   // duplicates / ties
+            foreach (var metric in new[] { "euclidean", "manhattan", "chebyshev" })
+            {
+                var brute = KnnSearch.Build(tx, metric, "brute");
+                var kd = KnnSearch.Build(tx, metric, "kd_tree");
+                var ball = KnnSearch.Build(tx, metric, "ball_tree");
+                bool same = true, sameVote = true;
+                for (int q = 0; q < 60; q++)
+                {
+                    var x = q < 20 ? tx[q] : new[] { Math.Round(rnd.NextDouble() * 10), Math.Round(rnd.NextDouble() * 10, 1), rnd.NextDouble() };
+                    foreach (int k in new[] { 1, 5, 17 })
+                    {
+                        var b = brute.Query(x, k);
+                        same &= b.SequenceEqual(kd.Query(x, k)) && b.SequenceEqual(ball.Query(x, k));
+                        foreach (var w in new[] { "uniform", "distance" })
+                        {
+                            int pb = Knn.Predict(tx, ty, 3, x, k, w, metric, "brute");
+                            sameVote &= pb == Knn.Predict(tx, ty, 3, x, k, w, metric, "kd_tree") && pb == Knn.Predict(tx, ty, 3, x, k, w, metric, "ball_tree");
+                        }
+                    }
+                }
+                Assert(same, $"KNN {metric}: KD Tree and Ball Tree find the same neighbors as brute force");
+                Assert(sameVote, $"KNN {metric}: KD Tree and Ball Tree predict the same as brute force");
+            }
+            Assert(KnnSearch.NormAlgorithm("KD Tree") == "kd_tree" && KnnSearch.NormAlgorithm("ball_tree") == "ball_tree" && KnnSearch.NormAlgorithm(null) == "brute", "KNN algorithm names");
+        }
 
         string path = Path.Combine(output, "cv-classification.csv");
         File.WriteAllText(path, "X,Class\n" + string.Join("\n", Enumerable.Range(0, 11).Select(i => $"{i},{(i < 5 ? 0 : 1)}")));
