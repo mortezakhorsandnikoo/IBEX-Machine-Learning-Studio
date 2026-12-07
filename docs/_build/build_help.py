@@ -253,7 +253,7 @@ topic('classification','Classification','Train a classification model',
     steps('Import data with numeric class codes and select Classification.',
           'Choose the algorithm and target class column. Type the Train / Validation / Test shares (validation optional) and set the settings visible for that algorithm.',
           'Optionally enable K-fold and choose the fold count. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
-          'Review accuracy, precision, recall, F1 and the confusion matrix. With K-fold, inspect the fold table and Combined test accuracy.',
+          'Review accuracy, precision, recall, F1 and the confusion matrix. The confusion matrix, per-class F1 chart and per-class table show Train, Validation (only when the validation share is above 0) and Test side by side. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
     image('classification.png','Classification example with fold-by-fold training and test results.'),
     note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects.'),
@@ -284,8 +284,8 @@ topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion 
             'Precision for a class asks: among predictions of this class, how many were correct?',
             'Recall for a class asks: among actual examples of this class, how many did the model find?',
             'F1 combines precision and recall. Macro F1 gives each class equal weight rather than letting a large class dominate.',
-            'In the confusion matrix, rows represent actual classes and columns represent predicted classes. Diagonal cells are correct predictions; off-diagonal cells identify the confusions.'),
-    note('In K-fold mode, the fold table is the place to read held-out fold accuracy. The current classification result plots and confusion matrix describe the final model fit and should not be treated as a pooled out-of-fold confusion matrix.'),
+            'In the confusion matrix, rows represent actual classes and columns represent predicted classes. Diagonal cells are correct predictions; off-diagonal cells identify the confusions. Support is the number of actual rows of each class in the chosen split.'),
+    note('The confusion matrices, Per-Class F1 Score and Per-Class Metrics show the Train, Validation and Test rows side by side. Compare Train with Test: if a class has F1 near 1 on Train but much lower on Test, the model has memorized the training rows (overfitting), which is common with deep decision trees or a Random Forest with few trees. Exports include a confusion matrix and per-class table for every split. In K-fold mode the fold table is the place to read held-out fold accuracy; the matrices and per-class results show the final model on its fit rows (Final fit = train + validation) and on the test rows, and should not be treated as a pooled out-of-fold confusion matrix.'),
     p('For example, if a rare class contains 10 observations and the model finds only 2, its recall is poor even when overall accuracy is high. Decide which errors matter for your use case before selecting a model.')
 ],('classification','cross-validation','evaluation'))
 
