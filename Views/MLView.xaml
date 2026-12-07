@@ -1046,6 +1046,13 @@
                                         <ComboBoxItem Content="Manhattan" ToolTip="City-block distance: Σ|xᵢ − yᵢ|. Less affected by one large difference."/>
                                         <ComboBoxItem Content="Chebyshev" ToolTip="Largest single-feature difference: max|xᵢ − yᵢ|."/>
                                     </ComboBox>
+                                    <TextBlock Text="Algorithm" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClsKnnAlgorithm" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"
+                                              ToolTip="How the nearest neighbors are found. All three give the same neighbors and the same predictions; only the speed differs (scikit-learn algorithm=).">
+                                        <ComboBoxItem Content="Brute force" ToolTip="Measures the distance to every training row. Simple and fast for small data or many features (scikit-learn algorithm='brute')."/>
+                                        <ComboBoxItem Content="KD Tree" ToolTip="Splits the training rows into nested boxes, one feature at a time, and skips boxes that are too far away. Fastest with many rows and few features (scikit-learn algorithm='kd_tree')."/>
+                                        <ComboBoxItem Content="Ball Tree" ToolTip="Groups the training rows into nested balls (center + radius) and skips balls that are too far away. Copes better than KD Tree with more features (scikit-learn algorithm='ball_tree')."/>
+                                    </ComboBox>
                                 </StackPanel>
                                 <!-- Regularization: Logistic regression + SVM (penalty, λ, L1 ratio) -->
                                 <StackPanel x:Name="ClsPenaltyParams">

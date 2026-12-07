@@ -90,6 +90,7 @@ namespace ArchiAI.Views
             engine.Iterations = iters; engine.LearningRate = lr; engine.Neighbors = kn;
             engine.KnnWeights = (CmbClsKnnWeights?.SelectedIndex ?? 0) == 1 ? "distance" : "uniform";
             engine.KnnMetric = (CmbClsKnnMetric?.SelectedIndex ?? 0) switch { 1 => "manhattan", 2 => "chebyshev", _ => "euclidean" };
+            engine.KnnAlgorithm = (CmbClsKnnAlgorithm?.SelectedIndex ?? 0) switch { 1 => "kd_tree", 2 => "ball_tree", _ => "brute" };
             // SVM + Random Forest params (fall back to defaults if boxes empty/invalid)
             // Regularization (scikit-learn names). Bad or negative entries fall back to the defaults.
             double Num(TextBox box, double fallback, double min = 0) =>

@@ -1203,7 +1203,11 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Distance metric decides how far apart two rows are. Euclidean (default) is the straight-line distance √Σ(xᵢ − yᵢ)². Manhattan is the city-block distance Σ|xᵢ − yᵢ| and is less affected by one large difference. Chebyshev uses only the largest single-feature difference, max|xᵢ − yᵢ|. Compare models lists the chosen weight mode and metric for each KNN run."
+        "Text": "Distance metric decides how far apart two rows are. Euclidean (default) is the straight-line distance √Σ(xᵢ − yᵢ)². Manhattan is the city-block distance Σ|xᵢ − yᵢ| and is less affected by one large difference. Chebyshev uses only the largest single-feature difference, max|xᵢ − yᵢ|. Compare models lists the chosen weight mode, metric and algorithm for each KNN run."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Algorithm decides how the nearest neighbors are found, as scikit-learn's algorithm option. Brute force (default) measures the distance to every training row. KD Tree splits the training rows into nested boxes, one feature at a time; Ball Tree groups them into nested balls (a center and a radius). Both trees skip whole groups that cannot contain one of the K nearest rows. All three work with every weight mode and distance metric and give exactly the same neighbors and predictions; only the speed differs. Trees help most with many training rows and few features; with many features, Brute force is often just as fast."
       },
       {
         "Kind": "heading",

@@ -125,7 +125,7 @@ namespace ArchiAI.ML
         }
 
         private int KnnVote(double[] x) =>
-            Knn.Predict(KnnX, KnnY, Classes.Length, x, K, Model?.KnnWeights, Model?.KnnMetric);
+            Knn.Predict(KnnX, KnnY, Classes.Length, x, K, Model?.KnnWeights, Model?.KnnMetric, Model?.KnnAlgorithm);
     }
 
     public class ClassificationCVResult
@@ -150,6 +150,8 @@ namespace ArchiAI.ML
         // KNN vote weighting ("uniform" or "distance") and distance metric ("euclidean", "manhattan", "chebyshev"), scikit-learn names.
         public string KnnWeights { get; set; } = "uniform";
         public string KnnMetric { get; set; } = "euclidean";
+        // KNN neighbor search: "brute" (default), "kd_tree" or "ball_tree". Same neighbors and predictions; only speed differs.
+        public string KnnAlgorithm { get; set; } = "brute";
         public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
@@ -256,7 +258,8 @@ namespace ArchiAI.ML
                 case ClassifierType.KNN:
                     st.KnnX = Xtr; st.KnnY = ytr; res.KnnX = Xtr; res.KnnY = ytr;
                     st.KnnWeights = Knn.NormWeights(KnnWeights); st.KnnMetric = Knn.NormMetric(KnnMetric);
-                    res.ConvergenceMessage = $"KNN, k={Neighbors}, weights={st.KnnWeights}, metric={st.KnnMetric}";
+                    st.KnnAlgorithm = KnnSearch.NormAlgorithm(KnnAlgorithm);
+                    res.ConvergenceMessage = $"KNN, k={Neighbors}, weights={st.KnnWeights}, metric={st.KnnMetric}, algorithm={st.KnnAlgorithm}";
                     break;
                 case ClassifierType.NaiveBayes:
                 {
@@ -338,7 +341,7 @@ namespace ArchiAI.ML
             switch (Type)
             {
                 case ClassifierType.LogisticRegression: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
-                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); s.Add(("Weight mode", Knn.WeightsLabel(KnnWeights))); s.Add(("Distance metric", Knn.MetricLabel(KnnMetric))); break;
+                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); s.Add(("Weight mode", Knn.WeightsLabel(KnnWeights))); s.Add(("Distance metric", Knn.MetricLabel(KnnMetric))); s.Add(("Algorithm", KnnSearch.AlgorithmLabel(KnnAlgorithm))); break;
                 case ClassifierType.SVM: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
                 case ClassifierType.LightGBM: s.Add(("L2 (lambda_l2)", LgbmL2)); s.Add(("L1 (lambda_l1)", LgbmL1)); break;
                 case ClassifierType.RandomForest: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); break;
