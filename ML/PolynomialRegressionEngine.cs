@@ -11,7 +11,7 @@ namespace ArchiAI.ML
         public int Degree { get; set; }
         public double[] Weights { get; set; }      // raw coefficients (original units)
         public double Bias { get; set; }
-        public string[] FeatureNames { get; set; } // expanded, e.g. "Area", "Area^2"
+        public string[] FeatureNames { get; set; } // expanded, e.g. "Area", "Area²", "Area·Rooms"
         public string TargetName { get; set; }
         public List<double> CostHistory { get; set; } = new List<double>();
         public double[] TrainPredictions { get; set; }
@@ -26,23 +26,107 @@ namespace ArchiAI.ML
         public double TrainMSE { get; set; }
         public double TrainRMSE { get; set; }
         public double TrainMAE { get; set; }
+        // Validation split (empty arrays and NaN metrics when no validation share was set).
+        public double[] ValActual { get; set; } = Array.Empty<double>();
+        public double[] ValPredictions { get; set; } = Array.Empty<double>();
+        public double ValR2 { get; set; } = double.NaN;
+        public double ValMSE { get; set; } = double.NaN;
+        public double ValRMSE { get; set; } = double.NaN;
+        public double ValMAE { get; set; } = double.NaN;
+        public bool HasTest => TestActual != null && TestActual.Length > 0;
         public string Equation { get; set; }
 
         // Predict for one raw feature vector (base features in column order, target excluded).
-        // Expands to powers 1..Degree exactly as training did, then applies raw weights + bias.
+        // Expands to every monomial up to Degree (powers and products) exactly as training did.
         public double Predict(double[] baseFeatures)
         {
-            var expanded = new List<double>();
-            foreach (var v in baseFeatures)
-            {
-                double pow = 1.0;
-                for (int p = 1; p <= Degree; p++) { pow *= v; expanded.Add(pow); }
-            }
+            var expanded = PolynomialFeatures.Expand(baseFeatures, PolynomialFeatures.Terms(baseFeatures.Length, Degree));
             double y = Bias;
-            for (int i = 0; i < Weights.Length && i < expanded.Count; i++)
+            for (int i = 0; i < Weights.Length && i < expanded.Length; i++)
                 y += Weights[i] * expanded[i];
             return y;
         }
+    }
+
+    // Polynomial feature expansion like scikit-learn's PolynomialFeatures(include_bias=False):
+    // every monomial of total degree 1..Degree, i.e. powers (a², a³) AND products (a·b, a²·b).
+    // Terms are ordered the same way scikit-learn orders them: by degree, then lexicographically.
+    public static class PolynomialFeatures
+    {
+        public const int MaxTerms = 2000;
+
+        // Each term lists the base-feature indices that are multiplied, e.g. {0,0,1} = x0²·x1.
+        public static List<int[]> Terms(int nFeatures, int degree)
+        {
+            var terms = new List<int[]>();
+            if (nFeatures <= 0 || degree < 1) return terms;
+            var current = new int[degree];
+            for (int d = 1; d <= degree; d++)
+                Combine(nFeatures, d, 0, 0, current, terms);
+            return terms;
+        }
+
+        private static void Combine(int n, int d, int pos, int start, int[] current, List<int[]> terms)
+        {
+            if (pos == d) { terms.Add(current.Take(d).ToArray()); return; }
+            for (int i = start; i < n; i++)
+            {
+                current[pos] = i;
+                Combine(n, d, pos + 1, i, current, terms);
+            }
+        }
+
+        // Number of terms = C(n + d, d) − 1, computed without building them.
+        public static long Count(int nFeatures, int degree)
+        {
+            double c = 1;
+            for (int k = 1; k <= degree; k++) c = c * (nFeatures + k) / k;
+            return (long)Math.Round(c) - 1;
+        }
+
+        public static double[] Expand(double[] x, List<int[]> terms)
+        {
+            var e = new double[terms.Count];
+            for (int t = 0; t < terms.Count; t++)
+            {
+                double v = 1.0;
+                foreach (int f in terms[t]) v *= x[f];
+                e[t] = v;
+            }
+            return e;
+        }
+
+        // Readable name with real superscript exponents and a middle dot for products: "Area²·Rooms".
+        public static string Name(int[] term, IReadOnlyList<string> baseNames)
+        {
+            var parts = new List<string>();
+            int i = 0;
+            while (i < term.Length)
+            {
+                int j = i;
+                while (j < term.Length && term[j] == term[i]) j++;
+                int power = j - i;
+                parts.Add(baseNames[term[i]] + (power > 1 ? Superscript(power) : ""));
+                i = j;
+            }
+            return string.Join("·", parts);
+        }
+
+        public static string Superscript(int n)
+        {
+            const string digits = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+            return new string(n.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(ch => digits[ch - '0']).ToArray());
+        }
+    }
+
+    // Training failed for numeric reasons. The page turns this into advice that depends on whether the
+    // data was already normalized, so the message itself stays neutral.
+    public class PolynomialTrainingException : InvalidOperationException
+    {
+        public bool Diverged { get; }                   // cost blew up during gradient descent
+        public double MaxStableLearningRate { get; }    // 2 / largest curvature of the cost (NaN if unknown)
+        public PolynomialTrainingException(string message, bool diverged, double maxStableLearningRate = double.NaN)
+            : base(message) { Diverged = diverged; MaxStableLearningRate = maxStableLearningRate; }
     }
 
     // Aggregated K-Fold cross-validation result.
@@ -68,67 +152,49 @@ namespace ArchiAI.ML
         // -------- Public: holdout train/test (unchanged signature) --------
         public static PolynomialRegressionResult Train(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, double trainRatio, int seed = 42)
+            double learningRate, int iterations, SplitRatios ratios, int seed = 42, bool standardize = false)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
-            int rows = y.Length;
-
-            int[] idx = Shuffle(rows, seed);
-            int trainCount = Math.Max(1, (int)Math.Round(rows * Clamp01(trainRatio)));
-            if (trainCount >= rows) trainCount = rows - 1;
-            int[] trainIdx = idx.Take(trainCount).ToArray();
-            int[] testIdx = idx.Skip(trainCount).ToArray();
-
-            return Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations);
+            var sp = DataSplitter.Split(y.Length, ratios, seed);
+            return Fit(X, y, names, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, standardize);
         }
 
         // -------- Public: K-Fold cross-validation --------
+        // The test share is held out first. K folds split the remaining rows into train / validation;
+        // the final model is fitted on all non-test rows and scored once on the test rows.
+        // Without a test share the final model is fitted on all rows (no test score).
         public static PolynomialCVResult CrossValidate(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, int kFolds, int seed = 42)
+            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, bool standardize = false)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
-            int rows = y.Length;
-            if (kFolds < 2) kFolds = 2;
-            if (kFolds > rows) kFolds = rows;
-
-            int[] idx = Shuffle(rows, seed);
-
-            // Partition shuffled indices into k folds (sizes differ by at most 1).
-            var folds = new List<int[]>();
-            int baseSize = rows / kFolds, rem = rows % kFolds, pos = 0;
-            for (int f = 0; f < kFolds; f++)
-            {
-                int size = baseSize + (f < rem ? 1 : 0);
-                folds.Add(idx.Skip(pos).Take(size).ToArray());
-                pos += size;
-            }
+            var sp = DataSplitter.Split(y.Length, ratios, seed);
+            int[] pool = sp.Pool;
+            var folds = DataSplitter.Folds(pool, kFolds);
+            int k = folds.Count;
 
             var report = new CrossValidationReport();
-            var r2 = new double[kFolds];
-            var rmse = new double[kFolds];
-            var mae = new double[kFolds];
-
-            for (int f = 0; f < kFolds; f++)
+            var r2 = new double[k];
+            var rmse = new double[k];
+            var mae = new double[k];
+            for (int f = 0; f < k; f++)
             {
-                int[] testIdx = folds[f];
-                int[] trainIdx = idx.Where(i => !testIdx.Contains(i)).ToArray();
-                var res = Fit(X, y, names, targetName, degree, trainIdx, testIdx, learningRate, iterations);
+                var res = Fit(X, y, names, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, standardize);
                 report.AddRegression(res.TrainActual, res.TrainPredictions, res.TestActual, res.TestPredictions);
                 r2[f] = res.R2;
                 rmse[f] = res.RMSE;
                 mae[f] = res.MAE;
             }
-
             report.Complete();
-            // Final model on ALL rows (train == test == all) for equation/weights/charts.
-            int[] all = Enumerable.Range(0, rows).ToArray();
-            var final = Fit(X, y, names, targetName, degree, all, all, learningRate, iterations);
+
+            // Final model on every non-test row; its "test" is the held-out test set (empty if none).
+            var final = Fit(X, y, names, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, standardize);
+            if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainR2, final.R2);
 
             return new PolynomialCVResult
             {
                 Report = report,
-                K = kFolds,
+                K = k,
                 FoldR2 = r2,
                 FoldRMSE = rmse,
                 FoldMAE = mae,
@@ -158,32 +224,27 @@ namespace ArchiAI.ML
             if (featureCols.Length == 0)
                 throw new ArgumentException("Need at least one feature column besides the target.");
 
-            var nameList = new List<string>();
-            foreach (int c in featureCols)
-                for (int p = 1; p <= degree; p++)
-                    nameList.Add(p == 1 ? ds.Headers[c] : ds.Headers[c] + "^" + p);
+            long termCount = PolynomialFeatures.Count(featureCols.Length, degree);
+            if (termCount > PolynomialFeatures.MaxTerms)
+                throw new ArgumentException($"Degree {degree} with {featureCols.Length} features creates {termCount:N0} polynomial terms " +
+                    $"(powers and products). The limit is {PolynomialFeatures.MaxTerms:N0}. Lower the degree or remove some feature columns.");
+            var terms = PolynomialFeatures.Terms(featureCols.Length, degree);
+            var baseNames = featureCols.Select(c => ds.Headers[c]).ToArray();
+            var nameList = terms.Select(t => PolynomialFeatures.Name(t, baseNames)).ToList();
 
-            int rows = ds.RowCount, nf = nameList.Count;
+            int rows = ds.RowCount;
             X = new double[rows][];
             y = new double[rows];
+            var baseRow = new double[featureCols.Length];
             for (int i = 0; i < rows; i++)
             {
                 var rowData = ds.Rows[i];
                 if (rowData.Any(v => !double.IsFinite(v)))
                     throw new ArgumentException("Data contains missing or non-finite values. Clean the dataset before training.");
-                var expanded = new double[nf];
-                int kk = 0;
-                foreach (int c in featureCols)
-                {
-                    double v = rowData[c], pow = 1.0;
-                    for (int p = 1; p <= degree; p++)
-                    {
-                        pow *= v;
-                        if (!double.IsFinite(pow))
-                            throw new ArgumentException("Polynomial features overflowed. Normalize your features or lower the degree.");
-                        expanded[kk++] = pow;
-                    }
-                }
+                for (int k = 0; k < featureCols.Length; k++) baseRow[k] = rowData[featureCols[k]];
+                var expanded = PolynomialFeatures.Expand(baseRow, terms);
+                if (expanded.Any(v => !double.IsFinite(v)))
+                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
                 X[i] = expanded;
                 y[i] = rowData[targetCol];
             }
@@ -194,16 +255,17 @@ namespace ArchiAI.ML
         // -------- Shared fit core (standardize on train, GD, evaluate on test) --------
         private static PolynomialRegressionResult Fit(
             double[][] X, double[] y, string[] names, string targetName, int degree,
-            int[] trainIdx, int[] testIdx, double learningRate, int iterations)
+            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, bool standardize)
         {
             if (!double.IsFinite(learningRate) || learningRate <= 0)
                 throw new ArgumentException("Learning rate must be a finite number greater than zero.");
             if (iterations < 1) iterations = 1000;
             int nf = names.Length;
 
-            // Standardize each feature using TRAIN stats.
-            double[] mean = new double[nf], std = new double[nf];
-            for (int f = 0; f < nf; f++)
+            // Optional z-scoring of the expanded terms with TRAIN stats (only when the user asks for it).
+            // Off: gradient descent runs on the raw terms (mean 0, std 1 leaves them unchanged).
+            double[] mean = new double[nf], std = Enumerable.Repeat(1.0, nf).ToArray();
+            for (int f = 0; standardize && f < nf; f++)
             {
                 double s = 0;
                 foreach (int i in trainIdx) s += X[i][f];
@@ -212,7 +274,7 @@ namespace ArchiAI.ML
                 foreach (int i in trainIdx) { double d = X[i][f] - mean[f]; sq += d * d; }
                 std[f] = Math.Sqrt(sq / trainIdx.Length);
                 if (!double.IsFinite(mean[f]) || !double.IsFinite(std[f]))
-                    throw new ArgumentException("Feature values are too large. Normalize the data or lower the degree.");
+                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
                 if (std[f] < 1e-12) std[f] = 1.0;
             }
 
@@ -238,7 +300,9 @@ namespace ArchiAI.ML
                 b -= learningRate * (gB / m);
                 for (int f = 0; f < nf; f++) w[f] -= learningRate * (gW[f] / m);
                 if (!double.IsFinite(sumSq) || !double.IsFinite(b) || w.Any(v => !double.IsFinite(v)))
-                    throw new InvalidOperationException("Training diverged. Lower the learning rate or polynomial degree, then try again.");
+                    throw new PolynomialTrainingException(
+                        $"Training diverged at iteration {it + 1}: learning rate {learningRate:G4} is too large for these {nf} polynomial terms.",
+                        true, MaxStableStep(trainIdx, nf, Sx));
                 cost.Add(sumSq / (2.0 * m));
             }
 
@@ -252,9 +316,13 @@ namespace ArchiAI.ML
             double[] trainPred = trainIdx.Select(Predict).ToArray();
             double[] testPred = testIdx.Select(Predict).ToArray();
             if (trainPred.Concat(testPred).Any(v => !double.IsFinite(v)))
-                throw new InvalidOperationException("Predictions overflowed. Normalize the data or lower the learning rate.");
+                throw new PolynomialTrainingException("Predictions overflowed.", true, MaxStableStep(trainIdx, nf, Sx));
             double[] trainAct = trainIdx.Select(i => y[i]).ToArray();
             double[] testAct = testIdx.Select(i => y[i]).ToArray();
+            double[] valPred = valIdx.Select(Predict).ToArray();
+            double[] valAct = valIdx.Select(i => y[i]).ToArray();
+            var valScore = RegressionScore.Of(valAct, valPred);
+            bool hasTest = testIdx.Length > 0;
 
             double mse = 0, mae = 0;
             for (int i = 0; i < testPred.Length; i++)
@@ -290,16 +358,50 @@ namespace ArchiAI.ML
                 TestPredictions = testPred,
                 TrainActual = trainAct,
                 TestActual = testAct,
-                MSE = mse,
-                RMSE = Math.Sqrt(mse),
-                MAE = mae,
-                R2 = R2(testAct, testPred),
+                MSE = hasTest ? mse : double.NaN,
+                RMSE = hasTest ? Math.Sqrt(mse) : double.NaN,
+                MAE = hasTest ? mae : double.NaN,
+                R2 = hasTest ? R2(testAct, testPred) : double.NaN,
+                ValActual = valAct,
+                ValPredictions = valPred,
+                ValR2 = valScore.R2,
+                ValRMSE = valScore.RMSE,
+                ValMSE = double.IsNaN(valScore.RMSE) ? double.NaN : valScore.RMSE * valScore.RMSE,
+                ValMAE = valScore.MAE,
                 TrainR2 = R2(trainAct, trainPred),
                 TrainMSE = trainMse,
                 TrainRMSE = Math.Sqrt(trainMse),
                 TrainMAE = trainMae,
                 Equation = BuildEquation(targetName, rawB, rawW, names)
             };
+        }
+
+        // Gradient descent on the mean-squared cost is stable only while learning rate < 2 / λmax, where λmax
+        // is the largest eigenvalue of (1/m)·AᵀA (A = [1, terms]). Power iteration estimates λmax.
+        private static double MaxStableStep(int[] trainIdx, int nf, Func<int, int, double> sx)
+        {
+            int m = trainIdx.Length;
+            if (m == 0) return double.NaN;
+            var v = Enumerable.Repeat(1.0 / Math.Sqrt(nf + 1), nf + 1).ToArray();
+            double lambda = 0;
+            for (int iter = 0; iter < 60; iter++)
+            {
+                var next = new double[nf + 1];
+                foreach (int i in trainIdx)
+                {
+                    double dot = v[0];
+                    for (int f = 0; f < nf; f++) dot += v[f + 1] * sx(i, f);
+                    next[0] += dot;
+                    for (int f = 0; f < nf; f++) next[f + 1] += dot * sx(i, f);
+                }
+                double norm = Math.Sqrt(next.Sum(t => t * t)) / m;
+                if (!(norm > 0) || !double.IsFinite(norm)) return double.NaN;
+                for (int k = 0; k <= nf; k++) next[k] /= norm * m;
+                bool done = Math.Abs(norm - lambda) < 1e-6 * norm;
+                lambda = norm; v = next;
+                if (done) break;
+            }
+            return 2.0 / lambda;
         }
 
         // -------- helpers --------

@@ -611,25 +611,43 @@
                                         <TextBlock Text="Regularization" Foreground="#172B45" FontSize="13"/>
                                         <ComboBox x:Name="CmbReg" Background="#F1F5F9" Foreground="#172B45"
                                                   FontSize="13" Padding="8,5" Margin="0,3,0,10"
-                                                  SelectedIndex="2">
+                                                  SelectedIndex="2" SelectionChanged="CmbReg_Changed">
                                             <ComboBoxItem Content="L1 (LASSO)"/>
                                             <ComboBoxItem Content="L2 (Ridge)"/>
                                             <ComboBoxItem Content="None"/>
                                         </ComboBox>
-                                        <TextBlock Text="Train/Test Split" Foreground="#172B45" FontSize="13"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,10">
-                                            <Slider x:Name="SliderSplit" Width="180" Minimum="50" Maximum="90"
-                                                    Value="80" IsSnapToTickEnabled="True" TickFrequency="5"
-                                                    ValueChanged="Split_Changed"/>
-                                            <TextBlock x:Name="TxtSplit" Text="80/20" Foreground="#172B45"
-                                                       FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        <StackPanel x:Name="LinLambdaRow" Visibility="Collapsed">
+                                            <TextBlock Text="Lambda (λ)" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtLinLambda" Text="0.01" FontSize="13"
+                                                     Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
+                                                     BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                                     ToolTip="Penalty strength. L2 adds λ·Σw², L1 adds λ·Σ|w| to the cost. 0 = no penalty; larger = smaller weights."/>
                                         </StackPanel>
+                                        <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
+                                        <StackPanel Margin="0,4,0,0">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtSplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtSplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtSplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                        </Grid>
+                                        </StackPanel>
+                                        <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                        <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                         <CheckBox x:Name="ChkKFold" Content="Use K-Fold CV"
                                                   Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
                                         <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
-                                        <TextBox x:Name="TxtFolds" Text="5" FontSize="13"
-                                                 Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                                 BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                        <TextBox x:Name="TxtFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                         <Button Content="Train model" Click="Train_Click"
                                                 Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                                 FontSize="15" Padding="10,12" BorderThickness="0"
@@ -767,17 +785,32 @@
                                     <TextBox x:Name="PolyIterationsBox" Text="1000" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                    <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
+                                    <StackPanel Margin="0,4,0,0">
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="PolySplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="PolySplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,2">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="PolySplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                    </Grid>
+                                    </StackPanel>
+                                    <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                    <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="PolySeedBox" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
+                                    <CheckBox x:Name="PolyStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,4,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                     <CheckBox x:Name="PolyUseCV" Content="Use K-Fold CV"
                                               Foreground="#172B45" FontSize="13" Margin="0,4,0,6"/>
                                     <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
-                                    <TextBox x:Name="PolyFoldsBox" Text="5" FontSize="13"
-                                             Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                             BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
-                                    <TextBlock x:Name="PolySplitLabel" Text="Train: 80 % / Test: 20 %"
-                                               Foreground="#172B45" FontSize="13" Margin="0,0,0,4"/>
-                                    <Slider x:Name="PolySplitSlider" Minimum="0.5" Maximum="0.95" Value="0.8"
-                                            TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                            ValueChanged="PolySplit_Changed" Margin="0,0,0,15"/>
+                                    <TextBox x:Name="PolyFoldsBox" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                     <Button Content="Train model" Click="PolyTrain_Click"
                                             Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                             FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -832,7 +865,7 @@
                                     <Border Grid.Row="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
                                             <TextBlock Text="Actual vs predicted" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="PolyScatterCaption" Text="Navy: train · Blue: test · Dashed: ideal" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
+                                            <TextBlock x:Name="PolyScatterCaption" Text="Light circles: train · Navy squares: test · Dashed: ideal" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyScatterChart" Height="240"/>
                                         </StackPanel>
                                     </Border>
@@ -845,8 +878,13 @@
                                     </Border>
                                     <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="16" Margin="4">
                                         <StackPanel>
-                                            <TextBlock Text="Coefficient magnitude" Foreground="#172B45" FontSize="14" FontWeight="SemiBold"/>
-                                            <TextBlock Text="Absolute weights in original feature units" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
+                                            <DockPanel LastChildFill="True">
+                                                <Button DockPanel.Dock="Right" Content="Enlarge" Click="PolyImportanceEnlarge_Click"
+                                                        ToolTip="Open every term in a large window you can scroll and zoom (mouse wheel), and save it as PNG"
+                                                        Background="#E2E7EF" Foreground="#22345A" Padding="10,3" BorderThickness="0" Cursor="Hand"/>
+                                                <TextBlock Text="Coefficient magnitude" Foreground="#172B45" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <TextBlock Text="Absolute weights of every polynomial term (powers and products), largest first" Foreground="#64748B" FontSize="11" Margin="0,4,0,12"/>
                                             <lvc:CartesianChart x:Name="PolyImportanceChart" Height="240"/>
                                         </StackPanel>
                                     </Border>
@@ -869,14 +907,31 @@
                                         <ComboBox x:Name="CmbAdvTarget" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"/>
                                         <TextBlock Text="Hyperparameters" Foreground="#22345A" FontWeight="Bold" FontSize="13" Margin="0,4,0,4"/>
                                         <StackPanel x:Name="AdvHyperPanel"/>
-                                        <TextBlock Text="Train/Test Split" Foreground="#172B45" FontSize="13" Margin="0,10,0,0"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,10">
-                                            <Slider x:Name="SliderAdvSplit" Width="190" Minimum="50" Maximum="90" Value="80" IsSnapToTickEnabled="True" TickFrequency="5" ValueChanged="AdvSplit_Changed"/>
-                                            <TextBlock x:Name="TxtAdvSplit" Text="80/20" Foreground="#172B45" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold" Margin="0,10,0,0"/>
+                                        <StackPanel Margin="0,4,0,0">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtAdvSplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtAdvSplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtAdvSplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                        </Grid>
                                         </StackPanel>
+                                        <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                        <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtAdvSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
+                                        <CheckBox x:Name="ChkAdvStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                         <CheckBox x:Name="ChkAdvKFold" Content="Use K-Fold CV" Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
                                         <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
-                                        <TextBox x:Name="TxtAdvFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                        <TextBox x:Name="TxtAdvFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
                                         <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
                                         <ProgressBar x:Name="AdvProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#22345A"/>
@@ -981,13 +1036,30 @@
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
                                 </StackPanel>
+                                <!-- Regularization: Logistic regression + SVM (penalty, λ, L1 ratio) -->
+                                <StackPanel x:Name="ClsPenaltyParams">
+                                    <TextBlock Text="Regularization" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClsPenalty" SelectedIndex="1" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"
+                                              SelectionChanged="ClsPenalty_Changed">
+                                        <ComboBoxItem Content="None" ToolTip="No penalty: the weights are fitted to the training data only."/>
+                                        <ComboBoxItem Content="L2 (Ridge)" ToolTip="Adds λ·Σw²: shrinks every weight toward zero, but rarely to exactly zero."/>
+                                        <ComboBoxItem Content="L1 (LASSO)" ToolTip="Adds λ·Σ|w|: pushes weak features' weights to exactly zero (feature selection)."/>
+                                        <ComboBoxItem Content="Elastic-Net (L1 + L2)" ToolTip="A mix of L1 and L2; the mix is set by L1 ratio."/>
+                                    </ComboBox>
+                                    <StackPanel x:Name="ClsLambdaRow">
+                                        <TextBlock Text="Lambda (λ)" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtClsLambda" Text="0.01" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                                 ToolTip="Penalty strength, same meaning as in Linear regression. 0 = no penalty; larger = simpler model. (scikit-learn's C is the inverse: a larger λ is a smaller C.)"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="ClsL1RatioRow" Visibility="Collapsed">
+                                        <TextBlock Text="L1 ratio" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtClsL1Ratio" Text="0.5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                                 ToolTip="Share of L1 in Elastic-Net, between 0 and 1. 0 = pure L2 (Ridge), 1 = pure L1 (LASSO), 0.5 = half of each."/>
+                                    </StackPanel>
+                                </StackPanel>
                                 <!-- SVM params -->
                                 <StackPanel x:Name="ClsSvmParams" Visibility="Collapsed">
-                                    <TextBlock Text="C (regularization)" Foreground="#172B45" FontSize="13"/>
-                                    <TextBox x:Name="TxtClsC" Text="1.0" FontSize="13"
-                                             Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                             BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
-                                    <TextBlock Text="(also uses Iterations + Learning Rate above)" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                    <TextBlock Text="(SVM also uses Iterations + Learning Rate above)" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 </StackPanel>
                                 <!-- Random Forest params -->
                                 <StackPanel x:Name="ClsRfParams" Visibility="Collapsed">
@@ -1014,22 +1086,55 @@
                                     <TextBox x:Name="TxtClsAnnLayers" Text="1" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                    <TextBlock Text="L2 alpha (regularization)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsAnnAlpha" Text="0.0001" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L2 penalty on the weights, same as scikit-learn MLP alpha. 0 = none; larger = stronger."/>
                                     <TextBlock Text="(also uses Iterations=epochs + Learning Rate above)" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 </StackPanel>
-                                <TextBlock Text="Train/Test Split" Foreground="#172B45" FontSize="13"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,3,0,10">
-                                    <Slider x:Name="SliderClsSplit" Width="190" Minimum="50" Maximum="90"
-                                            Value="80" IsSnapToTickEnabled="True" TickFrequency="5"
-                                            ValueChanged="ClsSplit_Changed"/>
-                                    <TextBlock x:Name="TxtClsSplit" Text="80/20" Foreground="#172B45"
-                                               FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <!-- XGBoost regularization -->
+                                <StackPanel x:Name="ClsXgbRegParams" Visibility="Collapsed">
+                                    <TextBlock Text="reg_lambda (L2)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsXgbLambda" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L2 penalty on leaf weights (XGBoost default 1). Larger = more conservative trees."/>
+                                    <TextBlock Text="reg_alpha (L1)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsXgbAlpha" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L1 penalty on leaf weights (XGBoost default 0)."/>
                                 </StackPanel>
+                                <!-- LightGBM regularization -->
+                                <StackPanel x:Name="ClsLgbmRegParams" Visibility="Collapsed">
+                                    <TextBlock Text="lambda_l2 (L2)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsLgbmL2" Text="0.01" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L2 penalty on leaf weights (ML.NET LightGBM default 0.01)."/>
+                                    <TextBlock Text="lambda_l1 (L1)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClsLgbmL1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="L1 penalty on leaf weights (default 0)."/>
+                                </StackPanel>
+                                <TextBlock Text="Data split (%)" Foreground="#172B45" FontSize="13" FontWeight="SemiBold"/>
+                                <StackPanel Margin="0,4,0,0">
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Train %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtClsSplitTrain" Grid.Column="1" Text="80" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Share of rows used to train the model."/>
+                                </Grid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Validation %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtClsSplitVal" Grid.Column="1" Text="0" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Optional. 0 = no validation set. With K-fold, the folds create the validation sets from the train + validation rows."/>
+                                </Grid>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Test %" Foreground="#172B45" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtClsSplitTest" Grid.Column="1" Text="20" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" ToolTip="Held out and scored once at the end. The three shares must add up to 100."/>
+                                </Grid>
+                                </StackPanel>
+                                <TextBlock Text="The three shares must add up to 100." Foreground="#64748B" FontSize="11" Margin="0,0,0,10"/>
+                                <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
+                                <TextBox x:Name="TxtClsSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
+                                <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                 <CheckBox x:Name="ChkClsKFold" Content="Use K-Fold CV"
                                           Foreground="#172B45" FontSize="13" Margin="0,0,0,6"/>
                                 <TextBlock Text="Folds (k)" Foreground="#172B45" FontSize="13"/>
-                                <TextBox x:Name="TxtClsFolds" Text="5" FontSize="13"
-                                         Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                         BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                <TextBox x:Name="TxtClsFolds" Text="5" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Number of folds. With K-fold on, the train/test slider is not used: each fold holds out 1/k of the rows."/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                         FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -1130,6 +1235,7 @@
                                     <ComboBoxItem Content="Hierarchical"/>
                                     <ComboBoxItem Content="Fuzzy C-Means"/>
                                 </ComboBox>
+                                <CheckBox x:Name="ChkClustStandardize" Click="ClustStandardize_Click" Content="Standardize features before clustering" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,10" ToolTip="Off (default): clustering uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) before clustering; applies to the elbow curve and dendrogram too."/>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
                                     <TextBlock Text="Linkage" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClustLinkage" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="1" SelectionChanged="ClustLinkage_Changed">

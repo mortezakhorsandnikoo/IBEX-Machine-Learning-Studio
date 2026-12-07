@@ -33,6 +33,15 @@ namespace ArchiAI.Views
             CmbClsTarget.SelectedIndex = _dataset.ColCount - 1;
         }
 
+        // λ is hidden for "None"; L1 ratio only shows for Elastic-Net.
+        private void ClsPenalty_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (CmbClsPenalty == null || ClsLambdaRow == null || ClsL1RatioRow == null) return;
+            int p = CmbClsPenalty.SelectedIndex;
+            ClsLambdaRow.Visibility = p == 0 ? Visibility.Collapsed : Visibility.Visible;
+            ClsL1RatioRow.Visibility = p == 3 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         private void ClsAlgo_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (ClsLogRegParams == null || ClsKnnParams == null) return;
@@ -44,15 +53,10 @@ namespace ArchiAI.Views
             // trees/depth/leaf used by Random Forest + boosted (FastTree/LightGBM/XGBoost)
             if (ClsRfParams != null) ClsRfParams.Visibility = (i == 4 || i == 5 || i == 6 || i == 7) ? Visibility.Visible : Visibility.Collapsed;
             if (ClsAnnParams != null) ClsAnnParams.Visibility = i == 8 ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private void ClsSplit_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (TxtClsSplit != null)
-            {
-                int train = (int)SliderClsSplit.Value;
-                TxtClsSplit.Text = $"{train}/{100 - train}";
-            }
+            if (ClsPenaltyParams != null) ClsPenaltyParams.Visibility = (i == 0 || i == 3) ? Visibility.Visible : Visibility.Collapsed;
+            ClsPenalty_Changed(null, null);
+            if (ClsXgbRegParams != null) ClsXgbRegParams.Visibility = i == 7 ? Visibility.Visible : Visibility.Collapsed;
+            if (ClsLgbmRegParams != null) ClsLgbmRegParams.Visibility = i == 6 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private async void ClsTrain_Click(object sender, RoutedEventArgs e)
@@ -72,17 +76,30 @@ namespace ArchiAI.Views
             for (int i = 0; i < _dataset.ColCount; i++)
                 if (i != targetCol) featureNames.Add(_dataset.Headers[i]);
 
+            if (!TryReadSplit(TxtClsSplitTrain, TxtClsSplitVal, TxtClsSplitTest, out var clsRatios, out string splitError)) { TxtClsResults.Text = splitError; return; }
             var engine = new ClassificationEngine
             {
                 Type = (ClassifierType)CmbClsAlgo.SelectedIndex,
-                TrainTestSplit = SliderClsSplit.Value / 100.0
+                Ratios = clsRatios,
+                TrainTestSplit = clsRatios.Train,
+                Seed = ParseSeed(TxtClsSeed.Text)
             };
             if (!int.TryParse(TxtClsIter.Text, out int iters) || iters < 1) iters = 500;
             if (!double.TryParse(TxtClsLR.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double lr) || lr <= 0) lr = 0.1;
             if (!int.TryParse(TxtClsK.Text, out int kn) || kn < 1) kn = 5;
             engine.Iterations = iters; engine.LearningRate = lr; engine.Neighbors = kn;
             // SVM + Random Forest params (fall back to defaults if boxes empty/invalid)
-            if (ClsSvmParams != null && double.TryParse(TxtClsC.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double svmC) && svmC > 0) engine.SvmC = svmC;
+            // Regularization (scikit-learn names). Bad or negative entries fall back to the defaults.
+            double Num(TextBox box, double fallback, double min = 0) =>
+                box != null && double.TryParse(box.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v >= min ? v : fallback;
+            engine.Penalty = (CmbClsPenalty?.SelectedIndex ?? 1) switch { 0 => "none", 2 => "l1", 3 => "elasticnet", _ => "l2" };
+            engine.Lambda = Num(TxtClsLambda, 0.01);
+            engine.L1Ratio = Math.Min(1, Num(TxtClsL1Ratio, 0.5));
+            engine.AnnAlpha = Num(TxtClsAnnAlpha, 0.0001);
+            engine.XgbLambda = Num(TxtClsXgbLambda, 1.0);
+            engine.XgbAlpha = Num(TxtClsXgbAlpha, 0.0);
+            engine.LgbmL2 = Num(TxtClsLgbmL2, 0.01);
+            engine.LgbmL1 = Num(TxtClsLgbmL1, 0.0);
             if (TxtClsTrees != null && int.TryParse(TxtClsTrees.Text, out int trees) && trees > 0) engine.Trees = trees;
             if (TxtClsDepth != null && int.TryParse(TxtClsDepth.Text, out int depth) && depth > 0) engine.MaxDepth = depth;
             if (TxtClsLeaf != null && int.TryParse(TxtClsLeaf.Text, out int leaf) && leaf > 0) engine.MinLeaf = leaf;
@@ -90,6 +107,7 @@ namespace ArchiAI.Views
             if (TxtClsAnnLayers != null && int.TryParse(TxtClsAnnLayers.Text, out int al) && al > 0) engine.AnnLayers = al;
 
             bool useCv = ChkClsKFold.IsChecked == true;
+            engine.StandardizeFeatures = ChkClsStandardize.IsChecked == true;
             int folds = ParseFolds(TxtClsFolds.Text);
             ClsCvTable.Show(null);
             TxtClsResults.Text = "Training...";
@@ -98,6 +116,7 @@ namespace ArchiAI.Views
             try
             {
                 var pipeline = CapturePredictionRecipe(targetCol);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 if (useCv)
                 {
                     var cv = await Task.Run(() => engine.CrossValidate(trainingData, targetCol, featureNames.ToArray(), folds));
@@ -112,6 +131,7 @@ namespace ArchiAI.Views
                     if (resetVersion != _pageResetVersions[3]) return;
                     _clsResult = result;
                 }
+                clock.Stop();
                 _clsResult.Pipeline = pipeline;
                 _clsResult.TargetName = pipeline.TargetName;
                 DisplayClsResults();
@@ -120,7 +140,11 @@ namespace ArchiAI.Views
                 {
                     string algo = (CmbClsAlgo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Classifier";
                     string tgt = CmbClsTarget.SelectedItem?.ToString() ?? "";
-                    MLRunHistory.AddClassification(algo, tgt, _clsResult.TestAccuracy, _clsResult.MacroF1);
+                    // Validation = validation split, or the K-fold mean under K-fold.
+                    MLRunHistory.AddClassification(algo, tgt,
+                        _clsResult.TrainAccuracy, _clsCv?.MeanAccuracy ?? _clsResult.ValAccuracy, _clsResult.TestAccuracy,
+                        _clsResult.TrainMacroF1, _clsCv?.MeanF1 ?? _clsResult.ValMacroF1, _clsResult.MacroF1, clock.Elapsed,
+                        engine.Settings(engine.Ratios, useCv ? folds : null));
                 }
                 catch { }
             }
@@ -138,7 +162,7 @@ namespace ArchiAI.Views
             var sb = new StringBuilder();
             if (_clsCv != null)
             {
-                sb.AppendLine($"══════ {_clsCv.K}-FOLD CV ══════");
+                sb.AppendLine($"══════ {_clsCv.K}-FOLD CV (validation folds) ══════");
                 sb.AppendLine($"Accuracy: {_clsCv.MeanAccuracy:F2}% ± {_clsCv.StdAccuracy:F2}");
                 sb.AppendLine($"Macro-F1: {_clsCv.MeanF1:F3} ± {_clsCv.StdF1:F3}");
                 sb.AppendLine();
@@ -146,14 +170,14 @@ namespace ArchiAI.Views
             sb.AppendLine($"Model: {r.ConvergenceMessage}");
             sb.AppendLine($"Classes: {string.Join(", ", r.Classes.Select(c => c.ToString("G6")))}");
             sb.AppendLine();
-            if (_clsCv != null)
-                sb.AppendLine($"Final all-data fit accuracy: {r.TrainAccuracy:F2}% (training only)");
+            string trainLabel = _clsCv == null ? "Train" : (r.HasTest ? "Final fit (train + validation rows)" : "Final fit (all rows)");
+            sb.AppendLine($"{trainLabel} accuracy: {r.TrainAccuracy:F2}%   Macro-F1: {r.TrainMacroF1:F3}");
+            if (!double.IsNaN(r.ValAccuracy))
+                sb.AppendLine($"Validation accuracy: {r.ValAccuracy:F2}%   Macro-F1: {r.ValMacroF1:F3}");
+            if (r.HasTest)
+                sb.AppendLine($"Test accuracy: {r.TestAccuracy:F2}%   Macro-F1: {r.MacroF1:F3}");
             else
-            {
-                sb.AppendLine($"Train Accuracy: {r.TrainAccuracy:F2}%");
-                sb.AppendLine($"Test Accuracy:  {r.TestAccuracy:F2}%");
-            }
-            sb.AppendLine($"Macro-F1:       {r.MacroF1:F3}");
+                sb.AppendLine("No test share: per-class metrics and the confusion matrix below are empty.");
             TxtClsResults.Text = sb.ToString();
 
             // per-class metrics grid

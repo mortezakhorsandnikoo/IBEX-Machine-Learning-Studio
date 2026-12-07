@@ -100,7 +100,12 @@ namespace ArchiAI.Views
             if (!(el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PieChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PolarChart))
             { MlSaveWpfTransparent(el, path, 4.0); return; }
 
-            if (el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart cc) { MlExportCartesian(cc, path, w, h, font, titleFont, numFont, lineW, pointSize); return; }
+            if (el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart cc)
+            {
+                FitCategoryLabels(cc, font, ref w, ref h);
+                MlExportCartesian(cc, path, w, h, font, titleFont, numFont, lineW, pointSize);
+                return;
+            }
             if (el is LiveChartsCore.SkiaSharpView.WPF.PieChart pie)
             {
                 var sizes = pie.Series.OfType<LiveChartsCore.SkiaSharpView.PieSeries<double>>().Select(series => (series, series.DataLabelsSize)).ToArray();
@@ -117,6 +122,22 @@ namespace ArchiAI.Views
             MlSaveWpfTransparent(el, path, 4.0);
         }
 
+        // Bar charts with many vertical category labels (e.g. polynomial terms): widen the image so every
+        // label gets its own slot at the chosen font size, and make it tall enough for the longest label.
+        // Short category lists keep the standard one-column figure size.
+        private static void FitCategoryLabels(LiveChartsCore.SkiaSharpView.WPF.CartesianChart c, double font, ref int w, ref int h)
+        {
+            var axis = c.XAxes?.OfType<Axis>().FirstOrDefault(a => a.Labels != null && a.Labels.Count > 0);
+            if (axis == null || Math.Abs(Math.Abs(axis.LabelsRotation) - 90) > 1) return;
+            int n = axis.Labels.Count;
+            double slot = font * 1.6;                                  // one text line plus a gap
+            int needW = (int)Math.Ceiling(n * slot + font * 12);       // + room for the y axis
+            int longest = axis.Labels.Max(l => l?.Length ?? 0);
+            int needH = (int)Math.Ceiling(longest * font * 0.62 + font * 6 + h * 0.6);
+            w = Math.Max(w, needW);
+            h = Math.Max(h, needH);
+        }
+
         // Reads a size box; accepts "1.5" or "1,5" and falls back to the default for empty/invalid input.
         private static double ExportSize(TextBox box, double fallback)
         {
@@ -128,8 +149,11 @@ namespace ArchiAI.Views
         private static Axis MlBlackAxis(Axis a, double font, double titleFont) => new Axis
         {
             Name = a.Name, Labels = a.Labels, LabelsRotation = a.LabelsRotation,
+            MinStep = a.MinStep, ForceStepToMin = a.ForceStepToMin,
             MinLimit = a.MinLimit, MaxLimit = a.MaxLimit, TextSize = font, NameTextSize = titleFont,
-            LabelsPaint = new SolidColorPaint(SKColors.Black), NamePaint = new SolidColorPaint(SKColors.Black),
+            // Typeface with superscript digits so x² / a·b labels print correctly.
+            LabelsPaint = new SolidColorPaint(SKColors.Black) { SKTypeface = ChartTheme.Typeface },
+            NamePaint = new SolidColorPaint(SKColors.Black) { SKTypeface = ChartTheme.Typeface },
             SeparatorsPaint = new SolidColorPaint(SKColor.Parse("#DDDDDD"))
         };
 

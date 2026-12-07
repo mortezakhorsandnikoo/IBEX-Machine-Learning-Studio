@@ -24,6 +24,10 @@ namespace ArchiAI.ML
         public double[] Recall { get; set; }
         public double[] F1 { get; set; }
         public double MacroF1 { get; set; }
+        public double TrainMacroF1 { get; set; }        // macro F1 on the training rows
+        public double ValAccuracy { get; set; } = double.NaN;   // validation split (NaN without one)
+        public double ValMacroF1 { get; set; } = double.NaN;
+        public bool HasTest => TestActual != null && TestActual.Length > 0;
         public int[,] Confusion { get; set; }          // [actualClassIdx, predClassIdx] on test
         public double[] TestActual { get; set; }
         public double[] TestPredictions { get; set; }
@@ -112,8 +116,22 @@ namespace ArchiAI.ML
         public int Iterations { get; set; } = 500;
         public double LearningRate { get; set; } = 0.1;
         public int Neighbors { get; set; } = 5;
-        public double TrainTestSplit { get; set; } = 0.8;
-        public double SvmC { get; set; } = 1.0;         // SVM regularization strength
+        public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
+        public SplitRatios Ratios { get; set; } = SplitRatios.Default;
+        // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
+        public bool StandardizeFeatures { get; set; }
+        // Penalty for Logistic regression and SVM: "none", "l2" (default), "l1" or "elasticnet".
+        public string Penalty { get; set; } = "l2";
+        // λ (lambda): penalty strength, same meaning as in Linear regression. The objective is
+        // mean loss + λ·‖w‖² (L2), + λ·‖w‖₁ (L1), or + λ·(r·‖w‖₁ + (1−r)·‖w‖²) (Elastic-Net, r = L1Ratio).
+        // In scikit-learn terms C = 1 / (2·λ·n) for L2 and 1 / (λ·n) for L1.
+        public double Lambda { get; set; } = 0.01;
+        public double L1Ratio { get; set; } = 0.5;      // elastic-net mix: 0 = pure L2, 1 = pure L1
+        public double AnnAlpha { get; set; } = 0.0001;  // ANN L2 penalty (scikit-learn MLP "alpha")
+        public double XgbLambda { get; set; } = 1.0;    // XGBoost reg_lambda (L2 on leaf weights)
+        public double XgbAlpha { get; set; } = 0.0;     // XGBoost reg_alpha (L1 on leaf weights)
+        public double LgbmL2 { get; set; } = 0.01;      // LightGBM lambda_l2
+        public double LgbmL1 { get; set; } = 0.0;       // LightGBM lambda_l1
         public int Trees { get; set; } = 50;            // Random Forest / boosted
         public int MaxDepth { get; set; } = 12;
         public int MinLeaf { get; set; } = 5;
@@ -124,49 +142,36 @@ namespace ArchiAI.ML
         public ClassificationResult Run(MLDataset dataset, int targetCol, string[] featureNames)
         {
             Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
-            int total = X.Length;
-            var idx = Shuffle(total);
-            int trainSize = Math.Max(1, (int)(total * TrainTestSplit));
-            var trainIdx = idx.Take(trainSize).ToArray();
-            var testIdx = idx.Skip(trainSize).ToArray();
-            if (testIdx.Length == 0) testIdx = trainIdx;
-            return BuildResult(X, yIdx, classes, means, stds, trainIdx, testIdx, featureNames);
+            var sp = DataSplitter.Split(X.Length, Ratios, Seed);
+            return BuildResult(X, yIdx, classes, means, stds, sp.Train, sp.Test, featureNames, sp.Validation);
         }
 
+        // Test share held out first; K folds split the other rows into train / validation; the final
+        // model is fitted on all non-test rows and scored once on the test rows.
         public ClassificationCVResult CrossValidate(MLDataset dataset, int targetCol, string[] featureNames, int kFolds)
         {
             Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
-            int total = X.Length;
-            if (kFolds < 2) kFolds = 2;
-            if (kFolds > total) kFolds = total;
-            var idx = Shuffle(total);
-            var folds = new List<int[]>();
-            int baseSize = total / kFolds, rem = total % kFolds, pos = 0;
-            for (int f = 0; f < kFolds; f++)
-            {
-                int size = baseSize + (f < rem ? 1 : 0);
-                folds.Add(idx.Skip(pos).Take(size).ToArray());
-                pos += size;
-            }
+            var sp = DataSplitter.Split(X.Length, Ratios, Seed);
+            int[] pool = sp.Pool;
+            var folds = DataSplitter.Folds(pool, kFolds);
+            int k = folds.Count;
             var report = new CrossValidationReport(true);
-            var acc = new double[kFolds];
-            var f1 = new double[kFolds];
-            for (int f = 0; f < kFolds; f++)
+            var acc = new double[k];
+            var f1 = new double[k];
+            for (int f = 0; f < k; f++)
             {
-                var testIdx = folds[f];
-                var trainIdx = idx.Where(i => !testIdx.Contains(i)).ToArray();
-                var r = BuildResult(X, yIdx, classes, means, stds, trainIdx, testIdx, featureNames);
-                report.AddClassification(trainIdx.Length, testIdx.Length, r.TrainAccuracy, r.TestAccuracy);
+                var r = BuildResult(X, yIdx, classes, means, stds, folds[f].Train, folds[f].Validation, featureNames);
+                report.AddClassification(folds[f].Train.Length, folds[f].Validation.Length, r.TrainAccuracy, r.TestAccuracy);
                 acc[f] = r.TestAccuracy;
                 f1[f] = r.MacroF1;
             }
             report.Complete();
-            var all = Enumerable.Range(0, total).ToArray();
-            var final = BuildResult(X, yIdx, classes, means, stds, all, all, featureNames);
+            var final = BuildResult(X, yIdx, classes, means, stds, pool, sp.Test, featureNames);
+            if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainAccuracy, final.TestAccuracy);
             return new ClassificationCVResult
             {
                 Report = report,
-                K = kFolds,
+                K = k,
                 FoldAccuracy = acc,
                 FoldF1 = f1,
                 MeanAccuracy = acc.Average(),
@@ -179,8 +184,9 @@ namespace ArchiAI.ML
 
         // ---------------- core ----------------
         private ClassificationResult BuildResult(double[][] X, int[] yIdx, double[] classes,
-            double[] means, double[] stds, int[] trainIdx, int[] testIdx, string[] featureNames)
+            double[] means, double[] stds, int[] trainIdx, int[] testIdx, string[] featureNames, int[] valIdx = null)
         {
+            valIdx ??= Array.Empty<int>();
             int nFeat = X[0].Length;
             int nClasses = classes.Length;
             var Xtr = trainIdx.Select(i => X[i]).ToArray();
@@ -210,7 +216,7 @@ namespace ArchiAI.ML
                     var W = new double[nClasses][];
                     for (int c = 0; c < nClasses; c++) W[c] = TrainBinaryLogistic(Xtr, ytr.Select(v => v == c ? 1.0 : 0.0).ToArray(), nFeat);
                     st.LogW = W; res.LogRegWeights = W;
-                    res.ConvergenceMessage = $"Logistic regression (one-vs-rest), {Iterations} iters";
+                    res.ConvergenceMessage = $"Logistic regression (one-vs-rest), {Iterations} iters, {PenaltyText()}";
                     break;
                 }
                 case ClassifierType.KNN:
@@ -235,7 +241,7 @@ namespace ArchiAI.ML
                     var W = new double[nClasses][];
                     for (int c = 0; c < nClasses; c++) W[c] = TrainLinearSvm(Xtr, ytr.Select(v => v == c ? 1.0 : -1.0).ToArray(), nFeat);
                     st.SvmW = W;
-                    res.ConvergenceMessage = $"Linear SVM (one-vs-rest), C={SvmC}";
+                    res.ConvergenceMessage = $"Linear SVM (one-vs-rest), {PenaltyText()}";
                     break;
                 }
                 case ClassifierType.FastTree:
@@ -244,15 +250,15 @@ namespace ArchiAI.ML
                     break;
                 case ClassifierType.LightGBM:
                     st.MlnetB64 = TrainMlNetBytes(Xtr, ytr, nFeat, nClasses, lightgbm: true); st.Lightgbm = true;
-                    res.ConvergenceMessage = $"LightGBM multiclass, {Trees} iters";
+                    res.ConvergenceMessage = $"LightGBM multiclass, L2={G(LgbmL2)}, L1={G(LgbmL1)}";
                     break;
                 case ClassifierType.XGBoost:
                     st.XgbB64 = TrainXgbBytes(Xtr, ytr, nFeat, nClasses);
-                    res.ConvergenceMessage = $"XGBoost multiclass (softmax), {Trees} rounds";
+                    res.ConvergenceMessage = $"XGBoost multiclass (softmax), {Trees} rounds, lambda={G(XgbLambda)}, alpha={G(XgbAlpha)}";
                     break;
                 case ClassifierType.ANN:
                     TrainAnnSoftmax(Xtr, ytr, nFeat, nClasses, st);
-                    res.ConvergenceMessage = $"Neural Net (softmax), {AnnLayers}x{AnnHidden}";
+                    res.ConvergenceMessage = $"Neural Net (softmax), {AnnLayers}x{AnnHidden}, alpha={G(AnnAlpha)}";
                     break;
                 default: // RandomForest
                     st.Forest = TrainForest(Xtr, ytr, nClasses, nFeat).Select(ToDTO).ToArray();
@@ -268,7 +274,7 @@ namespace ArchiAI.ML
             var tePred = Xte.Select(classify).ToArray();
 
             res.TrainAccuracy = ytr.Zip(trPred, (a, p) => a == p ? 1 : 0).Average() * 100;
-            res.TestAccuracy = yte.Zip(tePred, (a, p) => a == p ? 1 : 0).Average() * 100;
+            res.TestAccuracy = yte.Length == 0 ? double.NaN : yte.Zip(tePred, (a, p) => a == p ? 1 : 0).Average() * 100;
 
             var conf = new int[nClasses, nClasses];
             for (int i = 0; i < yte.Length; i++) conf[yte[i], tePred[i]]++;
@@ -290,10 +296,90 @@ namespace ArchiAI.ML
                 f1[c] = (prec[c] + rec[c]) == 0 ? 0 : 2 * prec[c] * rec[c] / (prec[c] + rec[c]);
             }
             res.Precision = prec; res.Recall = rec; res.F1 = f1;
-            res.MacroF1 = f1.Average();
+            res.MacroF1 = yte.Length == 0 ? double.NaN : f1.Average();
+            if (valIdx.Length > 0)
+            {
+                var yva = valIdx.Select(i => yIdx[i]).ToArray();
+                var vaPred = valIdx.Select(i => classify(X[i])).ToArray();
+                res.ValAccuracy = yva.Zip(vaPred, (a, p) => a == p ? 1 : 0).Average() * 100;
+                res.ValMacroF1 = MacroF1Of(yva, vaPred, nClasses);
+            }
+            res.TrainMacroF1 = MacroF1Of(ytr, trPred, nClasses);
             res.TestActual = yte.Select(i => classes[i]).ToArray();
             res.TestPredictions = tePred.Select(i => classes[i]).ToArray();
             return res;
+        }
+
+        // The settings that actually affect the chosen classifier (shown in Compare models).
+        public List<KeyValuePair<string, string>> Settings(SplitRatios ratios, int? folds)
+        {
+            var s = new List<(string, object)>();
+            switch (Type)
+            {
+                case ClassifierType.LogisticRegression: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
+                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); break;
+                case ClassifierType.SVM: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
+                case ClassifierType.LightGBM: s.Add(("L2 (lambda_l2)", LgbmL2)); s.Add(("L1 (lambda_l1)", LgbmL1)); break;
+                case ClassifierType.RandomForest: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); break;
+                case ClassifierType.FastTree: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); s.Add(("Learning rate", LearningRate)); break;
+                case ClassifierType.XGBoost: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Learning rate", LearningRate)); s.Add(("reg_lambda (L2)", XgbLambda)); s.Add(("reg_alpha (L1)", XgbAlpha)); break;
+                case ClassifierType.ANN: s.Add(("Hidden layers", AnnLayers)); s.Add(("Neurons per layer", AnnHidden)); s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); s.Add(("L2 alpha", AnnAlpha)); break;
+            }
+            s.Add(("Standardize inside model", StandardizeFeatures ? "On" : "Off"));
+            s.Add(("Seed", Seed));
+            s.Add(("Validation", MLRunHistory.ValidationText(ratios, folds)));
+            return MLRunHistory.Settings(s.ToArray());
+        }
+
+        private string PenaltyKey => (Penalty ?? "l2").Trim().ToLowerInvariant();
+
+        private static string G(double v) => v.ToString("G4", System.Globalization.CultureInfo.InvariantCulture);
+
+        private string PenaltyText() => PenaltyKey switch
+        {
+            "none" => "no penalty",
+            "l1" => $"L1, λ={G(Lambda)}",
+            "elasticnet" => $"elastic-net, λ={G(Lambda)}, L1 ratio={G(L1Ratio)}",
+            _ => $"L2, λ={G(Lambda)}"
+        };
+
+        private void AddPenalty(List<(string, object)> s)
+        {
+            s.Add(("Penalty", PenaltyKey == "elasticnet" ? "Elastic-Net" : PenaltyKey == "none" ? "None" : PenaltyKey.ToUpperInvariant()));
+            if (PenaltyKey != "none") s.Add(("Lambda (λ)", Lambda));
+            if (PenaltyKey == "elasticnet") s.Add(("L1 ratio", L1Ratio));
+        }
+
+        // l2 = the factor added to the gradient as l2·w (d/dw of λ·‖w‖² is 2λ·w);
+        // l1 = the soft-threshold step for λ·‖w‖₁. m is unused but kept for the call sites.
+        private void PenaltyParts(int m, out double l2, out double l1)
+        {
+            double lam = PenaltyKey == "none" ? 0 : Math.Max(0, Lambda);
+            double r = PenaltyKey == "l1" ? 1 : PenaltyKey == "elasticnet" ? Math.Clamp(L1Ratio, 0, 1) : 0;
+            l1 = lam * r; l2 = 2 * lam * (1 - r);
+        }
+
+        private static void SoftThreshold(double[] w, double t)
+        {
+            if (t <= 0) return;
+            for (int j = 0; j < w.Length; j++) w[j] = Math.Sign(w[j]) * Math.Max(0, Math.Abs(w[j]) - t);
+        }
+
+        private static double MacroF1Of(int[] actual, int[] predicted, int nClasses)
+        {
+            var c = new int[nClasses, nClasses];
+            for (int i = 0; i < actual.Length; i++) c[actual[i], predicted[i]]++;
+            double sum = 0;
+            for (int k = 0; k < nClasses; k++)
+            {
+                int tp = c[k, k], fp = 0, fn = 0;
+                for (int j = 0; j < nClasses; j++)
+                    if (j != k) { fp += c[j, k]; fn += c[k, j]; }
+                double p = (tp + fp) == 0 ? 0 : (double)tp / (tp + fp);
+                double r = (tp + fn) == 0 ? 0 : (double)tp / (tp + fn);
+                sum += (p + r) == 0 ? 0 : 2 * p * r / (p + r);
+            }
+            return nClasses == 0 ? 0 : sum / nClasses;
         }
 
         private double[] TrainBinaryLogistic(double[][] X, double[] y, int nFeat)
@@ -301,6 +387,7 @@ namespace ArchiAI.ML
             var w = new double[nFeat];
             double b = 0;
             int m = X.Length;
+            PenaltyParts(m, out double l2, out double l1);   // the bias is never penalized (as in scikit-learn)
             for (int iter = 0; iter < Iterations; iter++)
             {
                 var gw = new double[nFeat];
@@ -314,8 +401,9 @@ namespace ArchiAI.ML
                     for (int j = 0; j < nFeat; j++) gw[j] += err * X[i][j];
                     gb += err;
                 }
-                for (int j = 0; j < nFeat; j++) w[j] -= LearningRate * gw[j] / m;
+                for (int j = 0; j < nFeat; j++) w[j] -= LearningRate * (gw[j] / m + l2 * w[j]);
                 b -= LearningRate * gb / m;
+                SoftThreshold(w, LearningRate * l1);
             }
             var outw = new double[nFeat + 1];
             Array.Copy(w, outw, nFeat);
@@ -328,7 +416,7 @@ namespace ArchiAI.ML
         {
             var w = new double[nFeat]; double b = 0;
             int m = Math.Max(1, X.Length);
-            double lambda = 1.0 / (Math.Max(1e-6, SvmC) * m);
+            PenaltyParts(m, out double lambda, out double l1);
             for (int iter = 0; iter < Iterations; iter++)
                 for (int i = 0; i < X.Length; i++)
                 {
@@ -340,6 +428,7 @@ namespace ArchiAI.ML
                         b += LearningRate * y[i];
                     }
                     else for (int j = 0; j < nFeat; j++) w[j] -= LearningRate * lambda * w[j];
+                    SoftThreshold(w, LearningRate * l1);
                 }
             var outw = new double[nFeat + 1]; Array.Copy(w, outw, nFeat); outw[nFeat] = b; return outw;
         }
@@ -410,7 +499,16 @@ namespace ArchiAI.ML
             var dv = ml.Data.LoadFromEnumerable(rows, sd);
 
             IEstimator<ITransformer> trainer = lightgbm
-                ? ml.MulticlassClassification.Trainers.LightGbm(labelColumnName: "LabelKey", featureColumnName: "Features")
+                ? ml.MulticlassClassification.Trainers.LightGbm(new Microsoft.ML.Trainers.LightGbm.LightGbmMulticlassTrainer.Options
+                {
+                    LabelColumnName = "LabelKey",
+                    FeatureColumnName = "Features",
+                    Booster = new Microsoft.ML.Trainers.LightGbm.GradientBooster.Options
+                    {
+                        L2Regularization = Math.Max(0, LgbmL2),
+                        L1Regularization = Math.Max(0, LgbmL1)
+                    }
+                })
                 : ml.MulticlassClassification.Trainers.OneVersusAll(
                     ml.BinaryClassification.Trainers.FastTree(
                         labelColumnName: "LabelKey",
@@ -433,7 +531,8 @@ namespace ArchiAI.ML
             var X = Xtr.Select(r => r.Select(v => (float)v).ToArray()).ToArray();
             var y = ytr.Select(v => (float)v).ToArray();
             var clf = new XGBoostSharp.XGBClassifier(maxDepth: MaxDepth, learningRate: (float)LearningRate,
-                nEstimators: Trees, objective: "multi:softmax", numClass: Math.Max(2, nClasses));
+                nEstimators: Trees, objective: "multi:softmax", numClass: Math.Max(2, nClasses),
+                regLambda: (float)Math.Max(0, XgbLambda), regAlpha: (float)Math.Max(0, XgbAlpha));
             clf.Fit(X, y);
             var tmp = System.IO.Path.GetTempFileName();
             try { clf.SaveModelToFile(tmp); return Convert.ToBase64String(System.IO.File.ReadAllBytes(tmp)); }
@@ -476,6 +575,7 @@ namespace ArchiAI.ML
                 return acts[layers];
             }
             int n = X.Length;
+            double decay = Math.Max(0, AnnAlpha) / Math.Max(1, n);   // L2 on weights (not biases), scikit-learn MLP style
             for (int ep = 0; ep < Iterations; ep++)
                 for (int i = 0; i < n; i++)
                 {
@@ -490,7 +590,7 @@ namespace ArchiAI.ML
                         for (int k = 0; k < inS; k++)
                             for (int j = 0; j < outS; j++) dPrev[k] += dZ[j] * W[l][k][j];
                         for (int k = 0; k < inS; k++)
-                            for (int j = 0; j < outS; j++) W[l][k][j] -= LearningRate * dZ[j] * aprev[k];
+                            for (int j = 0; j < outS; j++) W[l][k][j] -= LearningRate * (dZ[j] * aprev[k] + decay * W[l][k][j]);
                         for (int j = 0; j < outS; j++) b[l][j] -= LearningRate * dZ[j];
                         if (l > 0) { var nd = new double[inS]; for (int k = 0; k < inS; k++) nd[k] = dPrev[k] * (zs[l - 1][k] > 0 ? 1 : 0); dZ = nd; }
                     }
@@ -498,7 +598,7 @@ namespace ArchiAI.ML
             st.AnnW = W; st.AnnB = b; st.AnnTotal = layers;
         }
 
-        // features (standardized) + class index per row
+        // features (z-scored only when StandardizeFeatures is on) + class index per row
         private void Build(MLDataset dataset, int targetCol, out double[][] X, out int[] yIdx,
             out double[] classes, out double[] means, out double[] stds)
         {
@@ -516,9 +616,9 @@ namespace ArchiAI.ML
                     raw[i][f++] = dataset.Rows[i][j];
                 }
             }
-            // standardize features (full-data stats)
-            means = new double[nFeat]; stds = new double[nFeat];
-            for (int j = 0; j < nFeat; j++)
+            // Optional z-scoring (full-data stats). Off: mean 0 / std 1, so features stay as prepared.
+            means = new double[nFeat]; stds = Enumerable.Repeat(1.0, nFeat).ToArray();
+            for (int j = 0; StandardizeFeatures && j < nFeat; j++)
             {
                 double mu = 0; for (int i = 0; i < rows; i++) mu += raw[i][j]; mu /= rows;
                 double s = 0; for (int i = 0; i < rows; i++) { double d = raw[i][j] - mu; s += d * d; }
@@ -537,10 +637,10 @@ namespace ArchiAI.ML
             yIdx = yVals.Select(v => map[v]).ToArray();
         }
 
-        private static int[] Shuffle(int total)
+        private int[] Shuffle(int total)
         {
             var idx = Enumerable.Range(0, total).ToArray();
-            var rand = new Random(42);
+            var rand = new Random(Seed);
             for (int i = total - 1; i > 0; i--)
             {
                 int j = rand.Next(0, i + 1);

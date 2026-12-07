@@ -57,7 +57,7 @@ namespace ArchiAI.Views
             { TxtClustResults.Text = "Step 1: click ‘Show elbow method’ and choose k from the chart, then run K-Means."; UpdateClustStepHint(); return; }
             if (type == ClustererType.Hierarchical && !DendrogramReady)
             { TxtClustResults.Text = "Step 1: click ‘Show dendrogram’ and choose the number of clusters, then run hierarchical clustering."; UpdateClustStepHint(); return; }
-            var engine = new ClusteringEngine { Type = type };
+            var engine = new ClusteringEngine { Type = type, StandardizeFeatures = ClustStandardizeOn };
             if (int.TryParse(TxtClustK.Text, out int k) && k > 0) engine.K = k;
             if (int.TryParse(TxtClustIter.Text, out int it) && it > 0) engine.Iterations = it;
             if (double.TryParse(TxtClustM.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double mm) && mm > 1) engine.Fuzziness = mm;

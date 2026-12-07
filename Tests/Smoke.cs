@@ -128,13 +128,13 @@ internal static partial class Smoke
         foreach (double lr in new[] { double.NaN, double.PositiveInfinity, -1.0, 1e100 })
         {
             bool rejected = false;
-            try { PolynomialRegressionEngine.Train(ds, 1, 2, lr, 1000, 0.8); }
+            try { PolynomialRegressionEngine.Train(ds, 1, 2, lr, 1000, SplitRatios.Default); }
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { rejected = true; }
             Assert(rejected, "Invalid or diverging learning rate is rejected: " + lr);
         }
         var single = Path.Combine(output, "single.csv"); File.WriteAllText(single, "x,y\n1,2\n");
         bool oneRejected = false;
-        try { PolynomialRegressionEngine.Train(MLDataset.LoadCsv(single), 1, 2, 0.01, 100, 0.8); }
+        try { PolynomialRegressionEngine.Train(MLDataset.LoadCsv(single), 1, 2, 0.01, 100, SplitRatios.Default); }
         catch (ArgumentException) { oneRejected = true; }
         Assert(oneRejected, "One-row dataset is rejected before producing NaN charts");
         window.Width = 1440; window.Height = 900;
@@ -164,7 +164,7 @@ internal static partial class Smoke
         string path = Path.Combine(output, "cv-classification.csv");
         File.WriteAllText(path, "X,Class\n" + string.Join("\n", Enumerable.Range(0, 11).Select(i => $"{i},{(i < 5 ? 0 : 1)}")));
         var ds = MLDataset.LoadCsv(path);
-        var cls = new ClassificationEngine { Type = ClassifierType.KNN, Neighbors = 1 }.CrossValidate(ds, 1, new[] { "X" }, 3);
+        var cls = new ClassificationEngine { Type = ClassifierType.KNN, Neighbors = 1, Ratios = new SplitRatios(1, 0, 0) }.CrossValidate(ds, 1, new[] { "X" }, 3);
         Assert(cls.Report.Rows.Count == 4 && cls.Report.Rows.Last().TestRows == 11 && cls.Report.Rows.Last().TrainRows == 22,
             "Classification reports every fold and counts every held-out row once");
         Assert(cls.Report.Rows.Take(3).All(r => r.TrainScore == 100), "Training accuracy comes from each fold's own fitted model");
@@ -173,6 +173,7 @@ internal static partial class Smoke
         Find<ComboBox>(view, "CmbClsAlgo").SelectedIndex = 1;
         Find<CheckBox>(view, "ChkClsKFold").IsChecked = true;
         Find<TextBox>(view, "TxtClsFolds").Text = "3";
+        Find<TextBox>(view, "TxtClsSplitTrain").Text = "100"; Find<TextBox>(view, "TxtClsSplitTest").Text = "0";   // no test share: K-fold over every row
         await TrainCv("ClsTrain_Click", "ClsCvTable");
         Render(window, "cv-classification");
 
@@ -184,6 +185,7 @@ internal static partial class Smoke
         await TrainCv("Train_Click", "LinCvTable");
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 1;
         Find<CheckBox>(view, "PolyUseCV").IsChecked = true;
+        Find<TextBox>(view, "PolySplitTrain").Text = "100"; Find<TextBox>(view, "PolySplitTest").Text = "0";
         await Train(view); await Settle(window);
         var poly = Find<CrossValidationTable>(view, "PolyCvTable").Report;
         Assert(poly != null && poly.Rows.Last().TestRows == 80 && poly.Rows.Last().TestScore > 0.98,
@@ -191,6 +193,7 @@ internal static partial class Smoke
         window.Width = 1120; window.Height = 700; await Settle(window); Render(window, "cv-polynomial-small");
         Assert(view.BuildExportTables()["cross_validation"].Contains("Combined"), "CSV includes the combined row");
         Find<CheckBox>(view, "PolyUseCV").IsChecked = false;
+        Find<TextBox>(view, "PolySplitTrain").Text = "80"; Find<TextBox>(view, "PolySplitTest").Text = "20";
         await Train(view);
         Assert(Find<CrossValidationTable>(view, "PolyCvTable").Visibility == Visibility.Collapsed
             && !view.BuildExportTables().ContainsKey("cross_validation"), "Holdout training clears and stops exporting the old fold table");
