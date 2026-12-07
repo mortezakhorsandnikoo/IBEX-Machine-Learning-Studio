@@ -161,6 +161,16 @@ internal static partial class Smoke
             "Combined regression R² uses pooled held-out predictions");
         Assert(double.IsNaN(pooled.Rows[1].TestScore), "Singleton fold R² is undefined instead of misleading zero");
 
+        // KNN weight mode + distance metric (scikit-learn semantics)
+        var kx = new[] { new[] { 0.0, 0.0 }, new[] { 3.0, 0.0 }, new[] { 0.0, 3.5 }, new[] { 10.0, 10.0 } };
+        var ky = new[] { 0, 1, 1, 0 };
+        Assert(Knn.Predict(kx, ky, 2, new[] { 0.5, 0.0 }, 3, "uniform", "euclidean") == 1, "KNN uniform: majority of 3 neighbors wins");
+        Assert(Knn.Predict(kx, ky, 2, new[] { 0.5, 0.0 }, 3, "distance", "euclidean") == 0, "KNN distance: the much closer neighbor outweighs two far ones");
+        Assert(Knn.Predict(kx, ky, 2, new[] { 3.0, 0.0 }, 4, "distance", "euclidean") == 1, "KNN distance: a training row at distance 0 decides alone");
+        Assert(Math.Abs(Knn.Distance(new[] { 0.0, 0.0 }, new[] { 3.0, 4.0 }, 2, "euclidean") - 5) < 1e-12, "Euclidean distance");
+        Assert(Knn.Distance(new[] { 0.0, 0.0 }, new[] { 3.0, -4.0 }, 2, "manhattan") == 7, "Manhattan distance");
+        Assert(Knn.Distance(new[] { 0.0, 0.0 }, new[] { 3.0, -4.0 }, 2, "chebyshev") == 4, "Chebyshev distance");
+
         string path = Path.Combine(output, "cv-classification.csv");
         File.WriteAllText(path, "X,Class\n" + string.Join("\n", Enumerable.Range(0, 11).Select(i => $"{i},{(i < 5 ? 0 : 1)}")));
         var ds = MLDataset.LoadCsv(path);

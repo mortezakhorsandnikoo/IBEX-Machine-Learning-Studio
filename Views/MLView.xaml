@@ -1035,6 +1035,17 @@
                                     <TextBox x:Name="TxtClsK" Text="5" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                    <TextBlock Text="Weight mode" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClsKnnWeights" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10">
+                                        <ComboBoxItem Content="Uniform" ToolTip="Each of the k nearest neighbors has one equal vote (scikit-learn weights='uniform')."/>
+                                        <ComboBoxItem Content="Distance" ToolTip="Closer neighbors count more: each vote is weighted by 1 / distance. A training row at exactly the same point decides alone (scikit-learn weights='distance')."/>
+                                    </ComboBox>
+                                    <TextBlock Text="Distance metric" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClsKnnMetric" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10">
+                                        <ComboBoxItem Content="Euclidean" ToolTip="Straight-line distance: √Σ(xᵢ − yᵢ)²."/>
+                                        <ComboBoxItem Content="Manhattan" ToolTip="City-block distance: Σ|xᵢ − yᵢ|. Less affected by one large difference."/>
+                                        <ComboBoxItem Content="Chebyshev" ToolTip="Largest single-feature difference: max|xᵢ − yᵢ|."/>
+                                    </ComboBox>
                                 </StackPanel>
                                 <!-- Regularization: Logistic regression + SVM (penalty, λ, L1 ratio) -->
                                 <StackPanel x:Name="ClsPenaltyParams">
