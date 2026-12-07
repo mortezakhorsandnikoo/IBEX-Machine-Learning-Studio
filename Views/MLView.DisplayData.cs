@@ -33,7 +33,7 @@ namespace ArchiAI.Views
                 double magnitude = rows.Max(r => double.IsFinite(r[c]) ? Math.Abs(r[c]) : 0);
                 foreach (var r in rows) r[c] = CleanInverse(r[c], magnitude);
             }
-            return MLDataset.FromRows(headers, rows, _dataset.RawRows);
+            return MLDataset.FromRows(headers, rows, _dataset);
         }
 
         private static double CleanInverse(double value, double columnMagnitude)

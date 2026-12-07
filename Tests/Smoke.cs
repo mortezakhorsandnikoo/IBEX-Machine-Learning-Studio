@@ -67,8 +67,8 @@ internal static partial class Smoke
         bitmap.CopyPixels(pixels, stride, 0);
         int marks = 0;
         for (int i = 0; i < pixels.Length; i += 4)
-            if (pixels[i + 3] > 100 && pixels[i + 1] > pixels[i + 2] + 25 && pixels[i + 2] < 100) marks++;
-        Assert(marks > 30, chart.Name + " contains plotted teal pixels on first training (" + marks + ")");
+            if (pixels[i + 3] > 100 && pixels[i] > pixels[i + 2] + 30 && pixels[i + 2] < 120) marks++; // BGRA: navy/blue series
+        Assert(marks > 30, chart.Name + " contains plotted navy pixels on first training (" + marks + ")");
     }
     private static async Task Train(MLView view)
     {

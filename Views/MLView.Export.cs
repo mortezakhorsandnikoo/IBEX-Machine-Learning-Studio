@@ -86,16 +86,21 @@ namespace ArchiAI.Views
         // ── export helpers (same approach as the Optimization view) ──
         private void MlExportChart(FrameworkElement el, string path)
         {
-            const double scale = 4.0;
-            int w = Math.Max(2, (int)(el.ActualWidth * scale));
-            int h = Math.Max(2, (int)(el.ActualHeight * scale));
-            double font = 30, titleFont = 36, numFont = 28, lineW = 6;
-            if (MlLabelBox != null && double.TryParse(MlLabelBox.Text, out double f) && f > 4) font = f;
-            if (MlTitleBox != null && double.TryParse(MlTitleBox.Text, out double tf) && tf > 4) titleFont = tf;
-            if (MlNumBox != null && double.TryParse(MlNumBox.Text, out double nf) && nf > 2) numFont = nf;
-            if (MlLineBox != null && double.TryParse(MlLineBox.Text, out double lw) && lw > 0) lineW = lw;
+            // Every chart is exported at the same width, so a given text/point size looks the same in
+            // every figure no matter how wide the chart is on screen. Sizes in the boxes are real
+            // typographic points for a figure printed one journal column wide (85 mm), so "8" gives
+            // 8 pt text in the paper; `scale` converts points to pixels of the 2400 px image (~10 px/pt).
+            const double ExportWidth = 2400, ColumnWidthPt = 85 / 25.4 * 72, scale = ExportWidth / ColumnWidthPt;
+            double aspect = el.ActualWidth > 1 && el.ActualHeight > 1 ? el.ActualHeight / el.ActualWidth : 0.625;
+            int w = (int)ExportWidth;
+            int h = Math.Max(2, (int)Math.Round(ExportWidth * aspect));
+            double font = ExportSize(MlLabelBox, 8) * scale, titleFont = ExportSize(MlTitleBox, 9) * scale,
+                   numFont = ExportSize(MlNumBox, 7) * scale, lineW = ExportSize(MlLineBox, 1) * scale,
+                   pointSize = ExportSize(MlPointBox, 3) * scale;
+            if (!(el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PieChart) && !(el is LiveChartsCore.SkiaSharpView.WPF.PolarChart))
+            { MlSaveWpfTransparent(el, path, 4.0); return; }
 
-            if (el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart cc) { MlExportCartesian(cc, path, w, h, font, titleFont, numFont, lineW); return; }
+            if (el is LiveChartsCore.SkiaSharpView.WPF.CartesianChart cc) { MlExportCartesian(cc, path, w, h, font, titleFont, numFont, lineW, pointSize); return; }
             if (el is LiveChartsCore.SkiaSharpView.WPF.PieChart pie)
             {
                 var sizes = pie.Series.OfType<LiveChartsCore.SkiaSharpView.PieSeries<double>>().Select(series => (series, series.DataLabelsSize)).ToArray();
@@ -109,7 +114,15 @@ namespace ArchiAI.Views
                 return;
             }
             if (el is LiveChartsCore.SkiaSharpView.WPF.PolarChart pc) { MlExportPolar(pc, path, w, h); return; }
-            MlSaveWpfTransparent(el, path, scale);
+            MlSaveWpfTransparent(el, path, 4.0);
+        }
+
+        // Reads a size box; accepts "1.5" or "1,5" and falls back to the default for empty/invalid input.
+        private static double ExportSize(TextBox box, double fallback)
+        {
+            string t = box?.Text?.Trim().Replace(',', '.');
+            return double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && v > 0 && v < 200
+                ? v : fallback;
         }
 
         private static Axis MlBlackAxis(Axis a, double font, double titleFont) => new Axis
@@ -120,20 +133,34 @@ namespace ArchiAI.Views
             SeparatorsPaint = new SolidColorPaint(SKColor.Parse("#DDDDDD"))
         };
 
-        private static void MlExportCartesian(LiveChartsCore.SkiaSharpView.WPF.CartesianChart c, string path, int w, int h, double font, double titleFont, double numFont, double lineW)
+        private static void MlExportCartesian(LiveChartsCore.SkiaSharpView.WPF.CartesianChart c, string path, int w, int h, double font, double titleFont, double numFont, double lineW, double pointSize)
         {
             var xs = (c.XAxes != null) ? c.XAxes.OfType<Axis>().Select(a => MlBlackAxis(a, font, titleFont)).ToArray() : null;
             var ys = (c.YAxes != null) ? c.YAxes.OfType<Axis>().Select(a => MlBlackAxis(a, font, titleFont)).ToArray() : null;
             var savedDl = new List<(object s, System.Reflection.PropertyInfo pi, object old)>();
             var savedStroke = new List<(object p, System.Reflection.PropertyInfo pi, object old)>();
+            var savedGeom = new List<(object s, System.Reflection.PropertyInfo pi, object old)>();
             if (c.Series != null)
                 foreach (var s in c.Series)
                 {
                     var pi = s.GetType().GetProperty("DataLabelsSize");
                     if (pi != null && pi.CanWrite) { try { savedDl.Add((s, pi, pi.GetValue(s))); pi.SetValue(s, Convert.ChangeType(numFont, pi.PropertyType)); } catch { } }
+                    // Point markers (scatter dots, line markers). Series that hide their points (size 0) keep doing so.
+                    var gi = s.GetType().GetProperty("GeometrySize");
+                    if (gi != null && gi.CanWrite)
+                    {
+                        try
+                        {
+                            object old = gi.GetValue(s);
+                            if (Convert.ToDouble(old) > 0) { savedGeom.Add((s, gi, old)); gi.SetValue(s, Convert.ChangeType(pointSize, gi.PropertyType)); }
+                        }
+                        catch { }
+                    }
                     try
                     {
-                        var sp = s.GetType().GetProperty("Stroke")?.GetValue(s);
+                        // Scatter outlines would grow the dots with the line width; Point size controls them instead.
+                        bool scatter = s.GetType().Name.StartsWith("ScatterSeries");
+                        var sp = scatter ? null : s.GetType().GetProperty("Stroke")?.GetValue(s);
                         var st = sp?.GetType().GetProperty("StrokeThickness");
                         if (sp != null && st != null && st.CanWrite) { savedStroke.Add((sp, st, st.GetValue(sp))); st.SetValue(sp, Convert.ChangeType(lineW, st.PropertyType)); }
                     }
@@ -150,6 +177,7 @@ namespace ArchiAI.Views
             {
                 foreach (var (s, pi, old) in savedDl) { try { pi.SetValue(s, old); } catch { } }
                 foreach (var (p, pi, old) in savedStroke) { try { pi.SetValue(p, old); } catch { } }
+                foreach (var (s, pi, old) in savedGeom) { try { pi.SetValue(s, old); } catch { } }
             }
         }
 
