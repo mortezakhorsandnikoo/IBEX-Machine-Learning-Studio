@@ -78,14 +78,29 @@ namespace ArchiAI.ML
         XGBoost     // XGBoostSharp (batch 2)
     }
 
-    // one hyperparameter spec (for building sliders + validation curve)
+    // one hyperparameter spec (typed input box + validation curve).
+    // Lo..Hi is only the sweep range of the validation curve; the box accepts any value
+    // that passes IsValid (integers >= 1, decimals >= 0 or > 0, optional hard Max).
     public class HyperSpec
     {
-        public string Name;
+        public string Name, Label;
         public double Lo, Hi, Default;
+        public double Max = double.PositiveInfinity;
         public bool IsInteger;
-        public HyperSpec(string n, double lo, double hi, double def, bool isInt)
-        { Name = n; Lo = lo; Hi = hi; Default = def; IsInteger = isInt; }
+        public HyperSpec(string n, double lo, double hi, double def, bool isInt, string label = null, double max = double.PositiveInfinity)
+        { Name = n; Lo = lo; Hi = hi; Default = def; IsInteger = isInt; Label = label ?? n; Max = max; }
+
+        public string Describe() => IsInteger
+            ? (double.IsPositiveInfinity(Max) ? "a whole number of 1 or more" : $"a whole number from 1 to {Max:0.####}")
+            : (Lo > 0 ? "a number greater than 0" : "a number of 0 or more")
+              + (double.IsPositiveInfinity(Max) ? "" : $" and at most {Max:0.####}");
+
+        public bool IsValid(double v)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v) || v > Max) return false;
+            if (IsInteger) return v >= 1 && Math.Abs(v - Math.Round(v)) < 1e-9;
+            return Lo > 0 ? v > 0 : v >= 0;
+        }
     }
 
     public static class RegModelInfo
@@ -111,7 +126,7 @@ namespace ArchiAI.ML
             t == RegModelType.RandomForest || t == RegModelType.FastTree ||
             t == RegModelType.LightGBM || t == RegModelType.XGBoost;
 
-        // Hyperparameters shown as sliders. First entry = the one used for the Validation Curve.
+        // Hyperparameters shown as typed input boxes. First entry = the one used for the Validation Curve.
         public static List<HyperSpec> Hyper(RegModelType t)
         {
             switch (t)
@@ -124,9 +139,9 @@ namespace ArchiAI.ML
                         new HyperSpec("lambda", 0, 0.1, 1e-3, false) };
                 case RegModelType.RandomForest:
                     return new List<HyperSpec> {
-                        new HyperSpec("trees", 10, 300, 50, true),
-                        new HyperSpec("maxDepth", 2, 30, 12, true),
-                        new HyperSpec("minLeaf", 1, 50, 10, true) };
+                        new HyperSpec("trees", 10, 300, 50, true, "Trees"),
+                        new HyperSpec("maxDepth", 2, 30, 12, true, "Max Depth"),
+                        new HyperSpec("minLeaf", 1, 50, 10, true, "Min Samples / Leaf") };
                 case RegModelType.MLP:
                     return new List<HyperSpec> {
                         new HyperSpec("hiddenSize", 4, 128, 32, true),
@@ -159,7 +174,7 @@ namespace ArchiAI.ML
                         new HyperSpec("numRounds", 50, 500, 200, true),
                         new HyperSpec("maxDepth", 3, 10, 6, true),
                         new HyperSpec("eta", 0.01, 0.5, 0.1, false),
-                        new HyperSpec("subsample", 0.5, 1.0, 0.8, false) };
+                        new HyperSpec("subsample", 0.5, 1.0, 0.8, false, null, 1.0) };
                 default: return new List<HyperSpec>();
             }
         }

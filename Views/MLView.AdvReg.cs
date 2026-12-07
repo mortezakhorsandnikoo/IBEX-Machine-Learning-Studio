@@ -22,7 +22,7 @@ namespace ArchiAI.Views
         private IRegressionModel _advModel;
         private RegModelType _advTrainedType;
         private string[] _advFeatureNames;
-        private readonly List<(HyperSpec spec, Slider slider, TextBlock val)> _advHyper = new();
+        private readonly List<(HyperSpec spec, TextBox box)> _advHyper = new();
         private readonly List<TextBox> _advPredictBoxes = new();
 
         // The single Regression dropdown drives this: index 0=Linear, 1=Polynomial,
@@ -45,6 +45,7 @@ namespace ArchiAI.Views
         }
 
 
+        // Same layout as the Classification settings: a label above a typed box.
         private void BuildAdvHyper()
         {
             if (AdvHyperPanel == null) return;
@@ -52,26 +53,41 @@ namespace ArchiAI.Views
             _advHyper.Clear();
             foreach (var spec in RegModelInfo.Hyper(AdvType()))
             {
-                var val = new TextBlock { Foreground = Brushes.DarkSlateGray, FontSize = 12 };
-                var lbl = new TextBlock { Foreground = AdvB("#334155"), FontSize = 12, Margin = new Thickness(0, 6, 0, 0) };
-                lbl.Inlines.Add(new System.Windows.Documents.Run(spec.Name + ": "));
-                lbl.Inlines.Add(val);
-                var sl = new Slider { Minimum = spec.Lo, Maximum = spec.Hi, Value = spec.Default };
-                if (spec.IsInteger) { sl.IsSnapToTickEnabled = true; sl.TickFrequency = 1; }
-                val.Text = spec.IsInteger ? ((int)spec.Default).ToString() : spec.Default.ToString("0.####");
-                sl.ValueChanged += (o, e) => val.Text = spec.IsInteger ? ((int)sl.Value).ToString() : sl.Value.ToString("0.####");
-                AdvHyperPanel.Children.Add(lbl);
-                AdvHyperPanel.Children.Add(sl);
-                _advHyper.Add((spec, sl, val));
+                AdvHyperPanel.Children.Add(new TextBlock { Text = spec.Label, Foreground = AdvB("#172B45"), FontSize = 13 });
+                var box = new TextBox
+                {
+                    Text = spec.IsInteger ? ((int)spec.Default).ToString(CultureInfo.InvariantCulture)
+                                          : spec.Default.ToString("0.####", CultureInfo.InvariantCulture),
+                    FontSize = 13,
+                    Background = AdvB("#F1F5F9"),
+                    Foreground = AdvB("#172B45"),
+                    BorderBrush = AdvB("#E2E7EF"),
+                    Padding = new Thickness(8, 5, 8, 5),
+                    Margin = new Thickness(0, 3, 0, 10),
+                    ToolTip = $"Type {spec.Describe()}. Default {spec.Default.ToString("0.####", CultureInfo.InvariantCulture)}."
+                };
+                AdvHyperPanel.Children.Add(box);
+                _advHyper.Add((spec, box));
             }
         }
 
-        private Dictionary<string, double> AdvReadHyper()
+        // Reads the typed boxes. Returns false with a message when a box is not a valid value.
+        private bool TryAdvReadHyper(out Dictionary<string, double> d, out string error)
         {
-            var d = new Dictionary<string, double>();
-            foreach (var h in _advHyper)
-                d[h.spec.Name] = h.spec.IsInteger ? Math.Round(h.slider.Value) : h.slider.Value;
-            return d;
+            d = new Dictionary<string, double>();
+            error = null;
+            foreach (var (spec, box) in _advHyper)
+            {
+                string text = (box.Text ?? "").Trim();
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || !spec.IsValid(v))
+                {
+                    error = $"{spec.Label}: \"{text}\" is not valid. Type {spec.Describe()}.";
+                    box.Focus();
+                    return false;
+                }
+                d[spec.Name] = spec.IsInteger ? Math.Round(v) : v;
+            }
+            return true;
         }
 
         private class AdvResult
@@ -104,7 +120,7 @@ namespace ArchiAI.Views
             catch (System.Exception ex) { TxtAdvResults.Text = ex.Message; return; }
 
             var type = AdvType();
-            var hyper = AdvReadHyper();
+            if (!TryAdvReadHyper(out var hyper, out string hyperError)) { TxtAdvResults.Text = hyperError; return; }
             if (!TryReadSplit(TxtAdvSplitTrain, TxtAdvSplitVal, TxtAdvSplitTest, out var ratios, out string splitError)) { TxtAdvResults.Text = splitError; return; }
             bool cv = ChkAdvKFold.IsChecked == true;
             int folds = ParseFolds(TxtAdvFolds.Text);
