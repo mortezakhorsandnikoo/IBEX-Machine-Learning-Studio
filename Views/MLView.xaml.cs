@@ -162,34 +162,7 @@ namespace ArchiAI.Views
 
 
         // ================ LABEL ENCODER ================
-        private void LabelEncode_Click(object sender, RoutedEventArgs e)
-        {
-            if (string.IsNullOrEmpty(_loadedCsvPath) || !File.Exists(_loadedCsvPath))
-            {
-                PrepStatus("⚠ Load a CSV file first from the Data tab!");
-                return;
-            }
-
-            try
-            {
-                // Parse user-specified columns (if any)
-                int[] targetCols = null;
-                string colText = TxtEncoderCols.Text.Trim();
-                if (!string.IsNullOrEmpty(colText))
-                {
-                    targetCols = colText.Split(',')
-                        .Select(s => s.Trim())
-                        .Where(s => int.TryParse(s, out _))
-                        .Select(s => int.Parse(s))
-                        .ToArray();
-
-                    if (targetCols.Length == 0) targetCols = null;
-                }
-                RunLabelEncode(targetCols);
-            }
-            catch (Exception ex) { PrepStatus("Encoder error: " + ex.Message); }
-        }
-
+        // Started from Preprocessing → Text columns & Encoding (EncodeColumns_Click), method "Label".
         private void RunLabelEncode(int[] targetCols)
         {
             try
@@ -211,39 +184,8 @@ namespace ArchiAI.Views
                 // Keep every column's mapping (not only the last run) so it can be shown again later.
                 foreach (var kvp in result.Mappings) _encodingMaps[kvp.Key] = new Dictionary<string, int>(kvp.Value);
 
-                // Build report
-                var sb = new StringBuilder();
-                sb.AppendLine($"Encoded Columns:    {_encodingMaps.Count}");
-                sb.AppendLine($"Total Values Encoded (last run): {result.TotalEncoded}");
-                sb.AppendLine();
-
-                foreach (var kvp in _encodingMaps)
-                {
-                    sb.AppendLine($"Column: {kvp.Key}");
-                    sb.AppendLine("─────────────────────────────");
-                    foreach (var mapping in kvp.Value.OrderBy(m => m.Value))
-                    {
-                        sb.AppendLine($"  {mapping.Key,-20} → {mapping.Value}");
-                    }
-                    sb.AppendLine();
-                }
-
-                TxtEncoderReport.Text = sb.ToString();
+                TxtEncoderReport.Text = $"Total Values Encoded (last run): {result.TotalEncoded}\n\n" + EncodingReportText();
                 EncoderBorder.Visibility = Visibility.Visible;
-
-                // Preview table
-                var dt = new DataTable();
-                foreach (var h in result.Headers) dt.Columns.Add(h);
-                int preview = Math.Min(result.EncodedData.Length, 200);
-                for (int i = 0; i < preview; i++)
-                {
-                    var row = dt.NewRow();
-                    for (int j = 0; j < result.Headers.Length; j++)
-                        row[j] = result.EncodedData[i][j];
-                    dt.Rows.Add(row);
-                }
-                EncoderGrid.ItemsSource = dt.DefaultView;
-                EncoderPreviewBorder.Visibility = Visibility.Visible;
 
                 // Save encoded file
                 string dir = Path.GetDirectoryName(_loadedCsvPath);
@@ -261,6 +203,7 @@ namespace ArchiAI.Views
                 _dataset = MLDataset.LoadCsv(encodedPath);
                 _loadedCsvPath = encodedPath;
                 RefreshDataPreview();
+                ShowPreparedPreview("encoding");
 
                 PrepStatus($"✅ Encoded {result.Mappings.Count} columns. Saved: {encodedPath}");
             }
@@ -900,7 +843,7 @@ namespace ArchiAI.Views
                 int totalMissing = 0;
                 var parsed = lines.Skip(1).Select(l => CsvText.SplitLine(l, colCount)).ToList();
                 // Text columns (addresses, names...) are not missing values: they are listed in
-                // "Text & problem columns" where they can be removed or encoded.
+                // "Text columns & Encoding" where they can be removed or encoded.
                 bool[] textCols = CsvText.DetectTextColumns(parsed, colCount);
 
                 for (int i = 1; i < lines.Length; i++)
@@ -1167,6 +1110,7 @@ namespace ArchiAI.Views
             for (int i = 0; i < _pageResetVersions.Length; i++) _pageResetVersions[i]++;
             _preprocessingSteps.Clear();
             _encodingMaps.Clear();
+            _oneHotSources.Clear();
             ClearCrossValidationTables();
             // Reset fields
             _dataset = null;
@@ -1246,7 +1190,11 @@ namespace ArchiAI.Views
             TxtEncoderReport.Text = "";
             EncoderPreviewBorder.Visibility = Visibility.Collapsed;
             EncoderGrid.ItemsSource = null;
-            TxtEncoderCols.Text = "";
+            TxtEncoderPreviewTitle.Text = "Data Preview";
+            if (ChkEncodeNumeric != null) ChkEncodeNumeric.IsChecked = false;
+            CmbEncodeMethod.SelectedIndex = 0;
+            TxtOrdinalOrder.Text = "";
+            ChkOneHotDropFirst.IsChecked = false;
 
             TxtPrepStatus.Text = "Load data in Data tab first.";
 
