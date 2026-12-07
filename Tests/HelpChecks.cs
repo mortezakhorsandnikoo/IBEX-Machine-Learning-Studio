@@ -36,7 +36,7 @@ internal static partial class Smoke
         Assert(HelpCatalog.Search(catalog, "PCA original prediction").Any(m => m.Topic.Id == "pca"), "Multiple words find original-feature PCA instructions");
         Assert(HelpCatalog.Search(catalog, "K-fold combined").Any(m => m.Topic.Id == "cross-validation"), "Punctuation and case are normalized for search");
         Assert(HelpCatalog.Search(catalog, "epsilon").Any(m => m.Topic.Id == "rbf"), "Search covers parameter names in the full article");
-        Assert(HelpCatalog.Search(catalog, "", "Clustering algorithms").Count == 4, "Category filtering isolates four clustering algorithms");
+        Assert(HelpCatalog.Search(catalog, "", "Clustering algorithms").Count == 6, "Category filtering isolates six clustering algorithms");
         Assert(HelpCatalog.Search(catalog, "zzzznoresult").Count == 0, "Unknown term returns no results");
         Assert(catalog.Count(t => t.Category == "Regression algorithms") == 11 && catalog.Count(t => t.Category == "Classification algorithms") == 9, "All regression and classification algorithms documented");
 

@@ -1247,6 +1247,8 @@
                                     <ComboBoxItem Content="DBSCAN"/>
                                     <ComboBoxItem Content="Hierarchical"/>
                                     <ComboBoxItem Content="Fuzzy C-Means"/>
+                                    <ComboBoxItem Content="K-Medoids"/>
+                                    <ComboBoxItem Content="K-Modes (categorical)"/>
                                 </ComboBox>
                                 <CheckBox x:Name="ChkClustStandardize" Click="ClustStandardize_Click" Content="Standardize features before clustering" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,10" ToolTip="Off (default): clustering uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) before clustering; applies to the elbow curve and dendrogram too."/>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
@@ -1257,7 +1259,47 @@
                                         <ComboBoxItem Content="complete"/>
                                     </ComboBox>
                                 </StackPanel>
-                                <!-- Step 1 for K-Means: elbow method -->
+                                <!-- K-Means: starting centers -->
+                                <StackPanel x:Name="ClustKMeansInitParams">
+                                    <TextBlock Text="Initialization" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClustInit" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="0" SelectionChanged="ClustOption_Changed"
+                                              ToolTip="k-means++ (default, as in scikit-learn): spread-out starting centers chosen by distance. random: k random rows.">
+                                        <ComboBoxItem Content="k-means++"/>
+                                        <ComboBoxItem Content="random"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <!-- K-Medoids: solver and distance -->
+                                <StackPanel x:Name="ClustMedoidParams" Visibility="Collapsed">
+                                    <TextBlock Text="Method" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClustMedoidMethod" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="0" SelectionChanged="ClustOption_Changed"
+                                              ToolTip="PAM: BUILD + SWAP, best quality, up to 5000 rows. Alternate: faster medoid updates with a k-medoids++ start, any size.">
+                                        <ComboBoxItem Content="PAM (BUILD + SWAP)"/>
+                                        <ComboBoxItem Content="Alternate (k-medoids++ start)"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Distance metric" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClustMetric" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="0" SelectionChanged="ClustOption_Changed">
+                                        <ComboBoxItem Content="Euclidean"/>
+                                        <ComboBoxItem Content="Manhattan"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <!-- K-Modes: starting modes and categorical columns -->
+                                <StackPanel x:Name="ClustModesParams" Visibility="Collapsed">
+                                    <TextBlock Text="Initialization" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClustModesInit" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="0" SelectionChanged="ClustOption_Changed"
+                                              ToolTip="Cao (default, deterministic): dense and mutually different rows. Huang: values drawn by frequency. random: k random rows.">
+                                        <ComboBoxItem Content="Cao"/>
+                                        <ComboBoxItem Content="Huang"/>
+                                        <ComboBoxItem Content="random"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Categorical columns" Foreground="#172B45" FontSize="13"/>
+                                    <TextBlock Text="Each distinct value is one category; text columns from the file can be used." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                    <Border BorderBrush="#E2E7EF" BorderThickness="1" CornerRadius="4" Background="#F8FAFC" Margin="0,0,0,10" MaxHeight="180">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="ClustModesColumns" Margin="6,4"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </StackPanel>
+                                <!-- Step 1 for K-Means / K-Medoids / K-Modes: elbow method -->
                                 <StackPanel x:Name="ClustElbowParams">
                                     <TextBlock Text="Step 1 · Elbow method: largest k to test" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="TxtElbowMaxK" Text="10" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,6"/>
@@ -1277,6 +1319,11 @@
                                 <StackPanel x:Name="ClustIterParams">
                                     <TextBlock Text="Iterations" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="TxtClustIter" Text="100" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                </StackPanel>
+                                <StackPanel x:Name="ClustNInitParams">
+                                    <TextBlock Text="Restarts (n_init)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBox x:Name="TxtClustNInit" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                             ToolTip="Number of independent starts; the run with the lowest cost is kept (scikit-learn n_init)."/>
                                 </StackPanel>
                                 <StackPanel x:Name="ClustFuzzyParams" Visibility="Collapsed">
                                     <TextBlock Text="Fuzziness (m)" Foreground="#172B45" FontSize="13"/>
@@ -1312,7 +1359,7 @@
                     <StackPanel Margin="10">
                         <Border x:Name="ClustElbowBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Elbow method · within-cluster sum of squares (WCSS) by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock x:Name="TxtElbowTitle" Text="Elbow method · within-cluster sum of squares (WCSS) by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
                                 <TextBlock x:Name="TxtElbowInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5" Text="Click ‘Show elbow method’ to plot WCSS for each k."/>
                                 <lvc:CartesianChart x:Name="ClustElbowChart" Height="300"/>
                             </StackPanel>
