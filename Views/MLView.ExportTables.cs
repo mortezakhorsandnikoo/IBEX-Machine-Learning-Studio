@@ -1,3 +1,4 @@
+using ArchiAI.ML;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -91,10 +92,23 @@ namespace ArchiAI.Views
             if (MainTabs.SelectedIndex == 3 && _clsResult?.Confusion != null)
             {
                 var labels = _clsResult.Classes;
-                var rows = new List<object[]> { new object[] { "Actual / Predicted" }.Concat(labels.Cast<object>()).ToArray() };
-                for (int i = 0; i < labels.Length; i++)
-                    rows.Add(new object[] { labels[i] }.Concat(Enumerable.Range(0, labels.Length).Select(j => (object)_clsResult.Confusion[i, j])).ToArray());
-                output["confusion_matrix"] = CsvRows(rows);
+                // One confusion matrix and per-class table for each split (train / validation / test);
+                // under K-fold CV only the final model's test rows, as on screen.
+                var sets = new List<(string Name, ClassMetrics Metrics)>();
+                if (_clsCv == null) { sets.Add(("train", _clsResult.TrainMetrics)); sets.Add(("validation", _clsResult.ValMetrics)); }
+                sets.Add(("test", _clsResult.TestMetrics));
+                foreach (var (name, m) in sets)
+                {
+                    if (m == null || m.Count == 0) continue;
+                    var rows = new List<object[]> { new object[] { "Actual / Predicted" }.Concat(labels.Cast<object>()).ToArray() };
+                    for (int i = 0; i < labels.Length; i++)
+                        rows.Add(new object[] { labels[i] }.Concat(Enumerable.Range(0, labels.Length).Select(j => (object)m.Confusion[i, j])).ToArray());
+                    output["confusion_matrix_" + name] = CsvRows(rows);
+                    var metricRows = new List<object[]> { new object[] { "Class", "Precision", "Recall", "F1", "Support" } };
+                    for (int c = 0; c < labels.Length; c++)
+                        metricRows.Add(new object[] { labels[c], m.Precision[c], m.Recall[c], m.F1[c], Enumerable.Range(0, labels.Length).Sum(j => m.Confusion[c, j]) });
+                    output["classification_metrics_" + name] = CsvRows(metricRows);
+                }
             }
             if (MainTabs.SelectedIndex == 4 && _clustResult?.Labels != null)
                 output["cluster_assignments"] = CsvRows(new[] { new object[] { "Row", "Cluster" } }.Concat(_clustResult.Labels.Select((label, index) => new object[] { index, label })));

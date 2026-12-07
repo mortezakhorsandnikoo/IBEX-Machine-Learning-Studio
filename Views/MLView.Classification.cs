@@ -179,8 +179,34 @@ namespace ArchiAI.Views
             if (r.HasTest)
                 sb.AppendLine($"Test accuracy: {r.TestAccuracy:F2}%   Macro-F1: {r.MacroF1:F3}");
             else
-                sb.AppendLine("No test share: per-class metrics and the confusion matrix below are empty.");
+                sb.AppendLine("No test share: the Test confusion matrix and per-class results are empty.");
             TxtClsResults.Text = sb.ToString();
+            ShowClsEvalSet();
+        }
+
+        private void ClsEvalSet_Checked(object sender, RoutedEventArgs e) => ShowClsEvalSet();
+
+        // Confusion matrix, per-class F1 chart and per-class table for the split picked in the
+        // Train / Validation / Test bar. Under K-fold CV the bar is hidden and the final model's
+        // test rows are shown (the fold results are in the CV table above).
+        private void ShowClsEvalSet()
+        {
+            if (_clsResult == null || ClsEvalSetBar == null || RbClsEvalVal == null || RbClsEvalTest == null) return;
+            var r = _clsResult;
+            bool cv = _clsCv != null;
+            ClsEvalSetBar.Visibility = cv ? Visibility.Collapsed : Visibility.Visible;
+            RbClsEvalVal.Visibility = r.ValMetrics != null ? Visibility.Visible : Visibility.Collapsed;
+            if (RbClsEvalVal.IsChecked == true && r.ValMetrics == null) { RbClsEvalTest.IsChecked = true; return; }
+
+            ClassMetrics m; string set;
+            if (!cv && RbClsEvalTrain.IsChecked == true) { m = r.TrainMetrics; set = "Train Set"; }
+            else if (!cv && RbClsEvalVal.IsChecked == true) { m = r.ValMetrics; set = "Validation Set"; }
+            else { m = r.TestMetrics; set = cv ? "Test Set, final model" : "Test Set"; }
+            if (m == null) return;
+            string n = m.Count > 0 ? $", n={m.Count}" : "";
+            TxtClsConfTitle.Text = $"Confusion Matrix ({set}{n})";
+            TxtClsF1Title.Text = $"Per-Class F1 Score ({set})";
+            TxtClsMetricsTitle.Text = $"Per-Class Metrics ({set})";
 
             // per-class metrics grid
             var dt = new DataTable();
@@ -188,19 +214,23 @@ namespace ArchiAI.Views
             dt.Columns.Add("Precision");
             dt.Columns.Add("Recall");
             dt.Columns.Add("F1");
+            dt.Columns.Add("Support");
             for (int c = 0; c < r.Classes.Length; c++)
             {
+                int support = 0;
+                for (int j = 0; j < r.Classes.Length; j++) support += m.Confusion[c, j];
                 var row = dt.NewRow();
                 row[0] = r.Classes[c].ToString("G6");
-                row[1] = r.Precision[c].ToString("F3");
-                row[2] = r.Recall[c].ToString("F3");
-                row[3] = r.F1[c].ToString("F3");
+                row[1] = m.Precision[c].ToString("F3");
+                row[2] = m.Recall[c].ToString("F3");
+                row[3] = m.F1[c].ToString("F3");
+                row[4] = support.ToString(CultureInfo.InvariantCulture);
                 dt.Rows.Add(row);
             }
             ClsMetricsGrid.ItemsSource = dt.DefaultView;
 
             // per-class F1 bar chart
-            var f1vals = r.F1.ToList();
+            var f1vals = m.F1.ToList();
             var labels = r.Classes.Select(c => c.ToString("G4")).ToList();
             ClsF1Chart.Series = new ISeries[]
             {
@@ -223,15 +253,15 @@ namespace ArchiAI.Views
                     LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, MinLimit = 0, MaxLimit = 1 }
             };
 
-            DrawConfusionMatrix(r);
+            DrawConfusionMatrix(r.Classes, m.Confusion);
         }
 
-        private void DrawConfusionMatrix(ClassificationResult r)
+        private void DrawConfusionMatrix(double[] classes, int[,] confusion)
         {
             ClsConfCanvas.Children.Clear();
-            int n = r.Classes.Length;
+            int n = classes.Length;
             int max = 0;
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (r.Confusion[i, j] > max) max = r.Confusion[i, j];
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (confusion[i, j] > max) max = confusion[i, j];
             if (max == 0) max = 1;
 
             double canvasW = ClsConfCanvas.ActualWidth > 10 ? ClsConfCanvas.ActualWidth : 520;
@@ -247,16 +277,16 @@ namespace ArchiAI.Views
                 dc.DrawText(MkTxt("Actual ↓", 11, Brushes.Gray), new Point(4, 24));
                 for (int j = 0; j < n; j++)
                 {
-                    var ft = MkTxt(r.Classes[j].ToString("G4"), 10, Brushes.DimGray);
+                    var ft = MkTxt(classes[j].ToString("G4"), 10, Brushes.DimGray);
                     dc.DrawText(ft, new Point(labelW + j * cell + cell / 2 - ft.Width / 2, top - 18));
                 }
                 for (int i = 0; i < n; i++)
                 {
-                    var rl = MkTxt(r.Classes[i].ToString("G4"), 10, Brushes.DimGray);
+                    var rl = MkTxt(classes[i].ToString("G4"), 10, Brushes.DimGray);
                     dc.DrawText(rl, new Point(labelW - rl.Width - 6, top + i * cell + cell / 2 - rl.Height / 2));
                     for (int j = 0; j < n; j++)
                     {
-                        int v = r.Confusion[i, j];
+                        int v = confusion[i, j];
                         double t = (double)v / max;
                         // correct predictions (diagonal) in navy tones, errors in brick tones
                         Color col = (i == j) ? ChartTheme.Sequential(t) : ChartTheme.SequentialWarm(t);

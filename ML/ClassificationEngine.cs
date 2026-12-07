@@ -8,6 +8,44 @@ namespace ArchiAI.ML
 {
     public enum ClassifierType { LogisticRegression = 0, KNN = 1, NaiveBayes = 2, SVM = 3, RandomForest = 4, FastTree = 5, LightGBM = 6, XGBoost = 7, ANN = 8 }
 
+    // Confusion matrix and per-class metrics of one split (train, validation or test).
+    public class ClassMetrics
+    {
+        public int Count { get; set; }
+        public int[,] Confusion { get; set; }          // [actualClassIdx, predClassIdx]
+        public double[] Precision { get; set; }
+        public double[] Recall { get; set; }
+        public double[] F1 { get; set; }
+        public double Accuracy { get; set; } = double.NaN;   // percent
+        public double MacroF1 { get; set; } = double.NaN;
+
+        public static ClassMetrics From(int[] actual, int[] predicted, int nClasses)
+        {
+            var conf = new int[nClasses, nClasses];
+            int correct = 0;
+            for (int i = 0; i < actual.Length; i++) { conf[actual[i], predicted[i]]++; if (actual[i] == predicted[i]) correct++; }
+            var prec = new double[nClasses];
+            var rec = new double[nClasses];
+            var f1 = new double[nClasses];
+            for (int c = 0; c < nClasses; c++)
+            {
+                int tp = conf[c, c], fp = 0, fn = 0;
+                for (int k = 0; k < nClasses; k++)
+                    if (k != c) { fp += conf[k, c]; fn += conf[c, k]; }
+                prec[c] = (tp + fp) == 0 ? 0 : (double)tp / (tp + fp);
+                rec[c] = (tp + fn) == 0 ? 0 : (double)tp / (tp + fn);
+                f1[c] = (prec[c] + rec[c]) == 0 ? 0 : 2 * prec[c] * rec[c] / (prec[c] + rec[c]);
+            }
+            return new ClassMetrics
+            {
+                Count = actual.Length,
+                Confusion = conf, Precision = prec, Recall = rec, F1 = f1,
+                Accuracy = actual.Length == 0 ? double.NaN : 100.0 * correct / actual.Length,
+                MacroF1 = actual.Length == 0 ? double.NaN : f1.Average()
+            };
+        }
+    }
+
     public class ClassificationResult
     {
         public PredictionRecipe Pipeline { get; set; }
@@ -29,6 +67,10 @@ namespace ArchiAI.ML
         public double ValMacroF1 { get; set; } = double.NaN;
         public bool HasTest => TestActual != null && TestActual.Length > 0;
         public int[,] Confusion { get; set; }          // [actualClassIdx, predClassIdx] on test
+        // Confusion matrix + per-class precision/recall/F1 for each split (null when the split is empty / unknown).
+        public ClassMetrics TrainMetrics { get; set; }
+        public ClassMetrics ValMetrics { get; set; }
+        public ClassMetrics TestMetrics { get; set; }
         public double[] TestActual { get; set; }
         public double[] TestPredictions { get; set; }
         public string ConvergenceMessage { get; set; }
@@ -269,35 +311,21 @@ namespace ArchiAI.ML
             res.TrainAccuracy = ytr.Zip(trPred, (a, p) => a == p ? 1 : 0).Average() * 100;
             res.TestAccuracy = yte.Length == 0 ? double.NaN : yte.Zip(tePred, (a, p) => a == p ? 1 : 0).Average() * 100;
 
-            var conf = new int[nClasses, nClasses];
-            for (int i = 0; i < yte.Length; i++) conf[yte[i], tePred[i]]++;
-            res.Confusion = conf;
-
-            var prec = new double[nClasses];
-            var rec = new double[nClasses];
-            var f1 = new double[nClasses];
-            for (int c = 0; c < nClasses; c++)
-            {
-                int tp = conf[c, c];
-                int fp = 0, fn = 0;
-                for (int k = 0; k < nClasses; k++)
-                {
-                    if (k != c) { fp += conf[k, c]; fn += conf[c, k]; }
-                }
-                prec[c] = (tp + fp) == 0 ? 0 : (double)tp / (tp + fp);
-                rec[c] = (tp + fn) == 0 ? 0 : (double)tp / (tp + fn);
-                f1[c] = (prec[c] + rec[c]) == 0 ? 0 : 2 * prec[c] * rec[c] / (prec[c] + rec[c]);
-            }
-            res.Precision = prec; res.Recall = rec; res.F1 = f1;
-            res.MacroF1 = yte.Length == 0 ? double.NaN : f1.Average();
+            var test = ClassMetrics.From(yte, tePred, nClasses);
+            res.TestMetrics = test;
+            res.Confusion = test.Confusion;
+            res.Precision = test.Precision; res.Recall = test.Recall; res.F1 = test.F1;
+            res.MacroF1 = yte.Length == 0 ? double.NaN : test.MacroF1;
             if (valIdx.Length > 0)
             {
                 var yva = valIdx.Select(i => yIdx[i]).ToArray();
                 var vaPred = valIdx.Select(i => classify(X[i])).ToArray();
-                res.ValAccuracy = yva.Zip(vaPred, (a, p) => a == p ? 1 : 0).Average() * 100;
-                res.ValMacroF1 = MacroF1Of(yva, vaPred, nClasses);
+                res.ValMetrics = ClassMetrics.From(yva, vaPred, nClasses);
+                res.ValAccuracy = res.ValMetrics.Accuracy;
+                res.ValMacroF1 = res.ValMetrics.MacroF1;
             }
-            res.TrainMacroF1 = MacroF1Of(ytr, trPred, nClasses);
+            res.TrainMetrics = ClassMetrics.From(ytr, trPred, nClasses);
+            res.TrainMacroF1 = res.TrainMetrics.MacroF1;
             res.TestActual = yte.Select(i => classes[i]).ToArray();
             res.TestPredictions = tePred.Select(i => classes[i]).ToArray();
             return res;
@@ -356,23 +384,6 @@ namespace ArchiAI.ML
         {
             if (t <= 0) return;
             for (int j = 0; j < w.Length; j++) w[j] = Math.Sign(w[j]) * Math.Max(0, Math.Abs(w[j]) - t);
-        }
-
-        private static double MacroF1Of(int[] actual, int[] predicted, int nClasses)
-        {
-            var c = new int[nClasses, nClasses];
-            for (int i = 0; i < actual.Length; i++) c[actual[i], predicted[i]]++;
-            double sum = 0;
-            for (int k = 0; k < nClasses; k++)
-            {
-                int tp = c[k, k], fp = 0, fn = 0;
-                for (int j = 0; j < nClasses; j++)
-                    if (j != k) { fp += c[j, k]; fn += c[k, j]; }
-                double p = (tp + fp) == 0 ? 0 : (double)tp / (tp + fp);
-                double r = (tp + fn) == 0 ? 0 : (double)tp / (tp + fn);
-                sum += (p + r) == 0 ? 0 : 2 * p * r / (p + r);
-            }
-            return nClasses == 0 ? 0 : sum / nClasses;
         }
 
         private double[] TrainBinaryLogistic(double[][] X, double[] y, int nFeat)

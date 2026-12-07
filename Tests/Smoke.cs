@@ -179,6 +179,13 @@ internal static partial class Smoke
             "Classification reports every fold and counts every held-out row once");
         Assert(cls.Report.Rows.Take(3).All(r => r.TrainScore == 100), "Training accuracy comes from each fold's own fitted model");
         Assert(cls.Report.Rows.Take(3).Select(r => r.TestScore).SequenceEqual(cls.FoldAccuracy), "Classification table matches engine fold accuracy");
+        // Confusion matrix + per-class metrics for each split (Train / Validation / Test switch)
+        var split = new ClassificationEngine { Type = ClassifierType.KNN, Neighbors = 1, Ratios = new SplitRatios(0.6, 0.2, 0.2) }.Run(ds, 1, new[] { "X" });
+        int Total(ClassMetrics m) { int t = 0; foreach (int v in m.Confusion) t += v; return t; }
+        Assert(split.TrainMetrics != null && split.ValMetrics != null && split.TestMetrics != null, "Classification keeps train, validation and test metrics");
+        Assert(Total(split.TrainMetrics) + Total(split.ValMetrics) + Total(split.TestMetrics) == 11, "Split confusion matrices count every row once");
+        Assert(split.TrainMetrics.Accuracy == 100 && Math.Abs(split.TrainMetrics.MacroF1 - split.TrainMacroF1) < 1e-12, "1-NN is perfect on its own training rows");
+        Assert(ReferenceEquals(split.Confusion, split.TestMetrics.Confusion) && split.F1.SequenceEqual(split.TestMetrics.F1), "Legacy test properties match the Test metrics");
         view.LoadDataset(path); window.ShowSection(3); await Settle(window);
         Find<ComboBox>(view, "CmbClsAlgo").SelectedIndex = 1;
         Find<CheckBox>(view, "ChkClsKFold").IsChecked = true;

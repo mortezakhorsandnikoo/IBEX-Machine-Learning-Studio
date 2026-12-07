@@ -1106,7 +1106,7 @@
           "Import data with numeric class codes and select Classification.",
           "Choose the algorithm and target class column. Type the Train / Validation / Test shares (validation optional) and set the settings visible for that algorithm.",
           "Optionally enable K-fold and choose the fold count. The Random seed (default 42) fixes the row shuffle. Train the classifier.",
-          "Review accuracy, precision, recall, F1 and the confusion matrix. With K-fold, inspect the fold table and Combined test accuracy.",
+          "Review accuracy, precision, recall, F1 and the confusion matrix. Use the Train / Validation / Test switch above the confusion matrix to see them for each split (Validation appears only when the validation share is above 0). With K-fold, inspect the fold table and Combined test accuracy.",
           "Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed."
         ]
       },
@@ -1540,12 +1540,12 @@
           "Precision for a class asks: among predictions of this class, how many were correct?",
           "Recall for a class asks: among actual examples of this class, how many did the model find?",
           "F1 combines precision and recall. Macro F1 gives each class equal weight rather than letting a large class dominate.",
-          "In the confusion matrix, rows represent actual classes and columns represent predicted classes. Diagonal cells are correct predictions; off-diagonal cells identify the confusions."
+          "In the confusion matrix, rows represent actual classes and columns represent predicted classes. Diagonal cells are correct predictions; off-diagonal cells identify the confusions. Support is the number of actual rows of each class in the chosen split."
         ]
       },
       {
         "Kind": "note",
-        "Text": "In K-fold mode, the fold table is the place to read held-out fold accuracy. The current classification result plots and confusion matrix describe the final model fit and should not be treated as a pooled out-of-fold confusion matrix."
+        "Text": "Show results for switches the confusion matrix, Per-Class F1 Score and Per-Class Metrics between the Train, Validation and Test rows (Test is the default). Compare Train with Test: if a class has F1 near 1 on Train but much lower on Test, the model has memorized the training rows (overfitting), which is common with deep decision trees or a Random Forest with few trees. Exports include a confusion matrix and per-class table for every split. In K-fold mode the switch is hidden: the fold table is the place to read held-out fold accuracy, and the confusion matrix and per-class results describe the final model on the test rows; they should not be treated as a pooled out-of-fold confusion matrix."
       },
       {
         "Kind": "paragraph",

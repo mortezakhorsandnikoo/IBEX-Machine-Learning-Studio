@@ -1184,9 +1184,26 @@
                 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
                         <local:CrossValidationTable x:Name="ClsCvTable"/>
+                        <!-- Which rows the confusion matrix and per-class results describe (hidden under K-fold CV) -->
+                        <Border x:Name="ClsEvalSetBar" Background="#FFFFFF" CornerRadius="8" Padding="12,8" Margin="0,0,0,10"
+                                ToolTip="Compare the training rows with the held-out rows: a much better Train score than Test score means the model is overfitting.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Show results for:" Foreground="#22345A" FontSize="13" FontWeight="Bold"
+                                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <RadioButton x:Name="RbClsEvalTrain" Content="Train" GroupName="ClsEvalSet"
+                                             Foreground="#172B45" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0"
+                                             Checked="ClsEvalSet_Checked"/>
+                                <RadioButton x:Name="RbClsEvalVal" Content="Validation" GroupName="ClsEvalSet"
+                                             Foreground="#172B45" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0"
+                                             Visibility="Collapsed" Checked="ClsEvalSet_Checked"/>
+                                <RadioButton x:Name="RbClsEvalTest" Content="Test" GroupName="ClsEvalSet" IsChecked="True"
+                                             Foreground="#172B45" FontSize="13" VerticalAlignment="Center"
+                                             Checked="ClsEvalSet_Checked"/>
+                            </StackPanel>
+                        </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Confusion Matrix (Test Set)" Foreground="#22345A"
+                                <TextBlock x:Name="TxtClsConfTitle" Text="Confusion Matrix (Test Set)" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <Canvas x:Name="ClsConfCanvas" Height="320"
                                         Background="#FFFFFF" ClipToBounds="True"/>
@@ -1194,14 +1211,14 @@
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Per-Class F1 Score" Foreground="#22345A"
+                                <TextBlock x:Name="TxtClsF1Title" Text="Per-Class F1 Score (Test Set)" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="ClsF1Chart" Height="240"/>
                             </StackPanel>
                         </Border>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
                             <StackPanel>
-                                <TextBlock Text="Per-Class Metrics" Foreground="#22345A"
+                                <TextBlock x:Name="TxtClsMetricsTitle" Text="Per-Class Metrics (Test Set)" Foreground="#22345A"
                                            FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <DataGrid x:Name="ClsMetricsGrid"
                                           Background="#FFFFFF" Foreground="#172B45"
