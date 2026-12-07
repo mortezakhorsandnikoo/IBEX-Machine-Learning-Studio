@@ -55,7 +55,6 @@ namespace ArchiAI.Views
                     _clsResult = null; _clsCv = null;
                     _clsPredictBoxes.Clear(); ClsPredictInputs.Children.Clear();
                     TxtClsResults.Text = ClsPredictResult.Text = ""; ClsCvTable.Show(null);
-                    RbClsEvalTest.IsChecked = true; ClsEvalSetBar.Visibility = Visibility.Visible;
                     break;
                 case 4:
                     _clustResult = null; _clustPipeline = null;

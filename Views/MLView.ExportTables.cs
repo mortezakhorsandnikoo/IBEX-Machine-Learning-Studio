@@ -92,14 +92,10 @@ namespace ArchiAI.Views
             if (MainTabs.SelectedIndex == 3 && _clsResult?.Confusion != null)
             {
                 var labels = _clsResult.Classes;
-                // One confusion matrix and per-class table for each split (train / validation / test);
-                // under K-fold CV only the final model's test rows, as on screen.
-                var sets = new List<(string Name, ClassMetrics Metrics)>();
-                if (_clsCv == null) { sets.Add(("train", _clsResult.TrainMetrics)); sets.Add(("validation", _clsResult.ValMetrics)); }
-                sets.Add(("test", _clsResult.TestMetrics));
-                foreach (var (name, m) in sets)
+                // One confusion matrix and per-class table for each split shown (train / validation / test).
+                foreach (var (splitName, m, _) in ClsSplits())
                 {
-                    if (m == null || m.Count == 0) continue;
+                    string name = splitName.ToLowerInvariant().Replace(' ', '_');
                     var rows = new List<object[]> { new object[] { "Actual / Predicted" }.Concat(labels.Cast<object>()).ToArray() };
                     for (int i = 0; i < labels.Length; i++)
                         rows.Add(new object[] { labels[i] }.Concat(Enumerable.Range(0, labels.Length).Select(j => (object)m.Confusion[i, j])).ToArray());

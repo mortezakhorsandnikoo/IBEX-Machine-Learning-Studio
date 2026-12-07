@@ -179,69 +179,73 @@ namespace ArchiAI.Views
             if (r.HasTest)
                 sb.AppendLine($"Test accuracy: {r.TestAccuracy:F2}%   Macro-F1: {r.MacroF1:F3}");
             else
-                sb.AppendLine("No test share: the Test confusion matrix and per-class results are empty.");
+                sb.AppendLine("No test share: only training (and validation) results are shown below.");
             TxtClsResults.Text = sb.ToString();
-            ShowClsEvalSet();
+            ShowClsSplits();
         }
 
-        private void ClsEvalSet_Checked(object sender, RoutedEventArgs e) => ShowClsEvalSet();
-
-        // Confusion matrix, per-class F1 chart and per-class table for the split picked in the
-        // Train / Validation / Test bar. Under K-fold CV the bar is hidden and the final model's
-        // test rows are shown (the fold results are in the CV table above).
-        private void ShowClsEvalSet()
+        // The splits shown side by side: Train, Validation (only with a validation share) and Test.
+        // Under K-fold CV: the final model's fit rows (train + validation) and the test rows.
+        private List<(string Name, ClassMetrics Metrics, SKColor Color)> ClsSplits()
         {
-            if (_clsResult == null || ClsEvalSetBar == null || RbClsEvalVal == null || RbClsEvalTest == null) return;
             var r = _clsResult;
-            bool cv = _clsCv != null;
-            ClsEvalSetBar.Visibility = cv ? Visibility.Collapsed : Visibility.Visible;
-            RbClsEvalVal.Visibility = r.ValMetrics != null ? Visibility.Visible : Visibility.Collapsed;
-            if (RbClsEvalVal.IsChecked == true && r.ValMetrics == null) { RbClsEvalTest.IsChecked = true; return; }
+            var list = new List<(string, ClassMetrics, SKColor)>();
+            if (r == null) return list;
+            if (r.TrainMetrics != null) list.Add((_clsCv == null ? "Train" : "Final fit", r.TrainMetrics, ChartTheme.Steel));
+            if (r.ValMetrics != null && r.ValMetrics.Count > 0) list.Add(("Validation", r.ValMetrics, ChartTheme.Blue));
+            if (r.TestMetrics != null && r.TestMetrics.Count > 0) list.Add(("Test", r.TestMetrics, ChartTheme.Navy));
+            return list;
+        }
 
-            ClassMetrics m; string set;
-            if (!cv && RbClsEvalTrain.IsChecked == true) { m = r.TrainMetrics; set = "Train Set"; }
-            else if (!cv && RbClsEvalVal.IsChecked == true) { m = r.ValMetrics; set = "Validation Set"; }
-            else { m = r.TestMetrics; set = cv ? "Test Set, final model" : "Test Set"; }
-            if (m == null) return;
-            string n = m.Count > 0 ? $", n={m.Count}" : "";
-            TxtClsConfTitle.Text = $"Confusion Matrix ({set}{n})";
-            TxtClsF1Title.Text = $"Per-Class F1 Score ({set})";
-            TxtClsMetricsTitle.Text = $"Per-Class Metrics ({set})";
+        // Confusion matrices, per-class F1 chart and per-class table for every split at the same time,
+        // so training and held-out results can be compared directly (overfitting check).
+        private void ShowClsSplits()
+        {
+            if (_clsResult == null) return;
+            var r = _clsResult;
+            var splits = ClsSplits();
+            if (splits.Count == 0) return;
+            string names = string.Join(" vs ", splits.Select(s => s.Name));
+            TxtClsConfTitle.Text = $"Confusion Matrix ({names})";
+            TxtClsF1Title.Text = $"Per-Class F1 Score ({names})";
+            TxtClsMetricsTitle.Text = $"Per-Class Metrics ({names})";
 
-            // per-class metrics grid
+            // per-class metrics grid: one column per split for each metric, so values sit next to each other
+            static int Support(ClassMetrics m, int c, int n) { int t = 0; for (int j = 0; j < n; j++) t += m.Confusion[c, j]; return t; }
+            int nc = r.Classes.Length;
             var dt = new DataTable();
             dt.Columns.Add("Class");
-            dt.Columns.Add("Precision");
-            dt.Columns.Add("Recall");
-            dt.Columns.Add("F1");
-            dt.Columns.Add("Support");
-            for (int c = 0; c < r.Classes.Length; c++)
+            var metrics = new (string Label, Func<ClassMetrics, int, string> Value)[]
             {
-                int support = 0;
-                for (int j = 0; j < r.Classes.Length; j++) support += m.Confusion[c, j];
+                ("Precision", (m, c) => m.Precision[c].ToString("F3")),
+                ("Recall", (m, c) => m.Recall[c].ToString("F3")),
+                ("F1", (m, c) => m.F1[c].ToString("F3")),
+                ("Support", (m, c) => Support(m, c, nc).ToString(CultureInfo.InvariantCulture))
+            };
+            foreach (var (label, _) in metrics)
+                foreach (var sp in splits) dt.Columns.Add($"{label} ({sp.Name})");
+            for (int c = 0; c < nc; c++)
+            {
                 var row = dt.NewRow();
                 row[0] = r.Classes[c].ToString("G6");
-                row[1] = m.Precision[c].ToString("F3");
-                row[2] = m.Recall[c].ToString("F3");
-                row[3] = m.F1[c].ToString("F3");
-                row[4] = support.ToString(CultureInfo.InvariantCulture);
+                int col = 1;
+                foreach (var (_, value) in metrics)
+                    foreach (var sp in splits) row[col++] = value(sp.Metrics, c);
                 dt.Rows.Add(row);
             }
             ClsMetricsGrid.ItemsSource = dt.DefaultView;
 
-            // per-class F1 bar chart
-            var f1vals = m.F1.ToList();
+            // per-class F1 bar chart: one bar per split for each class
             var labels = r.Classes.Select(c => c.ToString("G4")).ToList();
-            ClsF1Chart.Series = new ISeries[]
+            ClsF1Chart.Series = splits.Select(sp => (ISeries)new ColumnSeries<double>
             {
-                new ColumnSeries<double>
-                {
-                    YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                    Values = f1vals,
-                    Fill = new SolidColorPaint(ChartTheme.Navy),
-                    Stroke = null, MaxBarWidth = 40
-                }
-            };
+                Name = sp.Name,
+                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
+                Values = sp.Metrics.F1.ToList(),
+                Fill = new SolidColorPaint(sp.Color),
+                Stroke = null, MaxBarWidth = 28
+            }).ToArray();
+            ClsF1Chart.LegendPosition = LiveChartsCore.Measure.LegendPosition.Top;
             ClsF1Chart.XAxes = new Axis[]
             {
                 new Axis { Labels = labels, LabelsPaint = new SolidColorPaint(SKColors.Gray),
@@ -253,50 +257,65 @@ namespace ArchiAI.Views
                     LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10, MinLimit = 0, MaxLimit = 1 }
             };
 
-            DrawConfusionMatrix(r.Classes, m.Confusion);
+            DrawConfusionMatrices(r.Classes, splits.Select(sp => (sp.Name, sp.Metrics)).ToList());
         }
 
-        private void DrawConfusionMatrix(double[] classes, int[,] confusion)
+        // All confusion matrices in one canvas, left to right; each is coloured against its own maximum
+        // (training counts are larger). Row labels are drawn once, left of the first matrix.
+        private void DrawConfusionMatrices(double[] classes, List<(string Name, ClassMetrics Metrics)> sets)
         {
             ClsConfCanvas.Children.Clear();
-            int n = classes.Length;
-            int max = 0;
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (confusion[i, j] > max) max = confusion[i, j];
-            if (max == 0) max = 1;
-
-            double canvasW = ClsConfCanvas.ActualWidth > 10 ? ClsConfCanvas.ActualWidth : 520;
-            double labelW = 90, top = 46;
-            double cell = Math.Min((canvasW - labelW) / n, (300.0) / n);
-            cell = Math.Max(28, cell);
+            int n = classes.Length, k = sets.Count;
+            double viewW = ClsConfScroll != null && ClsConfScroll.ActualWidth > 10 ? ClsConfScroll.ActualWidth - 4
+                         : ClsConfCanvas.ActualWidth > 10 ? ClsConfCanvas.ActualWidth : 520;
+            double labelW = 70, top = 64, gap = 24;
+            double cell = Math.Min((viewW - labelW - (k - 1) * gap) / (k * (double)n), 300.0 / n);
+            cell = Math.Max(22, cell);
+            double blockW = n * cell;
+            ClsConfCanvas.Width = labelW + k * blockW + (k - 1) * gap + 4;
             ClsConfCanvas.Height = top + n * cell + 20;
 
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())
             {
-                dc.DrawText(MkTxt("Predicted →", 11, Brushes.Gray), new Point(labelW, 4));
-                dc.DrawText(MkTxt("Actual ↓", 11, Brushes.Gray), new Point(4, 24));
-                for (int j = 0; j < n; j++)
-                {
-                    var ft = MkTxt(classes[j].ToString("G4"), 10, Brushes.DimGray);
-                    dc.DrawText(ft, new Point(labelW + j * cell + cell / 2 - ft.Width / 2, top - 18));
-                }
+                dc.DrawText(MkTxt("Actual ↓", 11, Brushes.Gray), new Point(4, top - 18));
                 for (int i = 0; i < n; i++)
                 {
                     var rl = MkTxt(classes[i].ToString("G4"), 10, Brushes.DimGray);
                     dc.DrawText(rl, new Point(labelW - rl.Width - 6, top + i * cell + cell / 2 - rl.Height / 2));
+                }
+                for (int s = 0; s < k; s++)
+                {
+                    var (name, m) = sets[s];
+                    var conf = m.Confusion;
+                    double x0 = labelW + s * (blockW + gap);
+                    int max = 0;
+                    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (conf[i, j] > max) max = conf[i, j];
+                    if (max == 0) max = 1;
+                    string acc = double.IsNaN(m.Accuracy) ? "" : $" · {m.Accuracy:F1}%";
+                    var title = MkTxt($"{name} (n={m.Count}{acc})", 12, Brushes.Black);
+                    dc.DrawText(title, new Point(x0 + blockW / 2 - title.Width / 2, 2));
+                    var pred = MkTxt("Predicted →", 10, Brushes.Gray);
+                    dc.DrawText(pred, new Point(x0 + blockW / 2 - pred.Width / 2, 22));
                     for (int j = 0; j < n; j++)
                     {
-                        int v = confusion[i, j];
-                        double t = (double)v / max;
-                        // correct predictions (diagonal) in navy tones, errors in brick tones
-                        Color col = (i == j) ? ChartTheme.Sequential(t) : ChartTheme.SequentialWarm(t);
-                        var rect = new Rect(labelW + j * cell, top + i * cell, cell - 2, cell - 2);
-                        dc.DrawRectangle(new SolidColorBrush(col), null, rect);
-                        var vt = MkTxt(v.ToString(), Math.Max(10, cell * 0.32),
-                            new SolidColorBrush(CorrelationTextColor(col)));
-                        dc.DrawText(vt, new Point(rect.X + rect.Width / 2 - vt.Width / 2,
-                                                  rect.Y + rect.Height / 2 - vt.Height / 2));
+                        var ft = MkTxt(classes[j].ToString("G4"), 10, Brushes.DimGray);
+                        dc.DrawText(ft, new Point(x0 + j * cell + cell / 2 - ft.Width / 2, top - 18));
                     }
+                    for (int i = 0; i < n; i++)
+                        for (int j = 0; j < n; j++)
+                        {
+                            int v = conf[i, j];
+                            double t = (double)v / max;
+                            // correct predictions (diagonal) in navy tones, errors in brick tones
+                            Color col = (i == j) ? ChartTheme.Sequential(t) : ChartTheme.SequentialWarm(t);
+                            var rect = new Rect(x0 + j * cell, top + i * cell, cell - 2, cell - 2);
+                            dc.DrawRectangle(new SolidColorBrush(col), null, rect);
+                            var vt = MkTxt(v.ToString(), Math.Max(9, cell * 0.30),
+                                new SolidColorBrush(CorrelationTextColor(col)));
+                            dc.DrawText(vt, new Point(rect.X + rect.Width / 2 - vt.Width / 2,
+                                                      rect.Y + rect.Height / 2 - vt.Height / 2));
+                        }
                 }
             }
             ClsConfCanvas.Children.Add(new DrawingVisualHost(dv));
