@@ -1676,7 +1676,7 @@
       {
         "Kind": "steps",
         "Items": [
-          "Import a dataset containing only the numeric columns you want to influence similarity. Remove identifiers and unwanted target columns beforehand.",
+          "Import a dataset containing the columns you want to influence similarity. Remove identifiers and unwanted target columns beforehand. For categorical (text) data, use K-Modes.",
           "Open Clustering, choose an algorithm and set its parameters.",
           "Run clustering and inspect labels, cluster sizes, silhouette and the scatter plot.",
           "Use Assign for an additional observation where available, and export the assignments and chart."
@@ -1684,7 +1684,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters."
+        "Text": "Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. K-Modes is the exception: it uses the categorical columns you tick, including text columns from the file. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters."
       },
       {
         "Kind": "paragraph",
@@ -1697,6 +1697,8 @@
     ],
     "Related": [
       "kmeans",
+      "kmedoids",
+      "kmodes",
       "dbscan",
       "hierarchical",
       "fuzzy",
@@ -1707,7 +1709,7 @@
     "Id": "kmeans",
     "Category": "Clustering algorithms",
     "Title": "K-Means",
-    "Summary": "Partition observations around a chosen number of centers.",
+    "Summary": "Partition observations around a chosen number of centers, started with k-means++ or random rows.",
     "Keywords": "",
     "Blocks": [
       {
@@ -1724,7 +1726,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Click Show elbow method first: it plots the within-cluster sum of squares (WCSS) for k = 1 up to the largest k you enter and suggests the bend. Click a point (or type k) to choose the number of clusters, then run. Iterations limits optimization; also inspect sizes and silhouette."
+        "Text": "Initialization: k-means++ (default, as in scikit-learn) picks spread-out starting centers, each new one drawn with probability proportional to its squared distance from the centers already chosen (greedy variant: the best of 2 + ln k candidates). random starts from k random rows. Restarts (n_init, default 1) runs that many independent starts and keeps the one with the lowest WCSS. Click Show elbow method first: it plots the within-cluster sum of squares (WCSS) for k = 1 up to the largest k you enter and suggests the bend, using the chosen initialization. Click a point (or type k) to choose the number of clusters, then run. Iterations limits optimization; the results list the final WCSS (inertia), sizes and silhouette."
       },
       {
         "Kind": "heading",
@@ -1742,6 +1744,92 @@
     "Related": [
       "clustering",
       "normalization",
+      "visualize"
+    ]
+  },
+  {
+    "Id": "kmedoids",
+    "Category": "Clustering algorithms",
+    "Title": "K-Medoids",
+    "Summary": "Partition observations around actual data rows (medoids) using PAM or the alternate method.",
+    "Keywords": "pam k-medoids kmedoids medoid manhattan alternate build swap",
+    "Blocks": [
+      {
+        "Kind": "steps",
+        "Items": [
+          "Open Clustering and select K-Medoids.",
+          "Set the parameters below and run clustering.",
+          "Inspect the scatter, group sizes and silhouette, then export assignments."
+        ]
+      },
+      {
+        "Kind": "heading",
+        "Text": "Settings"
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "K-Medoids works like K-Means but every center (medoid) is a real row of the data, and the objective is the total distance from each row to its medoid, not squared distance. That makes it less sensitive to outliers and lets it use Manhattan distance. Method: PAM (default) builds the starting medoids greedily (BUILD) and then keeps making the medoid/non-medoid swap that lowers the total distance most, until no swap helps (SWAP); it is deterministic and supports up to 5000 rows. Alternate starts from k-medoids++ and repeatedly moves each medoid to the row of its cluster with the smallest total distance; it is faster and has no row limit but can stop at a weaker solution, so Restarts can help. Distance metric: Euclidean (straight line) or Manhattan (sum of absolute differences). Iterations limits the number of swaps or update rounds. Click Show elbow method first: it plots the total distance to the medoids for each k. The results list the row number of each medoid."
+      },
+      {
+        "Kind": "heading",
+        "Text": "Interpretation and new observations"
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "A new observation is assigned to the nearest medoid under the chosen metric. Medoids are actual rows, so you can open them in the Dataset page and read them as typical examples of each cluster."
+      },
+      {
+        "Kind": "note",
+        "Text": "All current numeric columns influence clustering. Choose inputs based on meaningful similarity, not merely on which columns are available."
+      }
+    ],
+    "Related": [
+      "clustering",
+      "kmeans",
+      "normalization",
+      "visualize"
+    ]
+  },
+  {
+    "Id": "kmodes",
+    "Category": "Clustering algorithms",
+    "Title": "K-Modes",
+    "Summary": "Cluster categorical (text) columns around the most frequent value per column.",
+    "Keywords": "k-modes kmodes categorical text cao huang mismatch hamming",
+    "Blocks": [
+      {
+        "Kind": "steps",
+        "Items": [
+          "Open Clustering and select K-Modes.",
+          "Set the parameters below and run clustering.",
+          "Inspect the scatter, group sizes and silhouette, then export assignments."
+        ]
+      },
+      {
+        "Kind": "heading",
+        "Text": "Settings"
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "K-Modes (Huang) clusters categorical data: each center is a mode, the most frequent value of every column in the cluster, and the distance between two rows is the number of columns in which they differ. Tick the categorical columns to use under Categorical columns. Every column of the imported file is listed, text columns included; by default text columns and numeric columns with at most 20 distinct values are ticked. Each distinct value is one category, and empty or missing values form their own (missing) category. Continuous numeric columns are not suitable: almost every value would be its own category. Initialization: Cao (default, as in the Python kmodes package) is deterministic and chooses rows that are both common and different from each other; Huang draws starting values by frequency; random starts from k distinct rows. Restarts apply to Huang and random. Click Show elbow method first: it plots the total number of mismatches for each k. Standardize features does not apply to K-Modes."
+      },
+      {
+        "Kind": "heading",
+        "Text": "Interpretation and new observations"
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "The results list the mode of every cluster. Assign takes one value per selected column and returns the cluster with the fewest mismatching columns. Silhouette uses the same mismatch count, and the scatter is a PCA projection of the one-hot (indicator) encoding, for display only."
+      },
+      {
+        "Kind": "note",
+        "Text": "Only the ticked columns influence K-Modes. Remove identifiers such as names or IDs: each of their values is unique and adds no shared structure."
+      }
+    ],
+    "Related": [
+      "clustering",
+      "kmeans",
+      "encoding",
       "visualize"
     ]
   },

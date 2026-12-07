@@ -20,7 +20,7 @@ using System.Windows.Shapes;
 namespace ArchiAI.Views
 {
     // Two-step clustering workflow:
-    //   K-Means      → Show elbow method → pick k on the chart (or type it) → Run clustering.
+    //   K-Means / K-Medoids / K-Modes → Show elbow method → pick k on the chart (or type it) → Run clustering.
     //   Hierarchical → Show dendrogram   → click a cut height (or type k)   → Run clustering.
     public partial class MLView
     {
@@ -32,7 +32,22 @@ namespace ArchiAI.Views
 
         private bool _elbowStandardized, _dendroStandardized;   // scaling the diagnostics were computed with
         private bool ClustStandardizeOn => ChkClustStandardize?.IsChecked == true;
-        private bool ElbowReady => _elbowCurve != null && ReferenceEquals(_elbowDataset, _dataset) && _elbowStandardized == ClustStandardizeOn;
+        private string _elbowKey;                 // algorithm + settings the elbow curve was computed with
+        private bool ElbowReady => _elbowCurve != null && ReferenceEquals(_elbowDataset, _dataset) && _elbowStandardized == ClustStandardizeOn
+            && _elbowKey == ClustElbowKey();
+
+        private string ClustElbowKey()
+        {
+            if (CmbClustAlgo == null) return "";
+            int algo = CmbClustAlgo.SelectedIndex;
+            return algo switch
+            {
+                0 => $"kmeans|{CmbClustInit.SelectedIndex}",
+                4 => $"kmedoids|{CmbClustMedoidMethod.SelectedIndex}|{CmbClustMetric.SelectedIndex}",
+                5 => $"kmodes|{CmbClustModesInit.SelectedIndex}|{string.Join("\u001f", SelectedModesColumns())}",
+                _ => $"other|{algo}"
+            };
+        }
         private bool DendrogramReady => _dendrogram != null && ReferenceEquals(_dendroDataset, _dataset)
             && _dendrogram.Linkage == SelectedLinkage() && _dendroStandardized == ClustStandardizeOn;
 
@@ -51,14 +66,19 @@ namespace ArchiAI.Views
             kMax = Math.Min(kMax, _dataset.RowCount);
             var data = _dataset;
             int resetVersion = _pageResetVersions[4];
-            var engine = new ClusteringEngine { Type = ClustererType.KMeans, StandardizeFeatures = ClustStandardizeOn };
-            if (int.TryParse(TxtClustIter.Text, out int it) && it > 0) engine.Iterations = it;
+            var type = (ClustererType)CmbClustAlgo.SelectedIndex;
+            if (!UsesElbow((int)type)) type = ClustererType.KMeans;
+            if (type == ClustererType.KModes && SelectedModesColumns().Length == 0) { TxtClustResults.Text = "Tick at least one categorical column for K-Modes."; return; }
+            if (type == ClustererType.KMedoids && CmbClustMedoidMethod.SelectedIndex == 0 && data.RowCount > ClusteringEngine.MaxPamRows)
+            { TxtClustResults.Text = $"K-Medoids PAM supports up to {ClusteringEngine.MaxPamRows} rows; this dataset has {data.RowCount}. Choose the Alternate method."; return; }
+            var engine = BuildClustEngine(type);
+            string key = ClustElbowKey();
             SetClustBusy(true, "Computing the elbow curve...");
             try
             {
                 var curve = await Task.Run(() => engine.ElbowCurve(data, kMax));
                 if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, _dataset)) return;
-                _elbowCurve = curve; _elbowDataset = data; _elbowStandardized = engine.StandardizeFeatures;
+                _elbowCurve = curve; _elbowDataset = data; _elbowStandardized = engine.StandardizeFeatures; _elbowKey = key;
                 int suggested = ClusteringEngine.SuggestElbow(curve);
                 TxtClustK.Text = suggested.ToString(CultureInfo.InvariantCulture); // also redraws the selection
                 TxtElbowInfo.Text = $"Suggested elbow: k = {suggested}. Click a point to choose another k, then run clustering.";
@@ -80,7 +100,7 @@ namespace ArchiAI.Views
             {
                 new LineSeries<ObservablePoint>
                 {
-                    Name = "WCSS",
+                    Name = ElbowCostName(),
                     Values = _elbowCurve.Select(p => new ObservablePoint(p.k, p.wcss)).ToArray(),
                     Stroke = new SolidColorPaint(ChartTheme.Navy) { StrokeThickness = 2.5f },
                     Fill = null, GeometrySize = 10, LineSmoothness = 0,
@@ -98,7 +118,33 @@ namespace ArchiAI.Views
                 });
             ClustElbowChart.Series = series.ToArray();
             ClustElbowChart.XAxes = new[] { new Axis { Name = "Number of clusters (k)", MinStep = 1, NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
-            ClustElbowChart.YAxes = new[] { new Axis { Name = "WCSS", NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
+            ClustElbowChart.YAxes = new[] { new Axis { Name = ElbowCostName(), NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
+        }
+
+        private string ElbowCostName() => CmbClustAlgo?.SelectedIndex switch
+        {
+            4 => "Total distance to medoids",
+            5 => "Total mismatches",
+            _ => "WCSS"
+        };
+
+        private void UpdateElbowLabels()
+        {
+            if (TxtElbowTitle == null) return;
+            TxtElbowTitle.Text = CmbClustAlgo.SelectedIndex switch
+            {
+                4 => "Elbow method · total distance from rows to their medoid by k",
+                5 => "Elbow method · total category mismatches (cost) by k",
+                _ => "Elbow method · within-cluster sum of squares (WCSS) by k"
+            };
+        }
+
+        // Empties the elbow chart when the curve on screen belongs to other settings.
+        private void ResetElbowChart()
+        {
+            if (ClustElbowChart == null) return;
+            ClustElbowChart.Series = Array.Empty<ISeries>();
+            TxtElbowInfo.Text = $"Click ‘Show elbow method’ to plot the {ElbowCostName()} for each k.";
         }
 
         private void ElbowChart_DataPointerDown(IChartView chart, IEnumerable<ChartPoint> points)
@@ -253,19 +299,19 @@ namespace ArchiAI.Views
         {
             if (TxtClustStepHint == null) return;
             int algo = CmbClustAlgo.SelectedIndex;
-            TxtClustStepHint.Text = algo == 0
+            TxtClustStepHint.Text = UsesElbow(algo)
                 ? (ElbowReady ? "Step 2 · Choose k from the elbow chart (click a point) or type it, then run." : "Show the elbow method first; RUN CLUSTERING unlocks after it.")
                 : algo == 2
                 ? (DendrogramReady ? "Step 2 · Click the dendrogram at a height or type the number of clusters, then run." : "Show the dendrogram first; RUN CLUSTERING unlocks after it.")
                 : "";
             TxtClustStepHint.Visibility = string.IsNullOrEmpty(TxtClustStepHint.Text) ? Visibility.Collapsed : Visibility.Visible;
-            TxtClustKLabel.Text = algo == 0 ? "Step 2 · Clusters (k)" : algo == 2 ? "Step 2 · Number of clusters" : "Clusters (k)";
+            TxtClustKLabel.Text = UsesElbow(algo) ? "Step 2 · Clusters (k)" : algo == 2 ? "Step 2 · Number of clusters" : "Clusters (k)";
         }
 
         // Hides the elbow chart and dendrogram (new data, preprocessing change or page reset).
         private void ClearClusterDiagnostics()
         {
-            _elbowCurve = null; _elbowDataset = null; _dendrogram = null; _dendroDataset = null;
+            _elbowCurve = null; _elbowDataset = null; _elbowKey = null; _dendrogram = null; _dendroDataset = null;
             if (ClustElbowBorder == null) return;
             ClustDendroBorder.Visibility = Visibility.Collapsed;
             ClustElbowChart.Series = Array.Empty<ISeries>();

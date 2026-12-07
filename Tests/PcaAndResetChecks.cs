@@ -151,6 +151,25 @@ internal static partial class Smoke
         Click(view, "ClustRun_Click");
         await Until(() => Field<ClusterResult>(view, "_clustResult") is { Type: ClustererType.Hierarchical, NumClusters: 2 },
             "Hierarchical clustering uses the number of clusters chosen from the dendrogram");
+
+        // K-Medoids and K-Modes follow the same elbow-first workflow, each with its own curve.
+        Find<ComboBox>(view, "CmbClustAlgo").SelectedIndex = 4;
+        Click(view, "ClustRun_Click");
+        Assert(Field<ClusterResult>(view, "_clustResult").Type == ClustererType.Hierarchical, "K-Medoids waits for its own elbow curve");
+        Click(view, "ClustElbow_Click");
+        await Until(() => Field<string>(view, "_elbowKey")?.StartsWith("kmedoids") == true, "Elbow curve runs for K-Medoids");
+        Find<TextBox>(view, "TxtClustK").Text = "3";
+        Click(view, "ClustRun_Click");
+        await Until(() => Field<ClusterResult>(view, "_clustResult") is { Type: ClustererType.KMedoids, MedoidRows.Length: 3 },
+            "K-Medoids (PAM) finds three medoid rows");
+        Find<ComboBox>(view, "CmbClustAlgo").SelectedIndex = 5;
+        Click(view, "ClustElbow_Click");
+        await Until(() => Field<string>(view, "_elbowKey")?.StartsWith("kmodes") == true, "Elbow curve runs for K-Modes");
+        Find<TextBox>(view, "TxtClustK").Text = "2";
+        Click(view, "ClustRun_Click");
+        await Until(() => Field<ClusterResult>(view, "_clustResult") is { Type: ClustererType.KModes, Modes: not null }, "K-Modes trains on categorical columns");
+        Click(view, "ClustPredict_Click");
+        Assert(Find<TextBlock>(view, "ClustPredictResult").Text.StartsWith("Assigned to cluster:"), "K-Modes assigns a row of category values");
         Find<ComboBox>(view, "CmbClustAlgo").SelectedIndex = 0;
 
         // Reset each page and verify the trained models on other pages remain usable.

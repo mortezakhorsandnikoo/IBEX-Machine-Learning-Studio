@@ -5,7 +5,18 @@ using MathNet.Numerics.LinearAlgebra;
 
 namespace ArchiAI.ML
 {
-    public enum ClustererType { KMeans = 0, DBSCAN = 1, Hierarchical = 2, Fuzzy = 3 }
+    public enum ClustererType { KMeans = 0, DBSCAN = 1, Hierarchical = 2, Fuzzy = 3, KMedoids = 4, KModes = 5 }
+
+    // K-Means starting centers: k-means++ (scikit-learn's default, greedy variant) or k random rows.
+    public enum KMeansInit { KMeansPlusPlus = 0, Random = 1 }
+
+    // K-Medoids solver: PAM (BUILD + SWAP, Kaufman & Rousseeuw) or the faster alternate / Voronoi iteration.
+    public enum KMedoidsMethod { Pam = 0, Alternate = 1 }
+
+    public enum ClusterMetric { Euclidean = 0, Manhattan = 1 }
+
+    // K-Modes starting modes (same names as the Python kmodes package): Cao (density, deterministic), Huang or random rows.
+    public enum KModesInit { Cao = 0, Huang = 1, Random = 2 }
 
     public class ClusterResult
     {
@@ -20,11 +31,36 @@ namespace ArchiAI.ML
 
         public double[] Means { get; set; }
         public double[] Stds { get; set; }
-        public double[][] Centroids { get; set; }   // standardized (KMeans/Fuzzy); null otherwise
+        public double[][] Centroids { get; set; }   // centers (KMeans/Fuzzy) or medoid rows (KMedoids) in the clustering space; null otherwise
         public double[][] StdX { get; set; }        // standardized training rows (for 1-NN assign)
+
+        // Objective of the final fit: WCSS (K-Means), total distance to medoids (K-Medoids), total mismatches (K-Modes).
+        public double Cost { get; set; }
+        public ClusterMetric Metric { get; set; } = ClusterMetric.Euclidean;   // distance used by Assign
+        public int[] MedoidRows { get; set; }       // K-Medoids: row index of each medoid
+
+        // K-Modes (categorical): the columns used and the mode (most frequent value) of each column per cluster.
+        public string[] CategoryColumns { get; set; }
+        public string[][] Modes { get; set; }
+
+        // Nearest mode by number of mismatching columns (simple matching dissimilarity). Ties go to the lower cluster.
+        public int AssignCategorical(string[] values)
+        {
+            if (Modes == null || Modes.Length == 0) throw new InvalidOperationException("This result has no modes; run K-Modes first.");
+            int best = 0, bd = int.MaxValue;
+            for (int c = 0; c < Modes.Length; c++)
+            {
+                int d = 0;
+                for (int j = 0; j < Modes[c].Length; j++)
+                    if (!string.Equals(ClusteringEngine.CategoryKey(j < values.Length ? values[j] : null), Modes[c][j], StringComparison.Ordinal)) d++;
+                if (d < bd) { bd = d; best = c; }
+            }
+            return best;
+        }
 
         public int Assign(double[] rawX)
         {
+            if (Modes != null) return AssignCategorical(rawX.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).ToArray());
             var x = new double[rawX.Length];
             for (int j = 0; j < rawX.Length; j++)
             {
@@ -36,7 +72,7 @@ namespace ArchiAI.ML
                 int best = 0; double bd = double.MaxValue;
                 for (int c = 0; c < Centroids.Length; c++)
                 {
-                    double d = 0; for (int j = 0; j < x.Length; j++) { double e = x[j] - Centroids[c][j]; d += e * e; }
+                    double d = ClusteringEngine.Distance(x, Centroids[c], Metric);
                     if (d < bd) { bd = d; best = c; }
                 }
                 return best;
@@ -107,6 +143,18 @@ namespace ArchiAI.ML
         public string Linkage { get; set; } = "average"; // "single" | "average" | "complete"
         public int Seed { get; set; } = 42;
 
+        public KMeansInit Init { get; set; } = KMeansInit.KMeansPlusPlus;
+        // Independent starts (scikit-learn n_init); the run with the lowest cost is kept. PAM and Cao are deterministic.
+        public int NInit { get; set; } = 1;
+        public KMedoidsMethod MedoidMethod { get; set; } = KMedoidsMethod.Pam;
+        public ClusterMetric Metric { get; set; } = ClusterMetric.Euclidean;   // K-Medoids distance
+        public KModesInit ModesInit { get; set; } = KModesInit.Cao;
+        // K-Modes columns (names from MLDataset.AllHeaders or Headers). Null = DefaultCategoricalColumns.
+        public string[] CategoricalColumns { get; set; }
+
+        // PAM keeps the full n x n distance matrix (float), so it is limited like the dendrogram.
+        public const int MaxPamRows = 5000;
+
         // Optional tree from BuildDendrogram on the same data/linkage, reused by Hierarchical runs.
         public Dendrogram Precomputed { get; set; }
 
@@ -136,13 +184,20 @@ namespace ArchiAI.ML
 
         public ClusterResult Run(MLDataset ds)
         {
+            if (Type == ClustererType.KModes) return RunKModes(ds);
             int n = ds.RowCount;
+            if (n == 0 || ds.ColCount == 0) throw new InvalidOperationException("Clustering needs at least one numeric column and one row.");
             var Z = Standardize(ds, out var mean, out var std, StandardizeFeatures);
 
-            int[] labels; double[][] centroids = null;
+            int[] labels; double[][] centroids = null; double cost = double.NaN; int[] medoids = null;
+            var metric = Type == ClustererType.KMedoids ? Metric : ClusterMetric.Euclidean;
             switch (Type)
             {
-                case ClustererType.KMeans: labels = KMeansRun(Z, K, Seed, out centroids); break;
+                case ClustererType.KMeans: labels = KMeansBest(Z, K, new Random(Seed), NInit, out centroids, out cost); break;
+                case ClustererType.KMedoids:
+                    labels = KMedoidsBest(Z, K, new Random(Seed), out medoids, out cost);
+                    centroids = medoids.Select(i => (double[])Z[i].Clone()).ToArray();
+                    break;
                 case ClustererType.Fuzzy: labels = FuzzyRun(Z, out centroids); break;
                 case ClustererType.DBSCAN: labels = DbscanRun(Z); break;
                 default: labels = HierarchicalRun(Z); break;
@@ -153,30 +208,56 @@ namespace ArchiAI.ML
             var sizes = new int[nc];
             for (int i = 0; i < n; i++) if (labels[i] >= 0) sizes[Array.IndexOf(clusters, labels[i])]++;
 
-            double sil = (nc >= 2) ? Silhouette(Z, labels) : 0.0;
+            double sil = (nc >= 2) ? Silhouette(n, labels, (a, b) => Distance(Z[a], Z[b], metric)) : 0.0;
             var proj = Pca2D(Z);
 
+            string info = Type switch
+            {
+                ClustererType.KMeans => $"K-Means ({(Init == KMeansInit.KMeansPlusPlus ? "k-means++" : "random")} init): {nc} clusters",
+                ClustererType.KMedoids => $"K-Medoids ({(MedoidMethod == KMedoidsMethod.Pam ? "PAM" : "alternate")}, {metric.ToString().ToLowerInvariant()}): {nc} clusters",
+                _ => $"{Type}: {nc} clusters"
+            };
             return new ClusterResult
             {
                 Type = Type, Labels = labels, NumClusters = nc, Silhouette = sil,
                 ClusterSizes = sizes, Proj2D = proj, FeatureNames = ds.Headers.ToArray(),
                 Means = mean, Stds = std, Centroids = centroids, StdX = Z,
-                Info = $"{Type}: {nc} clusters" + (labels.Any(l => l < 0) ? $", {labels.Count(l => l < 0)} noise pts" : "")
+                Cost = cost, Metric = metric, MedoidRows = medoids,
+                Info = info + (labels.Any(l => l < 0) ? $", {labels.Count(l => l < 0)} noise pts" : "")
             };
         }
 
         private static double Dist2(double[] a, double[] b) { double s = 0; for (int j = 0; j < a.Length; j++) { double d = a[j] - b[j]; s += d * d; } return s; }
 
+        public static double Distance(double[] a, double[] b, ClusterMetric metric)
+        {
+            if (metric == ClusterMetric.Euclidean) return Math.Sqrt(Dist2(a, b));
+            double s = 0; for (int j = 0; j < a.Length; j++) s += Math.Abs(a[j] - b[j]);
+            return s;
+        }
+
         // ---- K-Means (Lloyd) ----
-        private int[] KMeansRun(double[][] Z, int kWanted, int seed, out double[][] centroids)
+        // Best of `starts` runs (lowest WCSS); every start draws from the same random stream, like scikit-learn.
+        private int[] KMeansBest(double[][] Z, int kWanted, Random rng, int starts, out double[][] centroids, out double wcss)
+        {
+            int[] best = null; centroids = null; wcss = double.MaxValue;
+            for (int s = 0; s < Math.Max(1, starts); s++)
+            {
+                var labels = KMeansRun(Z, kWanted, rng, out var c, out double w);
+                if (best == null || w < wcss) { best = labels; centroids = c; wcss = w; }
+            }
+            return best;
+        }
+
+        private int[] KMeansRun(double[][] Z, int kWanted, Random rng, out double[][] centroids, out double wcss)
         {
             int n = Z.Length, m = Z[0].Length, k = Math.Max(1, Math.Min(kWanted, n));
-            var rng = new Random(seed);
-            centroids = new double[k][];
-            var chosen = Enumerable.Range(0, n).OrderBy(_ => rng.Next()).Take(k).ToArray();
-            for (int c = 0; c < k; c++) centroids[c] = (double[])Z[chosen[c]].Clone();
+            centroids = Init == KMeansInit.KMeansPlusPlus
+                ? KMeansPlusPlus(Z, k, rng)
+                : Enumerable.Range(0, n).OrderBy(_ => rng.Next()).Take(k).Select(i => (double[])Z[i].Clone()).ToArray();
             var labels = new int[n];
-            for (int it = 0; it < Iterations; it++)
+            for (int i = 0; i < n; i++) labels[i] = -1;
+            for (int it = 0; it < Math.Max(1, Iterations); it++)
             {
                 bool changed = false;
                 for (int i = 0; i < n; i++)
@@ -185,13 +266,361 @@ namespace ArchiAI.ML
                     for (int c = 0; c < k; c++) { double d = Dist2(Z[i], centroids[c]); if (d < bd) { bd = d; best = c; } }
                     if (labels[i] != best) { labels[i] = best; changed = true; }
                 }
+                if (!changed) break;
                 var sum = new double[k][]; var cnt = new int[k];
                 for (int c = 0; c < k; c++) sum[c] = new double[m];
                 for (int i = 0; i < n; i++) { cnt[labels[i]]++; for (int j = 0; j < m; j++) sum[labels[i]][j] += Z[i][j]; }
                 for (int c = 0; c < k; c++) if (cnt[c] > 0) for (int j = 0; j < m; j++) centroids[c][j] = sum[c][j] / cnt[c];
+            }
+            wcss = 0; for (int i = 0; i < n; i++) wcss += Dist2(Z[i], centroids[labels[i]]);
+            return labels;
+        }
+
+        // Greedy k-means++ (Arthur & Vassilvitskii 2007, scikit-learn variant): each new center is the best of
+        // 2 + ln(k) candidates drawn with probability proportional to the squared distance to the nearest center.
+        private static double[][] KMeansPlusPlus(double[][] Z, int k, Random rng)
+            => SeedPlusPlus(Z.Length, k, rng, (a, b) => Dist2(Z[a], Z[b])).Select(i => (double[])Z[i].Clone()).ToArray();
+
+        // Shared ++ seeding over row indices; `weight(a, b)` is the sampling weight (squared distance for K-Means).
+        private static int[] SeedPlusPlus(int n, int k, Random rng, Func<int, int, double> weight)
+        {
+            var chosen = new List<int> { rng.Next(n) };
+            var closest = new double[n];
+            for (int i = 0; i < n; i++) closest[i] = weight(chosen[0], i);
+            int trials = 2 + (int)Math.Log(k);
+            while (chosen.Count < k)
+            {
+                double total = closest.Sum();
+                int bestCand = -1; double bestPot = double.MaxValue; double[] bestClosest = null;
+                for (int t = 0; t < trials; t++)
+                {
+                    int cand;
+                    if (total <= 0)
+                    {
+                        // Every row coincides with a chosen center: take any row not chosen yet.
+                        var free = Enumerable.Range(0, n).Where(i => !chosen.Contains(i)).ToArray();
+                        cand = free.Length > 0 ? free[rng.Next(free.Length)] : chosen[0];
+                    }
+                    else
+                    {
+                        double r = rng.NextDouble() * total, acc = 0; cand = n - 1;
+                        for (int i = 0; i < n; i++) { acc += closest[i]; if (acc >= r) { cand = i; break; } }
+                    }
+                    var next = new double[n]; double pot = 0;
+                    for (int i = 0; i < n; i++) { next[i] = Math.Min(closest[i], weight(cand, i)); pot += next[i]; }
+                    if (pot < bestPot) { bestPot = pot; bestCand = cand; bestClosest = next; }
+                }
+                chosen.Add(bestCand); closest = bestClosest;
+            }
+            return chosen.ToArray();
+        }
+
+        // ---- K-Medoids ----
+        private int[] KMedoidsBest(double[][] Z, int kWanted, Random rng, out int[] medoids, out double cost)
+        {
+            int k = Math.Max(1, Math.Min(kWanted, Z.Length));
+            if (MedoidMethod == KMedoidsMethod.Pam) return PamRun(Z, k, out medoids, out cost);
+            int[] best = null; medoids = null; cost = double.MaxValue;
+            for (int s = 0; s < Math.Max(1, NInit); s++)
+            {
+                var labels = AlternateRun(Z, k, rng, out var med, out double c);
+                if (best == null || c < cost) { best = labels; medoids = med; cost = c; }
+            }
+            return best;
+        }
+
+        // PAM: BUILD picks k medoids greedily, SWAP then applies the best medoid/non-medoid exchange
+        // until no exchange lowers the total distance (FastPAM1 evaluation: same result as classic PAM, O(n^2) per pass).
+        private int[] PamRun(double[][] Z, int k, out int[] medoids, out double cost)
+        {
+            int n = Z.Length;
+            if (n > MaxPamRows)
+                throw new InvalidOperationException($"K-Medoids PAM supports up to {MaxPamRows} rows; this dataset has {n}. Choose the Alternate method instead.");
+            var D = new float[n][];
+            for (int i = 0; i < n; i++) D[i] = new float[n];
+            for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) D[i][j] = D[j][i] = (float)Distance(Z[i], Z[j], Metric);
+
+            // BUILD
+            var med = new List<int>();
+            var isMed = new bool[n];
+            var dn = new double[n];
+            { int best = 0; double bs = double.MaxValue; for (int i = 0; i < n; i++) { double s = 0; for (int j = 0; j < n; j++) s += D[i][j]; if (s < bs) { bs = s; best = i; } } med.Add(best); isMed[best] = true; for (int j = 0; j < n; j++) dn[j] = D[best][j]; }
+            while (med.Count < k)
+            {
+                int best = -1; double bg = -1;
+                for (int i = 0; i < n; i++)
+                {
+                    if (isMed[i]) continue;
+                    double g = 0; for (int j = 0; j < n; j++) { double d = D[i][j]; if (d < dn[j]) g += dn[j] - d; }
+                    if (g > bg) { bg = g; best = i; }
+                }
+                med.Add(best); isMed[best] = true;
+                for (int j = 0; j < n; j++) dn[j] = Math.Min(dn[j], D[best][j]);
+            }
+
+            // SWAP
+            var near = new int[n]; var ds = new double[n];
+            void Refresh()
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    double a = double.MaxValue, b = double.MaxValue; int ia = 0;
+                    for (int c = 0; c < med.Count; c++)
+                    {
+                        double d = D[med[c]][j];
+                        if (d < a) { b = a; a = d; ia = c; } else if (d < b) b = d;
+                    }
+                    dn[j] = a; ds[j] = b; near[j] = ia;
+                }
+            }
+            Refresh();
+            var removal = new double[k]; var delta = new double[k];
+            for (int it = 0; it < Math.Max(1, Iterations) && k < n; it++)
+            {
+                Array.Clear(removal, 0, k);
+                for (int j = 0; j < n; j++) removal[near[j]] += (k > 1 ? ds[j] : 0) - dn[j];
+                double bestDelta = -1e-9; int bestM = -1, bestH = -1;
+                for (int h = 0; h < n; h++)
+                {
+                    if (isMed[h]) continue;
+                    Array.Copy(removal, delta, k);
+                    double shared = 0;
+                    for (int j = 0; j < n; j++)
+                    {
+                        double dhj = D[h][j];
+                        if (dhj < dn[j]) { shared += dhj - dn[j]; delta[near[j]] += dn[j] - (k > 1 ? ds[j] : 0); }
+                        else if (k > 1 && dhj < ds[j]) delta[near[j]] += dhj - ds[j];
+                    }
+                    if (k == 1) { delta[0] = 0; for (int j = 0; j < n; j++) delta[0] += D[h][j] - dn[j]; shared = 0; }
+                    for (int c = 0; c < k; c++)
+                    {
+                        double total = delta[c] + shared;
+                        if (total < bestDelta) { bestDelta = total; bestM = c; bestH = h; }
+                    }
+                }
+                if (bestM < 0) break;
+                isMed[med[bestM]] = false; med[bestM] = bestH; isMed[bestH] = true;
+                Refresh();
+            }
+            medoids = med.ToArray();
+            cost = dn.Sum();
+            return near.ToArray();
+        }
+
+        // Alternate (Voronoi iteration, scikit-learn-extra's default): assign rows to the nearest medoid, then move
+        // each medoid to the row of its cluster with the smallest total distance; k-medoids++ start (squared distances).
+        private int[] AlternateRun(double[][] Z, int k, Random rng, out int[] medoids, out double cost)
+        {
+            int n = Z.Length;
+            var med = SeedPlusPlus(n, k, rng, (a, b) => { double d = Distance(Z[a], Z[b], Metric); return d * d; });
+            var labels = new int[n];
+            for (int it = 0; it < Math.Max(1, Iterations); it++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    int best = 0; double bd = double.MaxValue;
+                    for (int c = 0; c < k; c++) { double d = Distance(Z[i], Z[med[c]], Metric); if (d < bd) { bd = d; best = c; } }
+                    labels[i] = best;
+                }
+                bool changed = false;
+                for (int c = 0; c < k; c++)
+                {
+                    var members = Enumerable.Range(0, n).Where(i => labels[i] == c).ToArray();
+                    if (members.Length == 0) continue;
+                    int bestRow = med[c]; double bestSum = double.MaxValue;
+                    foreach (int cand in members)
+                    {
+                        double s = 0; foreach (int i in members) { s += Distance(Z[cand], Z[i], Metric); if (s >= bestSum) break; }
+                        if (s < bestSum || (s == bestSum && cand == med[c])) { bestSum = s; bestRow = cand; }
+                    }
+                    if (bestRow != med[c]) { med[c] = bestRow; changed = true; }
+                }
                 if (!changed) break;
             }
+            cost = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int best = 0; double bd = double.MaxValue;
+                for (int c = 0; c < k; c++) { double d = Distance(Z[i], Z[med[c]], Metric); if (d < bd) { bd = d; best = c; } }
+                labels[i] = best; cost += bd;
+            }
+            medoids = med;
             return labels;
+        }
+
+        // ---- K-Modes (Huang 1998) on categorical columns ----
+        public static string CategoryKey(string v) => CsvText.IsMissingToken(v) ? "(missing)" : v.Trim();
+
+        // Text columns plus numeric columns with at most 20 distinct values; all columns if none qualify.
+        public static string[] DefaultCategoricalColumns(MLDataset ds)
+        {
+            var (names, rows) = CategoricalSource(ds);
+            var picked = new List<string>();
+            for (int j = 0; j < names.Length; j++)
+            {
+                bool isText = ds.AllHeaders != null && ds.Quality?.TextColumns != null && ds.Quality.TextColumns.Contains(j) && ReferenceEquals(names, ds.AllHeaders);
+                int distinct = rows.Select(r => CategoryKey(r[j])).Distinct().Take(21).Count();
+                if (isText || distinct <= 20) picked.Add(names[j]);
+            }
+            return picked.Count > 0 ? picked.ToArray() : names.ToArray();
+        }
+
+        // Every column of the imported file (text included) when available, otherwise the numeric rows as text.
+        public static (string[] names, string[][] rows) CategoricalSource(MLDataset ds)
+        {
+            if (ds.AllHeaders != null && ds.RawRows != null && ds.RawRows.Length > 0) return (ds.AllHeaders, ds.RawRows);
+            var rows = ds.Rows.Select(r => r.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray();
+            return (ds.Headers, rows);
+        }
+
+        private ClusterResult RunKModes(MLDataset ds)
+        {
+            var (names, rows, codes, cats) = EncodeCategorical(ds);
+            int n = codes.Length;
+            var labels = KModesBest(codes, cats, K, new Random(Seed), out var modes, out double cost);
+            var clusters = labels.Distinct().OrderBy(v => v).ToArray();
+            var sizes = clusters.Select(c => labels.Count(l => l == c)).ToArray();
+            int m = names.Length;
+            double sil = clusters.Length >= 2 ? Silhouette(n, labels, (a, b) => { int d = 0; for (int j = 0; j < m; j++) if (codes[a][j] != codes[b][j]) d++; return d; }) : 0.0;
+            return new ClusterResult
+            {
+                Type = ClustererType.KModes, Labels = labels, NumClusters = clusters.Length, Silhouette = sil,
+                ClusterSizes = sizes, Proj2D = Pca2DOneHot(codes, cats.Select(c => c.Count).ToArray()), FeatureNames = names,
+                CategoryColumns = names, Cost = cost,
+                Modes = modes.Select(md => md.Select((code, j) => cats[j][code]).ToArray()).ToArray(),
+                Info = $"K-Modes ({ModesInit.ToString()} init, {m} categorical columns): {clusters.Length} clusters"
+            };
+        }
+
+        // Integer codes per column (category list in first-seen order).
+        private (string[] names, string[][] rows, int[][] codes, List<string>[] cats) EncodeCategorical(MLDataset ds)
+        {
+            var (allNames, allRows) = CategoricalSource(ds);
+            var want = CategoricalColumns ?? DefaultCategoricalColumns(ds);
+            var idx = want.Select(w => Array.IndexOf(allNames, w)).Where(i => i >= 0).Distinct().ToArray();
+            if (idx.Length == 0) throw new InvalidOperationException("K-Modes needs at least one categorical column. Tick the columns to use.");
+            if (allRows.Length == 0) throw new InvalidOperationException("K-Modes needs at least one row.");
+            var names = idx.Select(i => allNames[i]).ToArray();
+            int n = allRows.Length, m = idx.Length;
+            var cats = new List<string>[m]; var maps = new Dictionary<string, int>[m];
+            for (int j = 0; j < m; j++) { cats[j] = new List<string>(); maps[j] = new Dictionary<string, int>(StringComparer.Ordinal); }
+            var codes = new int[n][];
+            for (int i = 0; i < n; i++)
+            {
+                codes[i] = new int[m];
+                for (int j = 0; j < m; j++)
+                {
+                    string key = CategoryKey(allRows[i][idx[j]]);
+                    if (!maps[j].TryGetValue(key, out int code)) { code = cats[j].Count; maps[j][key] = code; cats[j].Add(key); }
+                    codes[i][j] = code;
+                }
+            }
+            return (names, allRows, codes, cats);
+        }
+
+        private int[] KModesBest(int[][] X, List<string>[] cats, int kWanted, Random rng, out int[][] modes, out double cost)
+        {
+            int starts = ModesInit == KModesInit.Cao ? 1 : Math.Max(1, NInit);
+            int[] best = null; modes = null; cost = double.MaxValue;
+            for (int s = 0; s < starts; s++)
+            {
+                var labels = KModesRun(X, cats, kWanted, rng, out var md, out double c);
+                if (best == null || c < cost) { best = labels; modes = md; cost = c; }
+            }
+            return best;
+        }
+
+        private static int Mismatch(int[] a, int[] b) { int d = 0; for (int j = 0; j < a.Length; j++) if (a[j] != b[j]) d++; return d; }
+
+        private int[] KModesRun(int[][] X, List<string>[] cats, int kWanted, Random rng, out int[][] modes, out double cost)
+        {
+            int n = X.Length, m = X[0].Length;
+            int distinctRows = X.Select(r => string.Join(",", r)).Distinct().Count();
+            int k = Math.Max(1, Math.Min(kWanted, distinctRows));
+            var freq = new Dictionary<int, int>[m];
+            for (int j = 0; j < m; j++) { freq[j] = new Dictionary<int, int>(); foreach (var r in X) freq[j][r[j]] = freq[j].GetValueOrDefault(r[j]) + 1; }
+
+            modes = ModesInit switch
+            {
+                KModesInit.Cao => CaoInit(X, freq, k),
+                KModesInit.Huang => HuangInit(X, freq, k, rng),
+                _ => Enumerable.Range(0, n).OrderBy(_ => rng.Next()).GroupBy(i => string.Join(",", X[i])).Select(g => g.First()).Take(k).Select(i => (int[])X[i].Clone()).ToArray()
+            };
+            var labels = new int[n];
+            for (int i = 0; i < n; i++) labels[i] = -1;
+            for (int it = 0; it < Math.Max(1, Iterations); it++)
+            {
+                bool changed = false;
+                for (int i = 0; i < n; i++)
+                {
+                    int best = 0, bd = int.MaxValue;
+                    for (int c = 0; c < k; c++) { int d = Mismatch(X[i], modes[c]); if (d < bd) { bd = d; best = c; } }
+                    if (labels[i] != best) { labels[i] = best; changed = true; }
+                }
+                if (!changed) break;
+                // New mode = most frequent category of each column inside the cluster (ties: first category seen).
+                for (int c = 0; c < k; c++)
+                {
+                    var members = Enumerable.Range(0, n).Where(i => labels[i] == c).ToArray();
+                    if (members.Length == 0) continue;
+                    for (int j = 0; j < m; j++)
+                    {
+                        var counts = new int[cats[j].Count];
+                        foreach (int i in members) counts[X[i][j]]++;
+                        int bestCode = 0; for (int v = 1; v < counts.Length; v++) if (counts[v] > counts[bestCode]) bestCode = v;
+                        modes[c][j] = bestCode;
+                    }
+                }
+            }
+            cost = 0; for (int i = 0; i < n; i++) cost += Mismatch(X[i], modes[labels[i]]);
+            return labels;
+        }
+
+        // Cao, Liang & Bai (2009): start from the densest row, then pick rows that are both dense and far from the chosen ones.
+        private static int[][] CaoInit(int[][] X, Dictionary<int, int>[] freq, int k)
+        {
+            int n = X.Length, m = X[0].Length;
+            var dens = new double[n];
+            for (int i = 0; i < n; i++) { double s = 0; for (int j = 0; j < m; j++) s += freq[j][X[i][j]]; dens[i] = s / ((double)n * m); }
+            var chosen = new List<int> { Array.IndexOf(dens, dens.Max()) };
+            while (chosen.Count < k)
+            {
+                int best = -1; double bv = -1;
+                for (int i = 0; i < n; i++)
+                {
+                    double v = double.MaxValue;
+                    foreach (int c in chosen) v = Math.Min(v, dens[i] * Mismatch(X[i], X[c]));
+                    if (v > bv) { bv = v; best = i; }
+                }
+                chosen.Add(best);
+            }
+            return chosen.Select(i => (int[])X[i].Clone()).ToArray();
+        }
+
+        // Huang (1998): draw each column's value by frequency, then replace each draft mode with the nearest unused row.
+        private static int[][] HuangInit(int[][] X, Dictionary<int, int>[] freq, int k, Random rng)
+        {
+            int n = X.Length, m = X[0].Length;
+            var used = new HashSet<string>(); var modes = new int[k][];
+            for (int c = 0; c < k; c++)
+            {
+                var draft = new int[m];
+                for (int j = 0; j < m; j++)
+                {
+                    double r = rng.NextDouble() * n, acc = 0;
+                    foreach (var kv in freq[j].OrderBy(kv => kv.Key)) { acc += kv.Value; draft[j] = kv.Key; if (acc >= r) break; }
+                }
+                int best = -1, bd = int.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    if (used.Contains(string.Join(",", X[i]))) continue;
+                    int d = Mismatch(X[i], draft); if (d < bd) { bd = d; best = i; }
+                }
+                if (best < 0) best = rng.Next(n);
+                used.Add(string.Join(",", X[best]));
+                modes[c] = (int[])X[best].Clone();
+            }
+            return modes;
         }
 
         // ---- Fuzzy C-Means (hard labels = argmax membership) ----
@@ -254,22 +683,41 @@ namespace ArchiAI.ML
             return labels;
         }
 
-        // ---- Elbow method: within-cluster sum of squares for k = 1..kMax ----
-        // Each k keeps the best of several K-Means starts so the curve is smooth and repeatable.
+        // ---- Elbow method: cost for k = 1..kMax ----
+        // K-Means: within-cluster sum of squares (WCSS); K-Medoids: total distance to the medoids;
+        // K-Modes: total mismatches. Randomly started methods keep the best of several starts per k
+        // so the curve is smooth and repeatable; PAM and Cao are deterministic and run once.
         public (int k, double wcss)[] ElbowCurve(MLDataset ds, int kMax, int restarts = 5)
         {
+            if (Type == ClustererType.KModes)
+            {
+                var (_, _, codes, cats) = EncodeCategorical(ds);
+                int topM = Math.Max(1, Math.Min(kMax, codes.Length));
+                var curveM = new (int, double)[topM];
+                for (int k = 1; k <= topM; k++)
+                {
+                    var rng = new Random(Seed + k);
+                    int starts = ModesInit == KModesInit.Cao ? 1 : Math.Max(restarts, NInit);
+                    double best = double.MaxValue;
+                    for (int r = 0; r < starts; r++) { KModesRun(codes, cats, k, rng, out _, out double c); best = Math.Min(best, c); }
+                    curveM[k - 1] = (k, best);
+                }
+                return curveM;
+            }
             var Z = Standardize(ds, out _, out _, StandardizeFeatures);
             int top = Math.Max(1, Math.Min(kMax, Z.Length));
             var curve = new (int, double)[top];
             for (int k = 1; k <= top; k++)
             {
+                var rng = new Random(Seed + k);
                 double best = double.MaxValue;
-                for (int r = 0; r < restarts; r++)
+                if (Type == ClustererType.KMedoids)
                 {
-                    var labels = KMeansRun(Z, k, Seed + r, out var centroids);
-                    double w = 0; for (int i = 0; i < Z.Length; i++) w += Dist2(Z[i], centroids[labels[i]]);
-                    best = Math.Min(best, w);
+                    int saved = NInit;
+                    NInit = MedoidMethod == KMedoidsMethod.Pam ? 1 : Math.Max(restarts, NInit);
+                    try { KMedoidsBest(Z, k, rng, out _, out best); } finally { NInit = saved; }
                 }
+                else KMeansBest(Z, k, rng, Math.Max(restarts, NInit), out _, out best);
                 curve[k - 1] = (k, best);
             }
             return curve;
@@ -344,10 +792,9 @@ namespace ArchiAI.ML
             return tree.Cut(K);
         }
 
-        // ---- silhouette (euclidean, standardized) ----
-        private static double Silhouette(double[][] Z, int[] labels)
+        // ---- silhouette with the method's own distance (euclidean, manhattan or mismatches) ----
+        private static double Silhouette(int n, int[] labels, Func<int, int, double> dist)
         {
-            int n = Z.Length;
             var clusters = labels.Where(l => l >= 0).Distinct().ToArray();
             var byCluster = clusters.ToDictionary(c => c, c => Enumerable.Range(0, n).Where(i => labels[i] == c).ToArray());
             double total = 0; int cnt = 0;
@@ -356,17 +803,67 @@ namespace ArchiAI.ML
                 if (labels[i] < 0) continue;
                 var own = byCluster[labels[i]];
                 if (own.Length <= 1) { continue; }
-                double a = own.Where(j => j != i).Select(j => Math.Sqrt(Dist2(Z[i], Z[j]))).Average();
+                double a = 0; foreach (int j in own) if (j != i) a += dist(i, j); a /= own.Length - 1;
                 double b = double.MaxValue;
                 foreach (var c in clusters)
                 {
                     if (c == labels[i]) continue;
-                    double mean = byCluster[c].Select(j => Math.Sqrt(Dist2(Z[i], Z[j]))).Average();
+                    double mean = 0; foreach (int j in byCluster[c]) mean += dist(i, j); mean /= byCluster[c].Length;
                     if (mean < b) b = mean;
                 }
-                total += (b - a) / Math.Max(a, b); cnt++;
+                double den = Math.Max(a, b);
+                total += den > 0 ? (b - a) / den : 0; cnt++;
             }
             return cnt > 0 ? total / cnt : 0;
+        }
+
+        // ---- 2D view for K-Modes: PCA of the one-hot (indicator) matrix, by power iteration on sparse rows ----
+        private static double[][] Pca2DOneHot(int[][] codes, int[] catCounts)
+        {
+            int n = codes.Length, m = catCounts.Length;
+            var offset = new int[m]; int p = 0;
+            for (int j = 0; j < m; j++) { offset[j] = p; p += catCounts[j]; }
+            var mean = new double[p];
+            foreach (var r in codes) for (int j = 0; j < m; j++) mean[offset[j] + r[j]] += 1.0 / n;
+            // y = Xc v  (n),  w = Xc^T y (p)
+            double[] Mul(double[] v)
+            {
+                double mv = 0; for (int q = 0; q < p; q++) mv += mean[q] * v[q];
+                var y = new double[n];
+                for (int i = 0; i < n; i++) { double s = -mv; for (int j = 0; j < m; j++) s += v[offset[j] + codes[i][j]]; y[i] = s; }
+                var w = new double[p]; double sy = y.Sum();
+                for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) w[offset[j] + codes[i][j]] += y[i];
+                for (int q = 0; q < p; q++) w[q] -= mean[q] * sy;
+                return w;
+            }
+            var rng = new Random(0);
+            var comps = new List<double[]>();
+            for (int c = 0; c < 2; c++)
+            {
+                var v = Enumerable.Range(0, p).Select(_ => rng.NextDouble() - 0.5).ToArray();
+                for (int it = 0; it < 200; it++)
+                {
+                    var w = Mul(v);
+                    foreach (var u in comps) { double d = 0; for (int q = 0; q < p; q++) d += w[q] * u[q]; for (int q = 0; q < p; q++) w[q] -= d * u[q]; }
+                    double norm = Math.Sqrt(w.Sum(x => x * x));
+                    if (norm < 1e-12) break;
+                    double diff = 0; for (int q = 0; q < p; q++) { double nv = w[q] / norm; diff += Math.Abs(nv - v[q]); v[q] = nv; }
+                    if (diff < 1e-9) break;
+                }
+                comps.Add(v);
+            }
+            var shift = comps.Select(u => { double s = 0; for (int q = 0; q < p; q++) s += mean[q] * u[q]; return s; }).ToArray();
+            var proj = new double[n][];
+            for (int i = 0; i < n; i++)
+            {
+                proj[i] = new double[2];
+                for (int c = 0; c < 2; c++)
+                {
+                    double s = -shift[c]; for (int j = 0; j < m; j++) s += comps[c][offset[j] + codes[i][j]];
+                    proj[i][c] = s;
+                }
+            }
+            return proj;
         }
 
         // ---- PCA to 2D for the scatter ----
