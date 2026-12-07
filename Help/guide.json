@@ -1198,6 +1198,14 @@
         "Text": "K is the number of neighbors. Small K is sensitive to individual observations; larger K smooths the decision but can obscure small classes."
       },
       {
+        "Kind": "paragraph",
+        "Text": "Weight mode decides how the K neighbors vote. Uniform (default) gives every neighbor one equal vote. Distance weights each vote by 1 / distance, so closer neighbors count more; if a training row lies at exactly the same point (distance 0), only such rows vote, as in scikit-learn. With Distance, training accuracy is usually 100%."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Distance metric decides how far apart two rows are. Euclidean (default) is the straight-line distance √Σ(xᵢ − yᵢ)². Manhattan is the city-block distance Σ|xᵢ − yᵢ| and is less affected by one large difference. Chebyshev uses only the largest single-feature difference, max|xᵢ − yᵢ|. Compare models lists the chosen weight mode and metric for each KNN run."
+      },
+      {
         "Kind": "heading",
         "Text": "What to check"
       },

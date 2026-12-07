@@ -82,19 +82,8 @@ namespace ArchiAI.ML
             return Classes[idx];
         }
 
-        private int KnnVote(double[] x)
-        {
-            var dists = new (double d, int cls)[KnnX.Length];
-            for (int i = 0; i < KnnX.Length; i++)
-            {
-                double s = 0;
-                for (int j = 0; j < x.Length; j++) { double diff = x[j] - KnnX[i][j]; s += diff * diff; }
-                dists[i] = (s, KnnY[i]);
-            }
-            var top = dists.OrderBy(t => t.d).Take(Math.Max(1, K));
-            return top.GroupBy(t => t.cls).OrderByDescending(g => g.Count())
-                      .ThenBy(g => g.Key).First().Key;
-        }
+        private int KnnVote(double[] x) =>
+            Knn.Predict(KnnX, KnnY, Classes.Length, x, K, Model?.KnnWeights, Model?.KnnMetric);
     }
 
     public class ClassificationCVResult
@@ -116,6 +105,9 @@ namespace ArchiAI.ML
         public int Iterations { get; set; } = 500;
         public double LearningRate { get; set; } = 0.1;
         public int Neighbors { get; set; } = 5;
+        // KNN vote weighting ("uniform" or "distance") and distance metric ("euclidean", "manhattan", "chebyshev"), scikit-learn names.
+        public string KnnWeights { get; set; } = "uniform";
+        public string KnnMetric { get; set; } = "euclidean";
         public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
@@ -221,7 +213,8 @@ namespace ArchiAI.ML
                 }
                 case ClassifierType.KNN:
                     st.KnnX = Xtr; st.KnnY = ytr; res.KnnX = Xtr; res.KnnY = ytr;
-                    res.ConvergenceMessage = $"KNN, k={Neighbors}";
+                    st.KnnWeights = Knn.NormWeights(KnnWeights); st.KnnMetric = Knn.NormMetric(KnnMetric);
+                    res.ConvergenceMessage = $"KNN, k={Neighbors}, weights={st.KnnWeights}, metric={st.KnnMetric}";
                     break;
                 case ClassifierType.NaiveBayes:
                 {
@@ -317,7 +310,7 @@ namespace ArchiAI.ML
             switch (Type)
             {
                 case ClassifierType.LogisticRegression: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
-                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); break;
+                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); s.Add(("Weight mode", Knn.WeightsLabel(KnnWeights))); s.Add(("Distance metric", Knn.MetricLabel(KnnMetric))); break;
                 case ClassifierType.SVM: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
                 case ClassifierType.LightGBM: s.Add(("L2 (lambda_l2)", LgbmL2)); s.Add(("L1 (lambda_l1)", LgbmL1)); break;
                 case ClassifierType.RandomForest: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); break;

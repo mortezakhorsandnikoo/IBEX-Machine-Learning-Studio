@@ -36,6 +36,8 @@ namespace ArchiAI.ML
         public double[] NbPrior { get; set; }
         public double[][] KnnX { get; set; }
         public int[] KnnY { get; set; }
+        public string KnnWeights { get; set; }      // "uniform" (default, also for older files) or "distance"
+        public string KnnMetric { get; set; }       // "euclidean" (default), "manhattan" or "chebyshev"
         public ClsTreeDTO[] Forest { get; set; }    // random forest
         public double[][][] AnnW { get; set; }      // neural net
         public double[][] AnnB { get; set; }
@@ -49,6 +51,56 @@ namespace ArchiAI.ML
     public class McInput { public float[] Features { get; set; } public float Label { get; set; } }
     public class McOutput { [ColumnName("PredLabel")] public float PredLabel { get; set; } }
 
+    // K-nearest-neighbor vote with scikit-learn semantics (KNeighborsClassifier weights / metric).
+    public static class Knn
+    {
+        public static string NormWeights(string w) => (w ?? "").Trim().ToLowerInvariant() == "distance" ? "distance" : "uniform";
+        public static string NormMetric(string m) => (m ?? "").Trim().ToLowerInvariant() switch
+        {
+            "manhattan" => "manhattan",
+            "chebyshev" => "chebyshev",
+            _ => "euclidean"
+        };
+        public static string WeightsLabel(string w) => NormWeights(w) == "distance" ? "Distance" : "Uniform";
+        public static string MetricLabel(string m) => NormMetric(m) switch { "manhattan" => "Manhattan", "chebyshev" => "Chebyshev", _ => "Euclidean" };
+
+        public static double Distance(double[] a, double[] b, int n, string metric)
+        {
+            switch (NormMetric(metric))
+            {
+                case "manhattan": { double s = 0; for (int j = 0; j < n; j++) s += Math.Abs(a[j] - b[j]); return s; }
+                case "chebyshev": { double m = 0; for (int j = 0; j < n; j++) { double e = Math.Abs(a[j] - b[j]); if (e > m) m = e; } return m; }
+                default: { double s = 0; for (int j = 0; j < n; j++) { double e = a[j] - b[j]; s += e * e; } return Math.Sqrt(s); }
+            }
+        }
+
+        // uniform: each of the k nearest rows has one vote. distance: each vote weighs 1/d; if any of the
+        // k nearest rows sits at distance 0, only those rows vote (as scikit-learn does). Ties go to the
+        // lower class index. Rows at equal distance keep their training order.
+        public static int Predict(double[][] X, int[] y, int nClasses, double[] x, int k, string weights, string metric)
+        {
+            int n = X.Length;
+            if (n == 0) return 0;
+            int nFeat = x.Length;
+            var d = new (double dist, int i)[n];
+            for (int i = 0; i < n; i++) d[i] = (Distance(x, X[i], nFeat, metric), i);
+            var top = d.OrderBy(t => t.dist).Take(Math.Min(n, Math.Max(1, k))).ToArray();
+            int nc = Math.Max(nClasses, y.Max() + 1);
+            var score = new double[nc];
+            if (NormWeights(weights) == "distance")
+            {
+                bool exact = top.Any(t => t.dist == 0);
+                foreach (var t in top)
+                    if (exact) { if (t.dist == 0) score[y[t.i]] += 1; }
+                    else score[y[t.i]] += 1.0 / t.dist;
+            }
+            else foreach (var t in top) score[y[t.i]] += 1;
+            int bi = 0;
+            for (int c = 1; c < nc; c++) if (score[c] > score[bi]) bi = c;
+            return bi;
+        }
+    }
+
     public static class ClassifierRebuild
     {
         private static int Clamp(int r, int n) => r < 0 ? 0 : (r >= n ? n - 1 : r);
@@ -61,7 +113,7 @@ namespace ArchiAI.ML
                 case ClassifierType.LogisticRegression:
                     return x => { double best = double.NegativeInfinity; int bi = 0; for (int c = 0; c < nClasses; c++) { var w = st.LogW[c]; double z = w[nFeat]; for (int j = 0; j < nFeat; j++) z += w[j] * x[j]; double p = 1.0 / (1.0 + Math.Exp(-z)); if (p > best) { best = p; bi = c; } } return bi; };
                 case ClassifierType.KNN:
-                    return x => { var d = new (double dist, int cls)[st.KnnX.Length]; for (int i = 0; i < st.KnnX.Length; i++) { double s = 0; for (int j = 0; j < nFeat; j++) { double e = x[j] - st.KnnX[i][j]; s += e * e; } d[i] = (s, st.KnnY[i]); } return d.OrderBy(t => t.dist).Take(Math.Max(1, st.K)).GroupBy(t => t.cls).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key; };
+                    return x => Knn.Predict(st.KnnX, st.KnnY, nClasses, x, st.K, st.KnnWeights, st.KnnMetric);
                 case ClassifierType.NaiveBayes:
                     return x => { double best = double.NegativeInfinity; int bi = 0; for (int c = 0; c < nClasses; c++) { double lp = Math.Log(st.NbPrior[c] + 1e-12); for (int j = 0; j < nFeat; j++) { double v = st.NbVar[c][j], dd = x[j] - st.NbMean[c][j]; lp += -0.5 * Math.Log(2 * Math.PI * v) - (dd * dd) / (2 * v); } if (lp > best) { best = lp; bi = c; } } return bi; };
                 case ClassifierType.SVM:
