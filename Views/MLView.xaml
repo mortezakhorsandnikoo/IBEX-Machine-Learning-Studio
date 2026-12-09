@@ -832,7 +832,7 @@
                                 <Border x:Name="PolyDegreeCard" Visibility="Collapsed" Background="White" CornerRadius="10" Padding="16" Margin="4,0,4,10">
                                     <StackPanel>
                                         <TextBlock Text="Degree selection" Foreground="#172B45" FontSize="16" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="PolyDegreeCaption" Foreground="#22345A" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                                        <TextBlock x:Name="PolyDegreeCaption" Foreground="#64748B" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,12"/>
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                             <StackPanel Margin="0,0,8,0">

@@ -170,7 +170,7 @@ namespace ArchiAI.Views
                 BuildPolyPredictInputs(pipeline);
                 PolyScatterCaption.Text = "Light circles: train · Hollow circles: validation · Navy squares: test · Dashed: ideal";
                 SetPolyStatus((search != null
-                        ? $"Best degree: {search.BestDegree}; the final model uses it. "
+                        ? $"Best degree: {search.BestDegree} (compared degrees 1–{search.Scores.Count} on validation rows only; see the chart and table). Final model uses degree {search.BestDegree}. "
                         : "") + (useCV
                     ? $"{cv.K}-fold validation complete on {result.TrainActual.Length} train + validation rows" +
                       (result.HasTest ? $"; final model scored on {result.TestActual.Length} test rows." : "; no test share, so the final model uses all rows.")
