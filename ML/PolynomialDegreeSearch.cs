@@ -59,7 +59,7 @@ namespace ArchiAI.ML
                 throw new ArgumentException("Polynomial regression needs at least two numeric rows. Load and preprocess data first.");
             maxDegree = Math.Max(1, Math.Min(MaxSearchDegree, maxDegree));
             if (!useKFold && !ratios.HasValidation)
-                throw new ArgumentException("Automatic degree selection needs validation rows: set a Validation % above 0 or tick Use K-Fold CV.");
+                throw new ArgumentException("Automatic degree selection needs validation rows: choose Holdout % or K-fold as the validation method.");
 
             var sp = DataSplitter.Split(ds.RowCount, ratios, seed);
             var folds = useKFold ? DataSplitter.Folds(sp.Pool, kFolds) : null;

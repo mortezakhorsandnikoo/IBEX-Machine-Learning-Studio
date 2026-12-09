@@ -398,25 +398,10 @@ namespace ArchiAI.Views
             return ChartTheme.Diverging(val);
         }
 
-        // Folds (k) box: 2..20, default 5. Independent of the train/test slider (as in scikit-learn KFold).
-        private static int ParseFolds(string s)
-        {
-            if (int.TryParse(s, out int k) && k >= 2) return Math.Min(k, 20);
-            return 5;
-        }
-
         private static int ParseSeed(string s) =>
             int.TryParse(s?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 42;
 
         // ===================== LINEAR REGRESSION TAB =====================
-
-        // Reads the Train % / Validation % / Test % boxes; on a typing error shows why and returns false.
-        // An empty Validation box counts as 0 (no validation set).
-        private static bool TryReadSplit(TextBox train, TextBox val, TextBox test, out SplitRatios ratios, out string error)
-        {
-            string Part(TextBox b, string fallback) => string.IsNullOrWhiteSpace(b?.Text) ? fallback : b.Text.Trim();
-            return SplitRatios.TryParse($"{Part(train, "")}/{Part(val, "0")}/{Part(test, "")}", out ratios, out error);
-        }
 
         // Metrics block for one split of a regression result (skipped when the split is empty).
         private static void AppendRegBlock(StringBuilder sb, string title, double r2, double mae, double rmse, bool percent, double mse = double.NaN)
@@ -456,7 +441,7 @@ namespace ArchiAI.Views
                 (!double.TryParse(TxtLinLambda.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out lambda) || lambda < 0))
             { TxtResults.Text = "Invalid lambda (λ): type a number ≥ 0."; return; }
             bool normalize= false;
-            if (!TryReadSplit(TxtSplitTrain, TxtSplitVal, TxtSplitTest, out var ratios, out string splitError)) { TxtResults.Text = splitError; return; }
+            if (!LinSplit.TryRead(out var ratios, out bool useCv, out int folds, out string splitError)) { TxtResults.Text = splitError; return; }
             double split = ratios.Train;
 
             // Feature names (all except target)
@@ -482,8 +467,6 @@ namespace ArchiAI.Views
 
        
 
-        bool useCv = ChkKFold.IsChecked == true;
-            int folds = ParseFolds(TxtFolds.Text);
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
             try

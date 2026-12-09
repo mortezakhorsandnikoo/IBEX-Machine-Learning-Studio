@@ -76,7 +76,7 @@ namespace ArchiAI.Views
             for (int i = 0; i < _dataset.ColCount; i++)
                 if (i != targetCol) featureNames.Add(_dataset.Headers[i]);
 
-            if (!TryReadSplit(TxtClsSplitTrain, TxtClsSplitVal, TxtClsSplitTest, out var clsRatios, out string splitError)) { TxtClsResults.Text = splitError; return; }
+            if (!ClsSplit.TryRead(out var clsRatios, out bool useCv, out int folds, out string splitError)) { TxtClsResults.Text = splitError; return; }
             var engine = new ClassificationEngine
             {
                 Type = (ClassifierType)CmbClsAlgo.SelectedIndex,
@@ -109,9 +109,7 @@ namespace ArchiAI.Views
             if (TxtClsAnnHidden != null && int.TryParse(TxtClsAnnHidden.Text, out int ah) && ah > 0) engine.AnnHidden = ah;
             if (TxtClsAnnLayers != null && int.TryParse(TxtClsAnnLayers.Text, out int al) && al > 0) engine.AnnLayers = al;
 
-            bool useCv = ChkClsKFold.IsChecked == true;
             engine.StandardizeFeatures = ChkClsStandardize.IsChecked == true;
-            int folds = ParseFolds(TxtClsFolds.Text);
             ClsCvTable.Show(null);
             TxtClsResults.Text = "Training...";
             int resetVersion = _pageResetVersions[3];

@@ -111,9 +111,13 @@ namespace ArchiAI.Views
             bool oneSE = PolyOneSE?.IsChecked == true;
             double lr = ParseDouble(PolyLearningRateBox?.Text, 0.01);
             int iters = ParseInt(PolyIterationsBox?.Text, 1000, 1, 200000);
-            if (!TryReadSplit(PolySplitTrain, PolySplitVal, PolySplitTest, out var ratios, out string splitError)) { SetPolyStatus(splitError, warning: true); return; }
-            bool useCV = PolyUseCV?.IsChecked == true;
-            int folds = ParseInt(PolyFoldsBox?.Text, 5, 2, 20);
+            if (!PolySplit.TryRead(out var ratios, out bool useCV, out int folds, out string splitError)) { SetPolyStatus(splitError, warning: true); return; }
+            // Degree search scores validation rows only, with the panel's validation method (Holdout or K-fold).
+            if (autoDegree && !useCV && !ratios.HasValidation)
+            {
+                SetPolyStatus("Automatic degree selection needs validation rows: set Validation to Holdout % or K-fold. (The test set is never used to choose the degree.)", warning: true);
+                return;
+            }
             int seed = ParseSeed(PolySeedBox?.Text);
             bool standardize = PolyStandardize?.IsChecked == true;
             var dataset = _dataset;
@@ -121,8 +125,7 @@ namespace ArchiAI.Views
             IsTrainingPolynomial = true;
             IsEnabled = false;
             SetPolyStatus(autoDegree ? $"Comparing degrees 1 to {maxDegree} on validation rows…" : "Training polynomial model… Your results will appear here.");
-            // Degree search scores validation rows only. K-fold when ticked, or when there is no validation share.
-            bool searchKFold = useCV || !ratios.HasValidation;
+            bool searchKFold = useCV;
             var searchProgress = new Progress<int>(d => SetPolyStatus($"Comparing degrees on validation rows only · degree {d} of {maxDegree}…"));
             PolynomialDegreeSearchResult search = null;
             if (autoDegree) degree = 1;   // advice on failure refers to the simplest model

@@ -32,13 +32,14 @@ internal static partial class Smoke
         catch (ArgumentException) { noValidation = true; }
         Assert(noValidation, "Degree search without K-fold needs a validation share");
 
-        // UI: the sample curve, K-fold search because Validation % is 0.
+        // UI: the sample curve, K-fold search (the default validation method).
         var sample = System.IO.Path.Combine(AppContext.BaseDirectory, "Samples", "curve.csv");
         Assert(view.LoadDataset(sample), "Sample reloads for degree selection");
         window.ShowSection(2); await Settle(window);
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 1; await Settle(window);
-        Find<CheckBox>(view, "PolyUseCV").IsChecked = false;
-        Find<TextBox>(view, "PolySplitTrain").Text = "80"; Find<TextBox>(view, "PolySplitVal").Text = "0"; Find<TextBox>(view, "PolySplitTest").Text = "20";
+        var split = Find<ValidationSplitPanel>(view, "PolySplit");
+        Assert(split.Method == ValidationMethod.KFold, "K-fold is the default validation method");
+        split.Set(ValidationMethod.KFold, 20);
         Find<CheckBox>(view, "PolyStandardize").IsChecked = true;
         Find<CheckBox>(view, "PolyAutoDegree").IsChecked = true;
         Assert(!Find<TextBox>(view, "PolyDegreeBox").IsEnabled && Find<StackPanel>(view, "PolyAutoPanel").Visibility == Visibility.Visible, "Auto mode replaces the fixed degree box");
@@ -47,7 +48,7 @@ internal static partial class Smoke
         await Settle(window);
         var found = Field<PolynomialDegreeSearchResult>(view, "_polyDegreeSearch");
         var model = Field<PolynomialRegressionResult>(view, "_polyResult");
-        Assert(found != null && found.UsedKFold && found.Scores.Count == 4, "UI runs a K-fold degree search when Validation % is 0");
+        Assert(found != null && found.UsedKFold && found.Scores.Count == 4, "UI runs a K-fold degree search with the K-fold method");
         Assert(model.Degree == found.BestDegree, "Final model uses the chosen degree");
         Assert(model.HasTest && model.TestActual.Length == found.TestRows, "Final model is scored once on the held-out test rows");
         Assert(Find<Border>(view, "PolyDegreeCard").IsVisible, "Degree selection card is shown");
@@ -60,6 +61,18 @@ internal static partial class Smoke
         }
         Assert(view.BuildExportTables().ContainsKey("poly_degree_selection"), "Degree table is included in table export");
         Render(window, "polynomial-auto-degree");
+
+        // Holdout: the validation share scores each degree. None: the search asks for a validation method.
+        split.Set(ValidationMethod.Holdout, 20, 20);
+        await Train(view);
+        var byHoldout = Field<PolynomialDegreeSearchResult>(view, "_polyDegreeSearch");
+        Assert(byHoldout != null && !byHoldout.UsedKFold && byHoldout.ValidationRows == 16, "Holdout % scores each degree on the validation share");
+        split.Set(ValidationMethod.None, 20);
+        Click(view, "PolyTrain_Click");
+        Assert(!view.IsTrainingPolynomial && Find<TextBlock>(view, "PolyChartStatus").Text.Contains("needs validation rows"), "Auto degree with no validation asks for Holdout or K-fold");
+        split.Set(ValidationMethod.Holdout, 20, 0);
+        Assert(!split.TryRead(out _, out _, out _, out _), "Holdout needs a validation share above 0");
+        split.Set(ValidationMethod.KFold, 20);
 
         // Manual mode still works and hides the card.
         Find<CheckBox>(view, "PolyAutoDegree").IsChecked = false;

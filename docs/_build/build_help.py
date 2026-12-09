@@ -163,8 +163,8 @@ topic('regression','Regression','Train a regression model',
       'Predict a continuous target and inspect error on data not used to fit the model.',[
     steps('Import and prepare your dataset. Select Regression.',
           'Choose an algorithm and select the target column. All remaining current columns are inputs.',
-          'Type the Train %, Validation % and Test % in their three boxes (they must add up to 100; Validation 0 means no validation set) and set the algorithm settings. Start with defaults, then change one setting at a time.',
-          'Optionally enable K-fold and set the number of folds. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
+          'Type the Test % and choose the Validation method: K-fold (default, k folds over the train rows), Holdout % (a fixed validation share, fast for large data or slow models) or None. Train % is what is left. Then set the algorithm settings. Start with defaults, then change one setting at a time.',
+          'K-fold with 5 folds is the default validation method; change Folds (k), or choose Holdout % or None. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
           'Review train and test R², MAE, RMSE and the available diagnostic plots. When using K-fold, inspect every fold and the Combined row.',
           'Open Predict and enter feature values in the fields shown. Save the model and export your results.'),
     image('regression.png','Example polynomial regression workflow with synthetic data.'),
@@ -183,7 +183,7 @@ regressors = [
   'Compare residuals against actual values. Structured curvature suggests a linear model may be too simple; poor train and test scores can also indicate weak features.',('normalization','reg-metrics')),
  ('polynomial','Polynomial Regression','Add powers and products of features to capture curvature and interactions.',
   ['Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2, or tick Find the best degree automatically so the degree is chosen on validation rows instead of by comparing test scores.',
-   'Find the best degree automatically trains every degree from 1 to Max degree (N, default 5, up to 8) and scores each one on validation rows only: K-fold over the train + validation rows when Use K-Fold CV is ticked or Validation % is 0, otherwise the validation split. The test rows are never used for the choice. Choose best by picks the highest validation R² or the lowest validation RMSE; ties go to the lower degree. With K-fold, Prefer the simpler degree (1-SE rule, on by default) takes the lowest degree whose mean score is within one standard error (std / √k) of the top score. The Degree selection card shows R² and RMSE by degree for train and validation, with the chosen degree marked in brick, and a table with the terms, scores (mean ± std under K-fold), time and result of each degree; a degree that diverges is listed with the reason and skipped. The chosen degree is then trained and scored once on the test set, and the usual metrics, equation and charts describe that model. A training score that keeps improving while the validation score gets worse means the higher degrees overfit.',
+   'Find the best degree automatically trains every degree from 1 to Max degree (N, default 5, up to 8) and scores each one on validation rows only: K-fold over the train rows or the Holdout validation share, following the Validation method (with None it asks you to choose one). The test rows are never used for the choice. Choose best by picks the highest validation R² or the lowest validation RMSE; ties go to the lower degree. With K-fold, Prefer the simpler degree (1-SE rule, on by default) takes the lowest degree whose mean score is within one standard error (std / √k) of the top score. The Degree selection card shows R² and RMSE by degree for train and validation, with the chosen degree marked in brick, and a table with the terms, scores (mean ± std under K-fold), time and result of each degree; a degree that diverges is listed with the reason and skipped. The chosen degree is then trained and scored once on the test set, and the usual metrics, equation and charts describe that model. A training score that keeps improving while the validation score gets worse means the higher degrees overfit.',
    'Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.',
    'Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges after normalizing, tick Standardize features inside the model: normalizing columns does not scale their powers and products.'],
   'A high degree can fit noise and behave badly outside the training range. Check held-out error, residuals and the stability of predictions near the range limits.',('linear','normalization')),
@@ -224,7 +224,7 @@ regressors = [
 ]
 for id,title,summary,settings,advice,related in regressors:
     topic(id,'Regression algorithms',title,summary,[
-        steps('Open Regression and select '+title+'.','Choose the target, type the Train %, Validation % and Test % in their three boxes (they must add up to 100; Validation 0 means no validation set) and optional K-fold settings.','Set the controls described below, then train and inspect the results.'),
+        steps('Open Regression and select '+title+'.','Choose the target, type the Test % and choose the Validation method: K-fold (default, k folds over the train rows), Holdout % (a fixed validation share) or None. Train % is what is left.','Set the controls described below, then train and inspect the results.'),
         h('Settings'),bullets(*settings),h('Interpret and refine'),p(advice),
         p('Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe.')],
         ('regression',)+related+('cross-validation','prediction'))
@@ -252,9 +252,9 @@ topic('curves','Evaluation','Learning and validation curves',
 topic('classification','Classification','Train a classification model',
       'Predict numeric class labels and check which classes the model confuses.',[
     steps('Import data with numeric class codes and select Classification.',
-          'Choose the algorithm and target class column. Type the Train / Validation / Test shares (validation optional) and set the settings visible for that algorithm.',
-          'Optionally enable K-fold and choose the fold count. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
-          'Review accuracy, precision, recall, F1 and the confusion matrix. The confusion matrix, per-class F1 chart and per-class table show Train, Validation (only when the validation share is above 0) and Test side by side. With K-fold, inspect the fold table and Combined test accuracy.',
+          'Choose the algorithm and target class column. Type the Test % and choose the Validation method (K-fold, Holdout % or None), then set the settings visible for that algorithm.',
+          'K-fold with 5 folds is the default validation method; change Folds (k), or choose Holdout % or None. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
+          'Review accuracy, precision, recall, F1 and the confusion matrix. The confusion matrix, per-class F1 chart and per-class table show Train, Validation (only with Holdout %) and Test side by side. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
     image('classification.png','Classification example with fold-by-fold training and test results.'),
     note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects.'),
@@ -292,7 +292,7 @@ topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion 
 
 topic('cross-validation','Evaluation','K-fold: per-fold and combined results',
       'See training and test scores for each fold and understand the final Combined row.',[
-    steps('Enable Use K-fold CV in the regression or classification training page.',
+    steps('On the regression or classification training page, choose Validation: K-fold (the default) and set Folds (k).',
           'Choose the number of folds, commonly 5. The test share is held out first; the folds split the remaining (train + validation) rows into train and validation, and the final model, refitted on those rows, is scored once on the test set. With a 0 test share the folds use every row. The Random seed controls how rows are shuffled into folds. Ensure each fold has enough observations and that classes are adequately represented.',
           'Train. The fold table records training and test sample counts and scores for each split.',
           'Read the Combined test score, then inspect variation between folds. Export the table to keep all fold results.'),

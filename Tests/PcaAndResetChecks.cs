@@ -80,7 +80,7 @@ internal static partial class Smoke
             "Predicted target converts back to its original units");
 
         window.ShowSection(2); Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 0;
-        Find<CheckBox>(view, "ChkKFold").IsChecked = false;
+        Find<ValidationSplitPanel>(view, "LinSplit").Method = ValidationMethod.None;
         Click(view, "Train_Click");
         await Until(() => Field<SavedModel>(view, "_linModel")?.Pipeline != null, "Linear model captures its preprocessing recipe");
         var linear = Field<SavedModel>(view, "_linModel");
@@ -91,7 +91,7 @@ internal static partial class Smoke
         Assert(Find<TextBlock>(view, "LinPredictResult").Text.StartsWith("Response ="), "Linear prediction labels the original target");
 
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 1;
-        Find<CheckBox>(view, "PolyUseCV").IsChecked = false;
+        Find<ValidationSplitPanel>(view, "PolySplit").Method = ValidationMethod.None;
         await Train(view);
         var polynomial = Field<SavedModel>(view, "_polyModel");
         Assert(polynomial.InputNames.SequenceEqual(new[] { "Area", "Height" }), "Polynomial prediction uses original feature names");
@@ -102,7 +102,7 @@ internal static partial class Smoke
         Render(window, "pca-original-feature-prediction");
 
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 2;
-        Find<CheckBox>(view, "ChkAdvKFold").IsChecked = false;
+        Find<ValidationSplitPanel>(view, "AdvSplit").Method = ValidationMethod.None;
         Find<CheckBox>(view, "ChkAdvCurves").IsChecked = false;
         Click(view, "AdvTrain_Click");
         await Until(() => Field<IRegressionModel>(view, "_advModel") != null, "Advanced regression trains on PCA data");
@@ -123,7 +123,7 @@ internal static partial class Smoke
 
         window.ShowSection(3); await Settle(window);
         Find<ComboBox>(view, "CmbClsAlgo").SelectedIndex = 1;
-        Find<CheckBox>(view, "ChkClsKFold").IsChecked = false;
+        Find<ValidationSplitPanel>(view, "ClsSplit").Method = ValidationMethod.None;
         Click(view, "ClsTrain_Click");
         await Until(() => Field<ClassificationResult>(view, "_clsResult")?.Pipeline != null, "Classification captures its preprocessing pipeline");
         var classifier = Field<ClassificationResult>(view, "_clsResult");
