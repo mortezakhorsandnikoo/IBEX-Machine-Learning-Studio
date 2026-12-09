@@ -65,7 +65,7 @@ namespace ArchiAI.Views
                     BorderBrush = AdvB("#E2E7EF"),
                     Padding = new Thickness(8, 5, 8, 5),
                     Margin = new Thickness(0, 3, 0, 10),
-                    ToolTip = $"Type {spec.Describe()}. Default {spec.Default.ToString("0.####", CultureInfo.InvariantCulture)}."
+                    ToolTip = (spec.Help != null ? spec.Help + "\n" : "") + $"Type {spec.Describe()}. Default {spec.Default.ToString("0.####", CultureInfo.InvariantCulture)}."
                 };
                 AdvHyperPanel.Children.Add(box);
                 _advHyper.Add((spec, box));

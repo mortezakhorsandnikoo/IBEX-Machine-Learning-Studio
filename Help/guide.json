@@ -676,7 +676,7 @@
         "Kind": "bullets",
         "Items": [
           "tau is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits.",
-          "lambda regularizes local fits to improve numerical stability."
+          "λ (Ridge / L2) is a ridge penalty added to each local weighted least-squares solve, (XᵀWX + λI)·β = XᵀWy. It keeps the solve stable when few rows are nearby or columns are collinear and keeps local coefficients small; 0 means no regularization. L1 (Lasso) is not offered: it has no closed form and would need an iterative solve for every prediction point."
         ]
       },
       {

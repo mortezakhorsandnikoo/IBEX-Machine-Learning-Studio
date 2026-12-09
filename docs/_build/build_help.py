@@ -194,7 +194,7 @@ regressors = [
   'Useful for a compact linear baseline. Highly dependent columns or too many features relative to rows can make an unregularized solution unstable.',('linear','correlation')),
  ('lwr','Locally Weighted Regression','Fit a local relationship around each prediction point.',
   ['tau is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits.',
-   'lambda regularizes local fits to improve numerical stability.'],
+   'λ (Ridge / L2) is a ridge penalty added to each local weighted least-squares solve, (XᵀWX + λI)·β = XᵀWy. It keeps the solve stable when few rows are nearby or columns are collinear and keeps local coefficients small; 0 means no regularization. L1 (Lasso) is not offered: it has no closed form and would need an iterative solve for every prediction point.'],
   'Local methods need nearby examples. Inputs far outside the observed region may be unreliable, and prediction can become slower as the dataset grows.',('normalization','prediction')),
  ('reg-forest','Random Forest regression','Average many trees to model nonlinear relationships and interactions.',
   ['Trees, Max Depth and Min Samples / Leaf are typed into boxes, the same way as in Random Forest classification. Trees sets the number of trees; more trees generally cost more time and memory. Trees = 1 trains a single tree (on a bootstrap sample of the rows), which works like one decision tree, and the tree diagram then shows the whole model.',
