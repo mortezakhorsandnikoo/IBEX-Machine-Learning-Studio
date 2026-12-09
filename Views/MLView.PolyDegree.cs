@@ -56,7 +56,11 @@ namespace ArchiAI.Views
             string how = search.UsedKFold
                 ? $"{search.K}-fold cross-validation on the {search.ValidationRows} train + validation rows (scores are fold means ± std)"
                 : $"trained on {search.TrainRows} train rows, scored on {search.ValidationRows} validation rows";
+            // One short sentence on the card; the full explanation is in the tooltip.
             PolyDegreeCaption.Text =
+                $"Best degree: {search.BestDegree} of 1–{search.Scores.Count}, by {PolyCriterionText(search.Criterion)} " +
+                (search.UsedKFold ? $"({search.K}-fold CV" : "(holdout validation") + (search.OneStandardError ? ", 1-SE rule" : "") + "; test set not used).";
+            PolyDegreeCaption.ToolTip =
                 $"Each degree from 1 to {search.Scores.Count} was {how}. " +
                 (search.TestRows > 0 ? $"The {search.TestRows} test rows were not used here; they score only the final degree-{search.BestDegree} model. " : "No test share is set, so the final model has no test score. ") +
                 (search.OneStandardError
