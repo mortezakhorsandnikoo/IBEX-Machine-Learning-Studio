@@ -946,6 +946,9 @@
                                         <local:TuningOptions x:Name="AdvTune"/>
                                         <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
                                         <ProgressBar x:Name="AdvProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#22345A"/>
+                                        <Border x:Name="AdvScaleWarning" Visibility="Collapsed" Background="#FFF8E1" BorderBrush="#F2C94C" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,10,0,0">
+                                            <TextBlock x:Name="AdvScaleWarningText" Foreground="#7A5B00" FontSize="12" TextWrapping="Wrap"/>
+                                        </Border>
                                     </StackPanel>
                                 </Border>
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">

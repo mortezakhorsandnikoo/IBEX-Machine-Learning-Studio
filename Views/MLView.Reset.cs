@@ -49,7 +49,7 @@ namespace ArchiAI.Views
                     _advModel?.Dispose(); _advModel = null; _advPipeline = null; _advFeatureNames = null;
                     _advPredictBoxes.Clear(); AdvPredictInputs.Children.Clear();
                     TxtAdvResults.Text = AdvPredictResult.Text = "";
-                    AdvCvTable.Show(null); AdvTreeBorder.Visibility = Visibility.Collapsed;
+                    AdvCvTable.Show(null); AdvTreeBorder.Visibility = Visibility.Collapsed; AdvScaleWarning.Visibility = Visibility.Collapsed;
                     AdvProgress.Visibility = Visibility.Collapsed; BtnAdvTrain.IsEnabled = true;
                     break;
                 case 3:

@@ -108,6 +108,26 @@ internal static partial class Smoke
         Assert(view.BuildExportTables().ContainsKey("adv_tuning"), "Advanced tuning table is exported");
         Render(window, "tuning-advanced");
         Find<TuningOptions>(view, "AdvTune").EnableBox.IsChecked = false;
+
+        // LWR scale hint: shown only without standardization when feature spreads differ more than 10×.
+        string mixed = System.IO.Path.Combine(output, "mixed_scales.csv");
+        System.IO.File.WriteAllText(mixed, "small,large,y\n" + string.Join("\n", Enumerable.Range(0, 60).Select(i =>
+            FormattableString.Invariant($"{(i % 7) * 0.1},{(i % 5) * 100},{i * 0.5 + (i % 3)}"))));
+        var mixedDs = MLDataset.LoadCsv(mixed);
+        Assert(MLView.FeatureSpreadRatio(mixedDs, 2, out var wide, out var narrow) > 100 && wide == "large" && narrow == "small", "Feature spread ratio finds the widest and narrowest columns");
+        Assert(view.LoadDataset(mixed), "Mixed-scale data loads");
+        window.ShowSection(2); await Settle(window);
+        Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 2 + (int)RegModelType.LWR; await Settle(window);
+        Find<ValidationSplitPanel>(view, "AdvSplit").Set(ValidationMethod.None, 20);
+        Find<CheckBox>(view, "ChkAdvStandardize").IsChecked = false;
+        Click(view, "AdvTrain_Click");
+        await Until(() => Find<Button>(view, "BtnAdvTrain").IsEnabled);
+        Assert(Find<Border>(view, "AdvScaleWarning").Visibility == Visibility.Visible, "LWR on raw mixed scales shows the standardize hint");
+        Find<CheckBox>(view, "ChkAdvStandardize").IsChecked = true;
+        Click(view, "AdvTrain_Click");
+        await Until(() => Find<Button>(view, "BtnAdvTrain").IsEnabled);
+        Assert(Find<Border>(view, "AdvScaleWarning").Visibility == Visibility.Collapsed, "Standardized LWR hides the hint");
+        Find<CheckBox>(view, "ChkAdvStandardize").IsChecked = false;
     }
 
     private static async Task Until(Func<bool> done, int seconds = 60)

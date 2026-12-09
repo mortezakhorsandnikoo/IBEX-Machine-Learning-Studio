@@ -41,6 +41,7 @@ namespace ArchiAI.Views
             }
             BuildAdvHyper();
             UpdateAdvTuneGrid();
+            if (AdvScaleWarning != null) AdvScaleWarning.Visibility = Visibility.Collapsed;
             if (AdvTreeBorder != null)
                 AdvTreeBorder.Visibility = (AdvType() == RegModelType.RandomForest) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -70,6 +71,43 @@ namespace ArchiAI.Views
                 AdvHyperPanel.Children.Add(box);
                 _advHyper.Add((spec, box));
             }
+        }
+
+        // LWR measures distances on the features as prepared unless "Standardize features inside the model" is on.
+        // When the feature spreads differ a lot (largest std > 10 × smallest), one column dominates the distance:
+        // show a yellow hint recommending standardization. Training still runs as asked.
+        public const double LwrScaleRatioLimit = 10;
+
+        private void AdvShowScaleWarning(RegModelType type, bool standardize, MLDataset ds, int targetCol)
+        {
+            if (AdvScaleWarning == null) return;
+            double ratio = 0; string hi = null, lo = null;
+            if (type == RegModelType.LWR && !standardize) ratio = FeatureSpreadRatio(ds, targetCol, out hi, out lo);
+            if (ratio > LwrScaleRatioLimit)
+            {
+                AdvScaleWarningText.Text = $"⚠ The feature spreads differ about {ratio:0}× (std of \"{hi}\" vs \"{lo}\"). LWR measures distances in raw units, so the widest column dominates and τ is in its units. Tick Standardize features inside the model (τ then in standard deviations) or normalize the features on Prepare data.";
+                AdvScaleWarning.Visibility = Visibility.Visible;
+            }
+            else AdvScaleWarning.Visibility = Visibility.Collapsed;
+        }
+
+        // Largest / smallest standard deviation over the non-constant feature columns (target excluded).
+        public static double FeatureSpreadRatio(MLDataset ds, int targetCol, out string widest, out string narrowest)
+        {
+            widest = narrowest = null;
+            if (ds == null || ds.RowCount < 2) return 0;
+            double max = 0, min = double.PositiveInfinity;
+            for (int j = 0; j < ds.ColCount; j++)
+            {
+                if (j == targetCol) continue;
+                double mean = 0; for (int i = 0; i < ds.RowCount; i++) mean += ds.Rows[i][j]; mean /= ds.RowCount;
+                double ss = 0; for (int i = 0; i < ds.RowCount; i++) { double d = ds.Rows[i][j] - mean; ss += d * d; }
+                double sd = Math.Sqrt(ss / ds.RowCount);
+                if (!double.IsFinite(sd) || sd < 1e-12) continue;
+                if (sd > max) { max = sd; widest = ds.Headers[j]; }
+                if (sd < min) { min = sd; narrowest = ds.Headers[j]; }
+            }
+            return max > 0 && double.IsFinite(min) ? max / min : 0;
         }
 
         // Reads the typed boxes. Returns false with a message when a box is not a valid value.
@@ -130,6 +168,7 @@ namespace ArchiAI.Views
 
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
+            AdvShowScaleWarning(type, standardize, trainingData, targetCol);
 
             // Automatic tuning: grid scored on validation rows only; the best values go into the boxes and are trained below.
             TuneResult tune = null;

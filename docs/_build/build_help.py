@@ -193,7 +193,7 @@ regressors = [
   ['ridge adds regularization to stabilize the linear solution. Its default is 0; increasing it penalizes larger coefficients.'],
   'Useful for a compact linear baseline. Highly dependent columns or too many features relative to rows can make an unregularized solution unstable.',('linear','correlation')),
  ('lwr','Locally Weighted Regression','Fit a local relationship around each prediction point.',
-  ['tau is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits.',
+  ['tau (τ) is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits. τ is in the units of the features: the raw prepared units by default, or standard deviations when Standardize features inside the model is on. Turn it on (or normalize on Prepare data) when columns have different units; otherwise the widest column dominates the distance, and a yellow warning appears when the feature spreads differ more than 10×.',
    'λ (Ridge / L2) is a ridge penalty added to each local weighted least-squares solve, (XᵀWX + λI)·β = XᵀWy. It keeps the solve stable when few rows are nearby or columns are collinear and keeps local coefficients small; 0 means no regularization. L1 (Lasso) is not offered: it has no closed form and would need an iterative solve for every prediction point.'],
   'Local methods need nearby examples. Inputs far outside the observed region may be unreliable, and prediction can become slower as the dataset grows.',('normalization','prediction')),
  ('reg-forest','Random Forest regression','Average many trees to model nonlinear relationships and interactions.',
