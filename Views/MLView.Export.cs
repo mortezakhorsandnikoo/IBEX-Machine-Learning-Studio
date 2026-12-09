@@ -24,7 +24,7 @@ namespace ArchiAI.Views
             {
                 case 0: return new (string, FrameworkElement)[] { ("histogram", HistChart), ("correlation_matrix", CorrCanvas) };
                 case 1: return new (string, FrameworkElement)[] { ("missing", MissingChart), ("anomaly", AnomalyChart), ("normalize", NormChart), ("scree", ScreeChart), ("cumulative_variance", CumVarChart), ("pca_scatter", PcaScatterChart) };
-                case 2: return new (string, FrameworkElement)[] { ("cost", CostChart), ("train_scatter", TrainScatter), ("test_scatter", TestScatter), ("residual", ResidualChart), ("importance", ImportanceChart), ("poly_cost", PolyCostChart), ("poly_scatter", PolyScatterChart), ("poly_residual", PolyResidualChart), ("poly_importance", PolyImportanceChart), ("adv_scatter", AdvScatter), ("adv_residual", AdvResidual), ("adv_learning", AdvLearnChart), ("adv_validation", AdvValChart), ("tree", AdvTreeCanvas) };
+                case 2: return new (string, FrameworkElement)[] { ("cost", CostChart), ("train_scatter", TrainScatter), ("test_scatter", TestScatter), ("residual", ResidualChart), ("importance", ImportanceChart), ("poly_cost", PolyCostChart), ("poly_scatter", PolyScatterChart), ("poly_residual", PolyResidualChart), ("poly_importance", PolyImportanceChart), ("poly_degree_r2", PolyDegreeR2Chart), ("poly_degree_rmse", PolyDegreeRmseChart), ("adv_scatter", AdvScatter), ("adv_residual", AdvResidual), ("adv_learning", AdvLearnChart), ("adv_validation", AdvValChart), ("tree", AdvTreeCanvas) };
                 case 3: return new (string, FrameworkElement)[] { ("f1", ClsF1Chart), ("confusion_matrix", ClsConfCanvas) };
                 case 4: return new (string, FrameworkElement)[] { ("cluster_scatter", ClustScatter), ("elbow", ClustElbowChart), ("dendrogram", ClustDendroCanvas) };
                 case 5: return new (string, FrameworkElement)[] { ("compare_r2", CompareRegChart), ("compare_rmse", CompareRmseChart), ("compare_classification", CompareClsChart) };
@@ -39,6 +39,7 @@ namespace ArchiAI.Views
             {
                 case 0: return new (string, DataGrid)[] { ("data_preview", DataPreview) };
                 case 1: return new (string, DataGrid)[] { ("describe", DescribeGrid), ("normalize", NormalizeGrid), ("encoded", EncoderGrid) };
+                case 2: return PolyDegreeCard.IsVisible ? new (string, DataGrid)[] { ("poly_degree_selection", PolyDegreeGrid) } : new (string, DataGrid)[0];   // auto degree table (Polynomial)
                 case 3: return new (string, DataGrid)[] { ("classification_metrics", ClsMetricsGrid) };
                 case 5: return new (string, DataGrid)[] { ("model_comparison", CompareGrid) };
                 default: return new (string, DataGrid)[0];

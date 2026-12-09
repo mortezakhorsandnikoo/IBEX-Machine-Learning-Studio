@@ -147,7 +147,7 @@ namespace ArchiAI.ML
         public PolynomialRegressionResult FinalModel { get; set; }
     }
 
-    public static class PolynomialRegressionEngine
+    public static partial class PolynomialRegressionEngine
     {
         // -------- Public: holdout train/test (unchanged signature) --------
         public static PolynomialRegressionResult Train(

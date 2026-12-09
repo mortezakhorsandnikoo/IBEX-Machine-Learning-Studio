@@ -28,6 +28,7 @@ namespace ArchiAI.Views
         private void ResetPolynomialResults()
         {
             PolyCvTable.Show(null);
+            PolyShowDegreeSearch(null);
             _polyResult = null;
             _polyModel = null;
             _polyInputs.Clear();
@@ -104,6 +105,10 @@ namespace ArchiAI.Views
 
             int target = PolyTargetCombo.SelectedIndex;
             int degree = ParseInt(PolyDegreeBox?.Text, 2, 1, 8);
+            bool autoDegree = PolyAutoDegree?.IsChecked == true;
+            int maxDegree = ParseInt(PolyMaxDegreeBox?.Text, 5, 1, PolynomialRegressionEngine.MaxSearchDegree);
+            var criterion = PolyCriterionCombo?.SelectedIndex == 1 ? DegreeCriterion.ValidationRmse : DegreeCriterion.ValidationR2;
+            bool oneSE = PolyOneSE?.IsChecked == true;
             double lr = ParseDouble(PolyLearningRateBox?.Text, 0.01);
             int iters = ParseInt(PolyIterationsBox?.Text, 1000, 1, 200000);
             if (!TryReadSplit(PolySplitTrain, PolySplitVal, PolySplitTest, out var ratios, out string splitError)) { SetPolyStatus(splitError, warning: true); return; }
@@ -115,7 +120,12 @@ namespace ArchiAI.Views
             ResetPolynomialResults();
             IsTrainingPolynomial = true;
             IsEnabled = false;
-            SetPolyStatus("Training polynomial model… Your results will appear here.");
+            SetPolyStatus(autoDegree ? $"Comparing degrees 1 to {maxDegree} on validation rows…" : "Training polynomial model… Your results will appear here.");
+            // Degree search scores validation rows only. K-fold when ticked, or when there is no validation share.
+            bool searchKFold = useCV || !ratios.HasValidation;
+            var searchProgress = new Progress<int>(d => SetPolyStatus($"Comparing degrees on validation rows only · degree {d} of {maxDegree}…"));
+            PolynomialDegreeSearchResult search = null;
+            if (autoDegree) degree = 1;   // advice on failure refers to the simplest model
             try
             {
                 var pipeline = CapturePredictionRecipe(target);
@@ -123,6 +133,12 @@ namespace ArchiAI.Views
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 var result = await Task.Run(() =>
                 {
+                    if (autoDegree)
+                    {
+                        search = PolynomialRegressionEngine.SelectDegree(dataset, target, maxDegree, lr, iters, ratios, seed, standardize,
+                            searchKFold, folds, criterion, searchProgress, oneSE);
+                        degree = search.BestDegree;
+                    }
                     if (useCV)
                     {
                         cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, ratios, seed, standardize);
@@ -134,10 +150,14 @@ namespace ArchiAI.Views
                 _polyResult = result;
                 _polyCrossValidated = useCV;
                 PolyDisplayResults(cv);
+                if (search != null)
+                    PolyMetricsText.Text = $"Best degree (automatic): {search.BestDegree} of 1–{search.Scores.Count}, by {PolyCriterionText(search.Criterion)}\n" + PolyMetricsText.Text;
                 // LiveCharts must measure a visible surface before accepting its first series.
                 PolyChartGrid.Visibility = Visibility.Visible;
+                if (search != null) PolyDegreeCard.Visibility = Visibility.Visible;
                 UpdateLayout();
                 await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                PolyShowDegreeSearch(search);
                 PolyDrawCostChart();
                 PolyDrawScatter();
                 PolyDrawResidual();
@@ -146,10 +166,12 @@ namespace ArchiAI.Views
                     chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
                 BuildPolyPredictInputs(pipeline);
                 PolyScatterCaption.Text = "Light circles: train · Hollow circles: validation · Navy squares: test · Dashed: ideal";
-                SetPolyStatus(useCV
+                SetPolyStatus((search != null
+                        ? $"Best degree: {search.BestDegree} (compared degrees 1–{search.Scores.Count} on validation rows only; see the chart and table). Final model uses degree {search.BestDegree}. "
+                        : "") + (useCV
                     ? $"{cv.K}-fold validation complete on {result.TrainActual.Length} train + validation rows" +
                       (result.HasTest ? $"; final model scored on {result.TestActual.Length} test rows." : "; no test share, so the final model uses all rows.")
-                    : $"Training complete · {result.TrainActual.Length} train · {result.ValActual.Length} validation · {result.TestActual.Length} test rows. Scroll to inspect all four charts.");
+                    : $"Training complete · {result.TrainActual.Length} train · {result.ValActual.Length} validation · {result.TestActual.Length} test rows. Scroll to inspect all four charts."));
                 // Train = fit on the training rows (all non-test rows under CV); validation = validation split
                 // or K-fold mean; test = held-out test split (empty without a test share).
                 MLRunHistory.AddRegression("Polynomial Regression", result.TargetName,
@@ -158,7 +180,7 @@ namespace ArchiAI.Views
                                : new RegScores(result.ValR2, double.NaN, result.ValMAE, result.ValRMSE),
                     new RegScores(result.R2, double.NaN, result.MAE, result.RMSE),
                     clock.Elapsed,
-                    MLRunHistory.Settings(("Degree", degree), ("Learning rate", lr), ("Iterations", iters),
+                    MLRunHistory.Settings(("Degree", search != null ? $"{degree} (auto, best of 1–{search.Scores.Count} by {PolyCriterionText(search.Criterion)})" : (object)degree), ("Learning rate", lr), ("Iterations", iters),
                         ("Standardize inside model", standardize ? "On" : "Off"), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
             }
             catch (PolynomialTrainingException ex)
