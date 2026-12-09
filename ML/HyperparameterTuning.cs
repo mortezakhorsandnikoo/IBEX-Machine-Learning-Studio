@@ -283,16 +283,21 @@ namespace ArchiAI.ML
                 case RegModelType.MLP:
                     return HyperparameterTuner.Grid(
                         A("hiddenSize", "Hidden size", new double[] { 16, 32, 64 }, true),
-                        A("learningRate", "Learning rate", new double[] { 0.001, 0.01 }));
+                        A("learningRate", "Learning rate", new double[] { 0.001, 0.01 }),
+                        A("alpha", "L2 alpha", new double[] { 0.0001, 0.01 }));
                 case RegModelType.RBF:
                     return HyperparameterTuner.Grid(
                         A("epsilon", "epsilon", new double[] { 0.25, 0.5, 1, 2, 4 }),
                         A("smoothing", "smoothing", new double[] { 0, 0.1 }));
                 case RegModelType.FastTree:
-                case RegModelType.LightGBM:
                     return HyperparameterTuner.Grid(
                         A("numberOfLeaves", "Leaves", new double[] { 8, 16, 31 }, true),
                         A("learningRate", "Learning rate", new double[] { 0.05, 0.2 }));
+                case RegModelType.LightGBM:
+                    return HyperparameterTuner.Grid(
+                        A("numberOfLeaves", "Leaves", new double[] { 8, 16, 31 }, true),
+                        A("learningRate", "Learning rate", new double[] { 0.05, 0.2 }),
+                        A("l2", "L2 (lambda_l2)", new double[] { 0.01, 1 }));
                 case RegModelType.OGD:
                     return HyperparameterTuner.Grid(
                         A("learningRate", "Learning rate", new double[] { 0.001, 0.01, 0.1 }),
@@ -300,7 +305,8 @@ namespace ArchiAI.ML
                 case RegModelType.XGBoost:
                     return HyperparameterTuner.Grid(
                         A("maxDepth", "Max depth", new double[] { 3, 6, 9 }, true),
-                        A("eta", "eta", new double[] { 0.05, 0.1, 0.3 }));
+                        A("eta", "eta", new double[] { 0.05, 0.1, 0.3 }),
+                        A("lambda", "reg_lambda (L2)", new double[] { 1, 10 }));
                 default: return new List<TuneConfig>();
             }
         }
