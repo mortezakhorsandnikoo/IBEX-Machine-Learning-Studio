@@ -26,6 +26,13 @@ namespace ArchiAI.Views
         private static string PolyCriterionText(DegreeCriterion c) =>
             c == DegreeCriterion.ValidationRmse ? "lowest validation RMSE" : "highest validation R²";
 
+        // λ box only matters when L1 or L2 is chosen (same as Linear regression).
+        private void PolyReg_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (PolyLambdaRow == null || PolyRegCombo == null) return;
+            PolyLambdaRow.Visibility = PolyRegCombo.SelectedIndex == (int)RegularizationType.None ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private void PolyAutoDegree_Changed(object sender, RoutedEventArgs e)
         {
             bool auto = PolyAutoDegree?.IsChecked == true;

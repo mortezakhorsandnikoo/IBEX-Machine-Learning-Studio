@@ -186,6 +186,7 @@ regressors = [
   ['Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2, or tick Find the best degree automatically so the degree is chosen on validation rows instead of by comparing test scores.',
    'Find the best degree automatically trains every degree from 1 to Max degree (N, default 5, up to 8) and scores each one on validation rows only: K-fold over the train rows or the Holdout validation share, following the Validation method (with None it asks you to choose one). The test rows are never used for the choice. Choose best by picks the highest validation R² or the lowest validation RMSE; ties go to the lower degree. With K-fold, Prefer the simpler degree (1-SE rule, on by default) takes the lowest degree whose mean score is within one standard error (std / √k) of the top score. The Degree selection card shows R² and RMSE by degree for train and validation, with the chosen degree marked in brick, and a table with the terms, scores (mean ± std under K-fold), time and result of each degree; a degree that diverges is listed with the reason and skipped. The chosen degree is then trained and scored once on the test set, and the usual metrics, equation and charts describe that model. A training score that keeps improving while the validation score gets worse means the higher degrees overfit.',
    'Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.',
+   'Regularization works as in Linear regression: None (default), L1 (LASSO) or L2 (Ridge), with Lambda (λ, default 0.01) as the penalty strength. L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost of the polynomial terms (the intercept is not penalized), which keeps high degrees from fitting noise; L1 can push weak terms to zero. With Standardize features inside the model ticked, the penalty applies to the standardized terms. The automatic degree search uses the same setting for every degree.',
    'Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges after normalizing, tick Standardize features inside the model: normalizing columns does not scale their powers and products.'],
   'A high degree can fit noise and behave badly outside the training range. Check held-out error, residuals and the stability of predictions near the range limits.',('linear','normalization')),
  ('normal-equation','Normal Equation','Solve a linear regression problem directly rather than iterating gradient steps.',
@@ -201,7 +202,7 @@ regressors = [
   'Compare training and test error before increasing depth. The optional tree diagram illustrates one tree, not the entire forest. Forest predictions are not a reliable way to extrapolate trends beyond the training domain.',('curves','evaluation')),
  ('reg-mlp','Neural Net (MLP) regression','Use a multilayer neural network for flexible nonlinear regression.',
   ['hiddenSize controls units per hidden layer; hiddenLayers controls depth.',
-   'epochs controls training passes; learningRate controls update size. Scaling inputs is particularly useful.'],
+   'epochs controls training passes; learningRate controls update size. Scaling inputs is particularly useful.','L2 alpha (default 0.0001, as in scikit-learn MLPRegressor) is the weight-decay penalty on the network weights (not the biases); raise it when the network overfits, 0 turns it off.'],
   'Begin with a small network. If training error improves while test error worsens, reduce capacity or training duration and reconsider the data. Larger networks require more data and time.',('normalization','curves')),
  ('rbf','RBF Surrogate','Approximate a smooth response with Gaussian radial basis functions.',
   ['epsilon controls the Gaussian basis width: the kernel is exp(−(epsilon × distance)²), so larger epsilon makes each basis function narrower.',
@@ -213,14 +214,14 @@ regressors = [
   'Smaller learning rates may need more trees. More leaves or very small leaves can overfit. Inspect held-out scores rather than optimizing training fit alone.',('curves','evaluation')),
  ('reg-lightgbm','LightGBM regression','Use gradient-boosted trees for nonlinear tabular data.',
   ['numberOfIterations sets the number of boosting rounds; numberOfLeaves limits tree complexity.',
-   'learningRate controls update size; minExamplesPerLeaf limits leaf size.'],
+   'learningRate controls update size; minExamplesPerLeaf limits leaf size.','L2 (lambda_l2, default 0.01) and L1 (lambda_l1, default 0) penalize large leaf values; raise them to make the boosted trees more conservative when they overfit.'],
   'Increase model complexity gradually. Compare results using the same target, data and validation method as other regressors.',('curves','compare')),
  ('ogd','Online Gradient Descent regression','Fit a linear model through iterative updates.',
   ['iterations sets the number of training passes; learningRate controls the update size; l2 is the L2 penalty on the weights (default 0.001).'],
   'Scale inputs and inspect held-out error. The algorithm name describes its optimization method; this app trains from the imported dataset and does not provide a live streaming data service.',('linear','normalization')),
  ('reg-xgboost','XGBoost regression','Use boosted trees to capture nonlinear tabular relationships.',
   ['numRounds controls boosting rounds; maxDepth controls the depth of trees.',
-   'eta is the learning rate; subsample is the fraction of training rows sampled for each boosting round.'],
+   'eta is the learning rate; subsample is the fraction of training rows sampled for each boosting round.','reg_lambda (L2, default 1) and reg_alpha (L1, default 0) penalize large leaf weights, as in the XGBoost library; raise them to reduce overfitting.'],
   'Deep trees and many rounds can overfit. Adjust depth and learning rate together thoughtfully and compare held-out error after each experiment.',('curves','evaluation'))
 ]
 for id,title,summary,settings,advice,related in regressors:

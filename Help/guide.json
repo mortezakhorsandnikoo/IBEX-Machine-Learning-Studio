@@ -582,6 +582,7 @@
           "Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2, or tick Find the best degree automatically so the degree is chosen on validation rows instead of by comparing test scores.",
           "Find the best degree automatically trains every degree from 1 to Max degree (N, default 5, up to 8) and scores each one on validation rows only: K-fold over the train rows or the Holdout validation share, following the Validation method (with None it asks you to choose one). The test rows are never used for the choice. Choose best by picks the highest validation R² or the lowest validation RMSE; ties go to the lower degree. With K-fold, Prefer the simpler degree (1-SE rule, on by default) takes the lowest degree whose mean score is within one standard error (std / √k) of the top score. The Degree selection card shows R² and RMSE by degree for train and validation, with the chosen degree marked in brick, and a table with the terms, scores (mean ± std under K-fold), time and result of each degree; a degree that diverges is listed with the reason and skipped. The chosen degree is then trained and scored once on the test set, and the usual metrics, equation and charts describe that model. A training score that keeps improving while the validation score gets worse means the higher degrees overfit.",
           "Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.",
+          "Regularization works as in Linear regression: None (default), L1 (LASSO) or L2 (Ridge), with Lambda (λ, default 0.01) as the penalty strength. L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost of the polynomial terms (the intercept is not penalized), which keeps high degrees from fitting noise; L1 can push weak terms to zero. With Standardize features inside the model ticked, the penalty applies to the standardized terms. The automatic degree search uses the same setting for every degree.",
           "Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges after normalizing, tick Standardize features inside the model: normalizing columns does not scale their powers and products."
         ]
       },
@@ -769,7 +770,8 @@
         "Kind": "bullets",
         "Items": [
           "hiddenSize controls units per hidden layer; hiddenLayers controls depth.",
-          "epochs controls training passes; learningRate controls update size. Scaling inputs is particularly useful."
+          "epochs controls training passes; learningRate controls update size. Scaling inputs is particularly useful.",
+          "L2 alpha (default 0.0001, as in scikit-learn MLPRegressor) is the weight-decay penalty on the network weights (not the biases); raise it when the network overfits, 0 turns it off."
         ]
       },
       {
@@ -910,7 +912,8 @@
         "Kind": "bullets",
         "Items": [
           "numberOfIterations sets the number of boosting rounds; numberOfLeaves limits tree complexity.",
-          "learningRate controls update size; minExamplesPerLeaf limits leaf size."
+          "learningRate controls update size; minExamplesPerLeaf limits leaf size.",
+          "L2 (lambda_l2, default 0.01) and L1 (lambda_l1, default 0) penalize large leaf values; raise them to make the boosted trees more conservative when they overfit."
         ]
       },
       {
@@ -1003,7 +1006,8 @@
         "Kind": "bullets",
         "Items": [
           "numRounds controls boosting rounds; maxDepth controls the depth of trees.",
-          "eta is the learning rate; subsample is the fraction of training rows sampled for each boosting round."
+          "eta is the learning rate; subsample is the fraction of training rows sampled for each boosting round.",
+          "reg_lambda (L2, default 1) and reg_alpha (L1, default 0) penalize large leaf weights, as in the XGBoost library; raise them to reduce overfitting."
         ]
       },
       {
