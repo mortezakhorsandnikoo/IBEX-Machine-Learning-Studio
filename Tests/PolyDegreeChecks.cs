@@ -32,6 +32,13 @@ internal static partial class Smoke
         catch (ArgumentException) { noValidation = true; }
         Assert(noValidation, "Degree search without K-fold needs a validation share");
 
+        // Regularization: L2 / L1 shrink the polynomial weights; None leaves them unchanged.
+        double SumW(PolynomialRegressionResult r) => r.Weights.Sum(Math.Abs);
+        var plain = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, true);
+        var ridge = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, true, RegularizationType.L2, 0.1);
+        var lasso = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, true, RegularizationType.L1, 0.1);
+        Assert(SumW(ridge) < SumW(plain) && SumW(lasso) < SumW(plain), "Polynomial L2 and L1 shrink the weights");
+
         // UI: the sample curve, K-fold search (None is the default validation method).
         var sample = System.IO.Path.Combine(AppContext.BaseDirectory, "Samples", "curve.csv");
         Assert(view.LoadDataset(sample), "Sample reloads for degree selection");

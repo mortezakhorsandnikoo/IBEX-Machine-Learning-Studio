@@ -784,6 +784,21 @@
                                     <TextBox x:Name="PolyIterationsBox" Text="1000" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                              BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                    <TextBlock Text="Regularization" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="PolyRegCombo" Background="#F1F5F9" Foreground="#172B45"
+                                              FontSize="13" Padding="8,5" Margin="0,3,0,10"
+                                              SelectedIndex="2" SelectionChanged="PolyReg_Changed">
+                                        <ComboBoxItem Content="L1 (LASSO)"/>
+                                        <ComboBoxItem Content="L2 (Ridge)"/>
+                                        <ComboBoxItem Content="None"/>
+                                    </ComboBox>
+                                    <StackPanel x:Name="PolyLambdaRow" Visibility="Collapsed">
+                                        <TextBlock Text="Lambda (λ)" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="PolyLambdaBox" Text="0.01" FontSize="13"
+                                                 Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
+                                                 BorderBrush="#E2E7EF" Margin="0,3,0,10"
+                                                 ToolTip="Penalty strength. L2 adds λ·Σw², L1 adds λ·Σ|w| to the cost (the intercept is not penalized). 0 = no penalty; larger = smaller weights."/>
+                                    </StackPanel>
                                     <local:ValidationSplitPanel x:Name="PolySplit"/>
                                     <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="PolySeedBox" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>

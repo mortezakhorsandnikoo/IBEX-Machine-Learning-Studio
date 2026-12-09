@@ -147,7 +147,8 @@ namespace ArchiAI.ML
                         new HyperSpec("hiddenSize", 4, 128, 32, true),
                         new HyperSpec("hiddenLayers", 1, 4, 1, true),
                         new HyperSpec("epochs", 50, 1000, 200, true),
-                        new HyperSpec("learningRate", 1e-4, 0.1, 1e-3, false) };
+                        new HyperSpec("learningRate", 1e-4, 0.1, 1e-3, false),
+                        new HyperSpec("alpha", 0, 0.01, 1e-4, false, "L2 alpha") };   // weight decay, scikit-learn MLP "alpha"
                 case RegModelType.RBF:
                     return new List<HyperSpec> {
                         new HyperSpec("epsilon", 0.1, 5.0, 1.0, false),
@@ -163,7 +164,9 @@ namespace ArchiAI.ML
                         new HyperSpec("numberOfIterations", 50, 500, 200, true),
                         new HyperSpec("numberOfLeaves", 10, 50, 31, true),
                         new HyperSpec("learningRate", 0.01, 0.5, 0.1, false),
-                        new HyperSpec("minExamplesPerLeaf", 1, 20, 10, true) };
+                        new HyperSpec("minExamplesPerLeaf", 1, 20, 10, true),
+                        new HyperSpec("l2", 0, 1, 0.01, false, "L2 (lambda_l2)"),
+                        new HyperSpec("l1", 0, 1, 0.0, false, "L1 (lambda_l1)") };
                 case RegModelType.OGD:
                     return new List<HyperSpec> {
                         new HyperSpec("iterations", 10, 500, 50, true),
@@ -174,7 +177,9 @@ namespace ArchiAI.ML
                         new HyperSpec("numRounds", 50, 500, 200, true),
                         new HyperSpec("maxDepth", 3, 10, 6, true),
                         new HyperSpec("eta", 0.01, 0.5, 0.1, false),
-                        new HyperSpec("subsample", 0.5, 1.0, 0.8, false, null, 1.0) };
+                        new HyperSpec("subsample", 0.5, 1.0, 0.8, false, null, 1.0),
+                        new HyperSpec("lambda", 0, 10, 1.0, false, "reg_lambda (L2)"),
+                        new HyperSpec("alpha", 0, 10, 0.0, false, "reg_alpha (L1)") };
                 default: return new List<HyperSpec>();
             }
         }

@@ -120,6 +120,11 @@ namespace ArchiAI.Views
             }
             int seed = ParseSeed(PolySeedBox?.Text);
             bool standardize = PolyStandardize?.IsChecked == true;
+            var polyReg = PolyRegCombo == null ? RegularizationType.None : (RegularizationType)PolyRegCombo.SelectedIndex;
+            double polyLambda = 0;
+            if (polyReg != RegularizationType.None &&
+                (!double.TryParse(PolyLambdaBox?.Text, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out polyLambda) || polyLambda < 0 || !double.IsFinite(polyLambda)))
+            { SetPolyStatus("Invalid lambda (λ): type a number ≥ 0.", warning: true); return; }
             var dataset = _dataset;
             ResetPolynomialResults();
             IsTrainingPolynomial = true;
@@ -139,15 +144,15 @@ namespace ArchiAI.Views
                     if (autoDegree)
                     {
                         search = PolynomialRegressionEngine.SelectDegree(dataset, target, maxDegree, lr, iters, ratios, seed, standardize,
-                            searchKFold, folds, criterion, searchProgress, oneSE);
+                            searchKFold, folds, criterion, searchProgress, oneSE, polyReg, polyLambda);
                         degree = search.BestDegree;
                     }
                     if (useCV)
                     {
-                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, ratios, seed, standardize);
+                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, ratios, seed, standardize, polyReg, polyLambda);
                         return cv.FinalModel;
                     }
-                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, ratios, seed, standardize);
+                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, ratios, seed, standardize, polyReg, polyLambda);
                 });
                 clock.Stop();
                 _polyResult = result;
@@ -184,6 +189,7 @@ namespace ArchiAI.Views
                     new RegScores(result.R2, double.NaN, result.MAE, result.RMSE),
                     clock.Elapsed,
                     MLRunHistory.Settings(("Degree", search != null ? $"{degree} (auto, best of 1–{search.Scores.Count} by {PolyCriterionText(search.Criterion)})" : (object)degree), ("Learning rate", lr), ("Iterations", iters),
+                        ("Regularization", polyReg == RegularizationType.None ? "None" : $"{polyReg} (λ = {polyLambda:G4})"),
                         ("Standardize inside model", standardize ? "On" : "Off"), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
             }
             catch (PolynomialTrainingException ex)

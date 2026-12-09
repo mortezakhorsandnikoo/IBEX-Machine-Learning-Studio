@@ -78,13 +78,15 @@ namespace ArchiAI.ML
         private ITransformer _model;
         private DataViewSchema _schema;
         private int _iter = 200, _leaves = 31, _minLeaf = 10;
-        private double _lr = 0.1;
+        private double _lr = 0.1, _l2 = 0.01, _l1 = 0.0;
         public LightGBMModel() { _adapter = new MLNetAdapter(_ml); }
         public string Name => "LightGBM";
         public Dictionary<string, double> GetDefaultHyperparameters() => new Dictionary<string, double>
-        { { "numberOfIterations", 200 }, { "numberOfLeaves", 31 }, { "learningRate", 0.1 }, { "minExamplesPerLeaf", 10 } };
+        { { "numberOfIterations", 200 }, { "numberOfLeaves", 31 }, { "learningRate", 0.1 }, { "minExamplesPerLeaf", 10 }, { "l2", 0.01 }, { "l1", 0.0 } };
         public void SetHyperparameters(Dictionary<string, double> p)
         {
+            if (p.ContainsKey("l2")) _l2 = Math.Max(0, p["l2"]);   // LightGBM lambda_l2 (ML.NET default 0.01)
+            if (p.ContainsKey("l1")) _l1 = Math.Max(0, p["l1"]);   // LightGBM lambda_l1 (default 0)
             if (p.ContainsKey("numberOfIterations")) _iter = Math.Max(10, (int)Math.Round(p["numberOfIterations"]));
             if (p.ContainsKey("numberOfLeaves")) _leaves = Math.Max(2, (int)Math.Round(p["numberOfLeaves"]));
             if (p.ContainsKey("learningRate")) _lr = Math.Max(0.001, Math.Min(1.0, p["learningRate"]));
@@ -101,7 +103,8 @@ namespace ArchiAI.ML
                 NumberOfIterations = _iter,
                 NumberOfLeaves = _leaves,
                 LearningRate = _lr,
-                MinimumExampleCountPerLeaf = _minLeaf
+                MinimumExampleCountPerLeaf = _minLeaf,
+                Booster = new GradientBooster.Options { L2Regularization = _l2, L1Regularization = _l1 }
             });
             _model = pipe.Fit(dv);
         }
