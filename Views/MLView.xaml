@@ -626,6 +626,7 @@
                                         <local:ValidationSplitPanel x:Name="LinSplit"/>
                                         <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
+                                        <local:TuningOptions x:Name="LinTune"/>
                                         <Button Content="Train model" Click="Train_Click"
                                                 Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                                 FontSize="15" Padding="10,12" BorderThickness="0"
@@ -680,6 +681,7 @@
                         <!-- RIGHT: Charts -->
                         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="10">
+                                <local:TuningCard x:Name="LinTuneCard"/>
                                 <local:CrossValidationTable x:Name="LinCvTable"/>
                                 <!-- Cost History + Feature Importance -->
                                 <Grid Margin="0,0,0,10">
@@ -941,8 +943,12 @@
                                         <TextBox x:Name="TxtAdvSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                         <CheckBox x:Name="ChkAdvStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
+                                        <local:TuningOptions x:Name="AdvTune"/>
                                         <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
                                         <ProgressBar x:Name="AdvProgress" Height="5" Margin="0,10,0,0" IsIndeterminate="False" Visibility="Collapsed" Background="#F1F5F9" Foreground="#22345A"/>
+                                        <Border x:Name="AdvScaleWarning" Visibility="Collapsed" Background="#FFF8E1" BorderBrush="#F2C94C" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,10,0,0">
+                                            <TextBlock x:Name="AdvScaleWarningText" Foreground="#7A5B00" FontSize="12" TextWrapping="Wrap"/>
+                                        </Border>
                                     </StackPanel>
                                 </Border>
                                 <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
@@ -967,6 +973,7 @@
                         </ScrollViewer>
                         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="10">
+                                <local:TuningCard x:Name="AdvTuneCard"/>
                                 <local:CrossValidationTable x:Name="AdvCvTable"/>
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -1139,6 +1146,7 @@
                                 <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                 <TextBox x:Name="TxtClsSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                 <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
+                                <local:TuningOptions x:Name="ClsTune"/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                         FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -1176,6 +1184,7 @@
                 <!-- RIGHT: confusion matrix + per-class chart -->
                 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
+                        <local:TuningCard x:Name="ClsTuneCard"/>
                         <local:CrossValidationTable x:Name="ClsCvTable"/>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>

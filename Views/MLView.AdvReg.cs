@@ -40,6 +40,8 @@ namespace ArchiAI.Views
                 CmbAdvTarget.SelectedIndex = _dataset.ColCount - 1;
             }
             BuildAdvHyper();
+            UpdateAdvTuneGrid();
+            if (AdvScaleWarning != null) AdvScaleWarning.Visibility = Visibility.Collapsed;
             if (AdvTreeBorder != null)
                 AdvTreeBorder.Visibility = (AdvType() == RegModelType.RandomForest) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -64,11 +66,48 @@ namespace ArchiAI.Views
                     BorderBrush = AdvB("#E2E7EF"),
                     Padding = new Thickness(8, 5, 8, 5),
                     Margin = new Thickness(0, 3, 0, 10),
-                    ToolTip = $"Type {spec.Describe()}. Default {spec.Default.ToString("0.####", CultureInfo.InvariantCulture)}."
+                    ToolTip = (spec.Help != null ? spec.Help + "\n" : "") + $"Type {spec.Describe()}. Default {spec.Default.ToString("0.####", CultureInfo.InvariantCulture)}."
                 };
                 AdvHyperPanel.Children.Add(box);
                 _advHyper.Add((spec, box));
             }
+        }
+
+        // LWR measures distances on the features as prepared unless "Standardize features inside the model" is on.
+        // When the feature spreads differ a lot (largest std > 10 × smallest), one column dominates the distance:
+        // show a yellow hint recommending standardization. Training still runs as asked.
+        public const double LwrScaleRatioLimit = 10;
+
+        private void AdvShowScaleWarning(RegModelType type, bool standardize, MLDataset ds, int targetCol)
+        {
+            if (AdvScaleWarning == null) return;
+            double ratio = 0; string hi = null, lo = null;
+            if (type == RegModelType.LWR && !standardize) ratio = FeatureSpreadRatio(ds, targetCol, out hi, out lo);
+            if (ratio > LwrScaleRatioLimit)
+            {
+                AdvScaleWarningText.Text = $"⚠ The feature spreads differ about {ratio:0}× (std of \"{hi}\" vs \"{lo}\"). LWR measures distances in raw units, so the widest column dominates and τ is in its units. Tick Standardize features inside the model (τ then in standard deviations) or normalize the features on Prepare data.";
+                AdvScaleWarning.Visibility = Visibility.Visible;
+            }
+            else AdvScaleWarning.Visibility = Visibility.Collapsed;
+        }
+
+        // Largest / smallest standard deviation over the non-constant feature columns (target excluded).
+        public static double FeatureSpreadRatio(MLDataset ds, int targetCol, out string widest, out string narrowest)
+        {
+            widest = narrowest = null;
+            if (ds == null || ds.RowCount < 2) return 0;
+            double max = 0, min = double.PositiveInfinity;
+            for (int j = 0; j < ds.ColCount; j++)
+            {
+                if (j == targetCol) continue;
+                double mean = 0; for (int i = 0; i < ds.RowCount; i++) mean += ds.Rows[i][j]; mean /= ds.RowCount;
+                double ss = 0; for (int i = 0; i < ds.RowCount; i++) { double d = ds.Rows[i][j] - mean; ss += d * d; }
+                double sd = Math.Sqrt(ss / ds.RowCount);
+                if (!double.IsFinite(sd) || sd < 1e-12) continue;
+                if (sd > max) { max = sd; widest = ds.Headers[j]; }
+                if (sd < min) { min = sd; narrowest = ds.Headers[j]; }
+            }
+            return max > 0 && double.IsFinite(min) ? max / min : 0;
         }
 
         // Reads the typed boxes. Returns false with a message when a box is not a valid value.
@@ -107,6 +146,7 @@ namespace ArchiAI.Views
         private async void AdvTrain_Click(object sender, RoutedEventArgs e)
         {
             if (_dataset == null) { TxtAdvResults.Text = "Load data first!"; return; }
+            if (AdvTune.IsRunning) return;
             if (!CmbAdvTarget.Items.Cast<string>().SequenceEqual(_dataset.Headers))
             {
                 CmbAdvTarget.Items.Clear();
@@ -126,12 +166,39 @@ namespace ArchiAI.Views
             bool curves = ChkAdvCurves.IsChecked == true;
             bool standardize = ChkAdvStandardize.IsChecked == true;
 
+            int resetVersion = _pageResetVersions[2];
+            var trainingData = _dataset;
+            AdvShowScaleWarning(type, standardize, trainingData, targetCol);
+
+            // Automatic tuning: grid scored on validation rows only; the best values go into the boxes and are trained below.
+            TuneResult tune = null;
+            if (AdvTune.IsOn)
+            {
+                if (!cv && !ratios.HasValidation) { TxtAdvResults.Text = HyperparameterTuner.NoValidationMessage; return; }
+                AdvCvTable.Show(null);
+                TxtAdvResults.Text = "Tuning hyperparameters...";
+                BtnAdvTrain.IsEnabled = false;
+                var ct = AdvTune.Begin();
+                var progress = new Progress<int>(AdvTune.Report);
+                bool byRmse = AdvTune.UseB;
+                var typed = new Dictionary<string, double>(hyper);
+                try { tune = await Task.Run(() => RegressionTuning.Tune(type, trainingData, targetCol, typed, standardize, ratios, seed, cv, folds, byRmse, progress, ct)); }
+                catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[2]) TxtAdvResults.Text = "Tuning cancelled. Nothing was trained."; return; }
+                catch (Exception ex) { if (resetVersion == _pageResetVersions[2]) TxtAdvResults.Text = "Tuning failed:\n" + ex.Message; return; }
+                finally { AdvTune.End(); BtnAdvTrain.IsEnabled = true; }
+                if (resetVersion != _pageResetVersions[2]) return;
+                foreach (var p in tune.Best.Config.Params)
+                {
+                    hyper[p.Name] = p.Value;
+                    var box = _advHyper.FirstOrDefault(h => h.spec.Name == p.Name).box;
+                    if (box != null) box.Text = p.Text;
+                }
+            }
+            ShowTuning(AdvTuneCard, tune);
+
             BtnAdvTrain.IsEnabled = false; AdvProgress.Visibility = Visibility.Visible; AdvProgress.IsIndeterminate = true;
             AdvCvTable.Show(null);
             TxtAdvResults.Text = "Training...";
-
-            int resetVersion = _pageResetVersions[2];
-            var trainingData = _dataset;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, ratios, cv, folds, curves, trainingData, standardize, seed));
             clock.Stop();
@@ -186,7 +253,8 @@ namespace ArchiAI.Views
                     MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
                         .Append(("Standardize inside model", standardize ? "On" : "Off"))
                         .Append(("Seed", (object)seed))
-                        .Append(("Validation", MLRunHistory.ValidationText(ratios, cv ? folds : null))).ToArray()));
+                        .Append(("Validation", MLRunHistory.ValidationText(ratios, cv ? folds : null)))
+                        .Append(("Tuned automatically", (object)TunedText(tune))).ToArray()));
             }
             catch { }
 
@@ -483,7 +551,7 @@ namespace ArchiAI.Views
             try
             {
                 _advModel = RegModelIO.Load(dlg.FileName, out var type, out var feats, out _advPipeline);
-                AdvCvTable.Show(null);
+                AdvCvTable.Show(null); ShowTuning(AdvTuneCard, null);
                 _advTrainedType = type; _advFeatureNames = feats;
                 CmbRegAlgo.SelectedIndex = (int)type + 2;   // switch dropdown to the matching algorithm panel
                 BuildAdvPredictInputs();

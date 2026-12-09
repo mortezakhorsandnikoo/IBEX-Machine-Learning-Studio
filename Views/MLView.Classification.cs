@@ -57,11 +57,13 @@ namespace ArchiAI.Views
             ClsPenalty_Changed(null, null);
             if (ClsXgbRegParams != null) ClsXgbRegParams.Visibility = i == 7 ? Visibility.Visible : Visibility.Collapsed;
             if (ClsLgbmRegParams != null) ClsLgbmRegParams.Visibility = i == 6 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateClsTuneGrid();
         }
 
         private async void ClsTrain_Click(object sender, RoutedEventArgs e)
         {
             if (_dataset == null) { TxtClsResults.Text = "Load data first!"; return; }
+            if (ClsTune.IsRunning) return;
             // ensure target combo is populated
             if (!CmbClsTarget.Items.Cast<string>().SequenceEqual(_dataset.Headers))
             {
@@ -111,9 +113,29 @@ namespace ArchiAI.Views
 
             engine.StandardizeFeatures = ChkClsStandardize.IsChecked == true;
             ClsCvTable.Show(null);
-            TxtClsResults.Text = "Training...";
             int resetVersion = _pageResetVersions[3];
             var trainingData = _dataset;
+
+            // Automatic tuning: grid scored on validation rows only; the best values go into the boxes and are trained below.
+            TuneResult tune = null;
+            if (ClsTune.IsOn)
+            {
+                if (!useCv && !clsRatios.HasValidation) { TxtClsResults.Text = HyperparameterTuner.NoValidationMessage; return; }
+                TxtClsResults.Text = "Tuning hyperparameters...";
+                var ct = ClsTune.Begin();
+                var progress = new Progress<int>(ClsTune.Report);
+                bool byF1 = ClsTune.UseB;
+                var names = featureNames.ToArray();
+                try { tune = await Task.Run(() => engine.Tune(trainingData, targetCol, names, useCv, folds, byF1, progress, ct)); }
+                catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Tuning cancelled. Nothing was trained."; return; }
+                catch (Exception ex) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Tuning failed:\n" + ex.Message; return; }
+                finally { ClsTune.End(); }
+                if (resetVersion != _pageResetVersions[3]) return;
+                engine.Apply(tune.Best.Config);
+                ClsWriteTuned(engine, tune.Best.Config);
+            }
+            ShowTuning(ClsTuneCard, tune);
+            TxtClsResults.Text = "Training...";
             try
             {
                 var pipeline = CapturePredictionRecipe(targetCol);
@@ -145,7 +167,8 @@ namespace ArchiAI.Views
                     MLRunHistory.AddClassification(algo, tgt,
                         _clsResult.TrainAccuracy, _clsCv?.MeanAccuracy ?? _clsResult.ValAccuracy, _clsResult.TestAccuracy,
                         _clsResult.TrainMacroF1, _clsCv?.MeanF1 ?? _clsResult.ValMacroF1, _clsResult.MacroF1, clock.Elapsed,
-                        engine.Settings(engine.Ratios, useCv ? folds : null));
+                        engine.Settings(engine.Ratios, useCv ? folds : null)
+                            .Append(new KeyValuePair<string, string>("Tuned automatically", TunedText(tune))).ToList());
                 }
                 catch { }
             }
@@ -153,6 +176,29 @@ namespace ArchiAI.Views
             {
                 if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Training failed:\n" + ex.Message;
             }
+        }
+
+        // Shows the tuned values in the settings boxes, so the trained model matches what is on screen.
+        private void ClsWriteTuned(ClassificationEngine engine, TuneConfig cfg)
+        {
+            string N(double v) => v.ToString("0.#####", CultureInfo.InvariantCulture);
+            foreach (var p in cfg.Params)
+                switch (p.Name)
+                {
+                    case "Lambda":
+                        TxtClsLambda.Text = N(engine.Lambda);
+                        if (CmbClsPenalty.SelectedIndex == 0) CmbClsPenalty.SelectedIndex = 1;   // None was tuned as L2
+                        break;
+                    case "K": TxtClsK.Text = engine.Neighbors.ToString(CultureInfo.InvariantCulture); break;
+                    case "Weights": CmbClsKnnWeights.SelectedIndex = engine.KnnWeights == "distance" ? 1 : 0; break;
+                    case "Metric": CmbClsKnnMetric.SelectedIndex = engine.KnnMetric == "manhattan" ? 1 : engine.KnnMetric == "chebyshev" ? 2 : 0; break;
+                    case "Trees": TxtClsTrees.Text = engine.Trees.ToString(CultureInfo.InvariantCulture); break;
+                    case "MaxDepth": TxtClsDepth.Text = engine.MaxDepth.ToString(CultureInfo.InvariantCulture); break;
+                    case "MinLeaf": TxtClsLeaf.Text = engine.MinLeaf.ToString(CultureInfo.InvariantCulture); break;
+                    case "LearningRate": TxtClsLR.Text = N(engine.LearningRate); break;
+                    case "AnnHidden": TxtClsAnnHidden.Text = engine.AnnHidden.ToString(CultureInfo.InvariantCulture); break;
+                    case "AnnAlpha": TxtClsAnnAlpha.Text = N(engine.AnnAlpha); break;
+                }
         }
 
         private void DisplayClsResults()
@@ -370,7 +416,7 @@ namespace ArchiAI.Views
             try
             {
                 _clsResult = ClassificationIO.Load(dlg.FileName, out _, out _);
-                ClsCvTable.Show(null);
+                ClsCvTable.Show(null); ShowTuning(ClsTuneCard, null);
                 _clsCv = null;
                 BuildClsPredictInputs();
                 ClsPredictResult.Text = "✅ Model loaded — enter feature values and Predict.";

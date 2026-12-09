@@ -66,7 +66,7 @@ namespace ArchiAI.Views
             var m = LoadModel();
             if (m == null) return;
             _linModel = m;
-            LinCvTable.Show(null);
+            LinCvTable.Show(null); ShowTuning(LinTuneCard, null);
             BuildInputs(LinPredictInputs, _linInputs, m.InputNames);
             LinPredictResult.Text = $"Loaded model for {m.TargetName}. Enter values and Predict.";
         }

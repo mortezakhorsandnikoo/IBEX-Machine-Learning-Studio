@@ -6,6 +6,10 @@ namespace ArchiAI.Views
         {
             LinCvTable.Show(null); PolyCvTable.Show(null);
             AdvCvTable.Show(null); ClsCvTable.Show(null);
+            // Tuning results belong to the old data too.
+            LinTune.CancelRun(); AdvTune.CancelRun(); ClsTune.CancelRun();
+            ShowTuning(LinTuneCard, null); ShowTuning(AdvTuneCard, null); ShowTuning(ClsTuneCard, null);
+            AdvScaleWarning.Visibility = System.Windows.Visibility.Collapsed;
         }
 
         private CrossValidationTable ActiveCrossValidationTable() => MainTabs.SelectedIndex switch
