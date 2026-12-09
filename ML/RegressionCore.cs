@@ -136,7 +136,7 @@ namespace ArchiAI.ML
                     return new List<HyperSpec> { new HyperSpec("ridge", 0, 1, 0.0, false) };
                 case RegModelType.LWR:
                     return new List<HyperSpec> {
-                        new HyperSpec("tau", 0.1, 5.0, 1.0, false)
+                        new HyperSpec("tau", 0.1, 5.0, 1.0, false, "τ (bandwidth)")
                         { Help = "τ is the bandwidth in the units of the features: the raw prepared units by default, standard deviations when Standardize features inside the model is on (recommended for LWR when columns have different units). Smaller = more local, larger = smoother." },
                         new HyperSpec("lambda", 0, 0.1, 1e-3, false, "λ (Ridge / L2)")
                         { Help = "Ridge (L2) penalty added to each local weighted least-squares solve: (XᵀWX + λI)·β = XᵀWy. Keeps the local fit stable when few rows are nearby or columns are collinear, and keeps local coefficients small. 0 = no regularization." } };
