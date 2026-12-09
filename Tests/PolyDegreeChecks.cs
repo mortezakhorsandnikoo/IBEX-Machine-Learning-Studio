@@ -32,13 +32,13 @@ internal static partial class Smoke
         catch (ArgumentException) { noValidation = true; }
         Assert(noValidation, "Degree search without K-fold needs a validation share");
 
-        // UI: the sample curve, K-fold search (the default validation method).
+        // UI: the sample curve, K-fold search (None is the default validation method).
         var sample = System.IO.Path.Combine(AppContext.BaseDirectory, "Samples", "curve.csv");
         Assert(view.LoadDataset(sample), "Sample reloads for degree selection");
         window.ShowSection(2); await Settle(window);
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 1; await Settle(window);
         var split = Find<ValidationSplitPanel>(view, "PolySplit");
-        Assert(split.Method == ValidationMethod.KFold, "K-fold is the default validation method");
+        Assert(split.Method == ValidationMethod.None, "None is the default validation method");
         split.Set(ValidationMethod.KFold, 20);
         Find<CheckBox>(view, "PolyStandardize").IsChecked = true;
         Find<CheckBox>(view, "PolyAutoDegree").IsChecked = true;

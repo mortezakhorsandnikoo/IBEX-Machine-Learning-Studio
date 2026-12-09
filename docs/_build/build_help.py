@@ -163,8 +163,8 @@ topic('regression','Regression','Train a regression model',
       'Predict a continuous target and inspect error on data not used to fit the model.',[
     steps('Import and prepare your dataset. Select Regression.',
           'Choose an algorithm and select the target column. All remaining current columns are inputs.',
-          'Type the Test % and choose the Validation method: K-fold (default, k folds over the train rows), Holdout % (a fixed validation share, fast for large data or slow models) or None. Train % is what is left. Then set the algorithm settings. Start with defaults, then change one setting at a time.',
-          'K-fold with 5 folds is the default validation method; change Folds (k), or choose Holdout % or None. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
+          'Type the Test % and choose the Validation method: None (default), Holdout % (a fixed validation share, fast for large data or slow models) or K-fold (k folds over the train rows). Train % is what is left. Then set the algorithm settings. Start with defaults, then change one setting at a time.',
+          'The Validation method is None by default; choose K-fold (set Folds (k)) or Holdout % to validate on the non-test rows. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
           'Review train and test R², MAE, RMSE and the available diagnostic plots. When using K-fold, inspect every fold and the Combined row.',
           'Open Predict and enter feature values in the fields shown. Save the model and export your results.'),
     image('regression.png','Example polynomial regression workflow with synthetic data.'),
@@ -224,7 +224,7 @@ regressors = [
 ]
 for id,title,summary,settings,advice,related in regressors:
     topic(id,'Regression algorithms',title,summary,[
-        steps('Open Regression and select '+title+'.','Choose the target, type the Test % and choose the Validation method: K-fold (default, k folds over the train rows), Holdout % (a fixed validation share) or None. Train % is what is left.','Set the controls described below, then train and inspect the results.'),
+        steps('Open Regression and select '+title+'.','Choose the target, type the Test % and choose the Validation method: None (default), Holdout % (a fixed validation share) or K-fold (k folds over the train rows). Train % is what is left.','Set the controls described below, then train and inspect the results.'),
         h('Settings'),bullets(*settings),h('Interpret and refine'),p(advice),
         p('Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe.')],
         ('regression',)+related+('cross-validation','prediction'))
@@ -252,8 +252,8 @@ topic('curves','Evaluation','Learning and validation curves',
 topic('classification','Classification','Train a classification model',
       'Predict numeric class labels and check which classes the model confuses.',[
     steps('Import data with numeric class codes and select Classification.',
-          'Choose the algorithm and target class column. Type the Test % and choose the Validation method (K-fold, Holdout % or None), then set the settings visible for that algorithm.',
-          'K-fold with 5 folds is the default validation method; change Folds (k), or choose Holdout % or None. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
+          'Choose the algorithm and target class column. Type the Test % and choose the Validation method (None by default, Holdout % or K-fold), then set the settings visible for that algorithm.',
+          'The Validation method is None by default; choose K-fold (set Folds (k)) or Holdout % to validate on the non-test rows. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
           'Review accuracy, precision, recall, F1 and the confusion matrix. The confusion matrix, per-class F1 chart and per-class table show Train, Validation (only with Holdout %) and Test side by side. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
     image('classification.png','Classification example with fold-by-fold training and test results.'),
@@ -292,7 +292,7 @@ topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion 
 
 topic('cross-validation','Evaluation','K-fold: per-fold and combined results',
       'See training and test scores for each fold and understand the final Combined row.',[
-    steps('On the regression or classification training page, choose Validation: K-fold (the default) and set Folds (k).',
+    steps('On the regression or classification training page, choose Validation: K-fold and set Folds (k).',
           'Choose the number of folds, commonly 5. The test share is held out first; the folds split the remaining (train + validation) rows into train and validation, and the final model, refitted on those rows, is scored once on the test set. With a 0 test share the folds use every row. The Random seed controls how rows are shuffled into folds. Ensure each fold has enough observations and that classes are adequately represented.',
           'Train. The fold table records training and test sample counts and scores for each split.',
           'Read the Combined test score, then inspect variation between folds. Export the table to keep all fold results.'),

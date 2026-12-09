@@ -41,10 +41,10 @@ namespace ArchiAI.Views
             MethodCombo = new ComboBox
             {
                 Background = Field, Foreground = Ink, FontSize = 13, Padding = new Thickness(8, 5, 8, 5),
-                ToolTip = "How the model is validated on the non-test rows.\nNone: no validation.\nHoldout: a fixed validation split (fast; good for large data or slow models).\nK-fold: k folds over the train rows; each row is validated once (default)."
+                ToolTip = "How the model is validated on the non-test rows.\nNone: no validation (default).\nHoldout: a fixed validation split (fast; good for large data or slow models).\nK-fold: k folds over the train rows; each row is validated once."
             };
             foreach (string s in new[] { "None", "Holdout %", "K-fold" }) MethodCombo.Items.Add(new ComboBoxItem { Content = s });
-            MethodCombo.SelectedIndex = (int)ValidationMethod.KFold;
+            MethodCombo.SelectedIndex = (int)ValidationMethod.None;
             Children.Add(Row("Validation", MethodCombo));
 
             ValidationBox = Box("20", "Share of all rows used as a fixed validation set (taken from the non-test rows).");
@@ -65,7 +65,7 @@ namespace ArchiAI.Views
 
         public ValidationMethod Method
         {
-            get => MethodCombo.SelectedIndex < 0 ? ValidationMethod.KFold : (ValidationMethod)MethodCombo.SelectedIndex;
+            get => MethodCombo.SelectedIndex < 0 ? ValidationMethod.None : (ValidationMethod)MethodCombo.SelectedIndex;
             set => MethodCombo.SelectedIndex = (int)value;
         }
 
