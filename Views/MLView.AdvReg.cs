@@ -53,6 +53,7 @@ namespace ArchiAI.Views
             if (AdvHyperPanel == null) return;
             AdvHyperPanel.Children.Clear();
             _advHyper.Clear();
+            _advTauHint = null;
             foreach (var spec in RegModelInfo.Hyper(AdvType()))
             {
                 AdvHyperPanel.Children.Add(new TextBlock { Text = spec.Label, Foreground = AdvB("#172B45"), FontSize = 13 });
@@ -68,9 +69,29 @@ namespace ArchiAI.Views
                     Margin = new Thickness(0, 3, 0, 10),
                     ToolTip = (spec.Help != null ? spec.Help + "\n" : "") + $"Type {spec.Describe()}. Default {spec.Default.ToString("0.####", CultureInfo.InvariantCulture)}."
                 };
-                AdvHyperPanel.Children.Add(box);
+                if (AdvType() == RegModelType.LWR && spec.Name == "tau")
+                {
+                    // Visible units line under τ; follows the Standardize checkbox.
+                    box.Margin = new Thickness(0, 3, 0, 2);
+                    _advTauHint = new TextBlock { FontSize = 11, Foreground = AdvB("#64748B"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+                    AdvHyperPanel.Children.Add(box);
+                    AdvHyperPanel.Children.Add(_advTauHint);
+                    UpdateAdvTauHint();
+                }
+                else AdvHyperPanel.Children.Add(box);
                 _advHyper.Add((spec, box));
             }
+        }
+
+        private TextBlock _advTauHint;
+
+        // τ units: raw prepared data, or standard deviations when "Standardize features inside the model" is on.
+        private void UpdateAdvTauHint()
+        {
+            if (_advTauHint == null || ChkAdvStandardize == null) return;
+            _advTauHint.Text = ChkAdvStandardize.IsChecked == true
+                ? "Units: standard deviations (features standardized inside the model)."
+                : "Units: the raw prepared data (tick Standardize features inside the model to use standard deviations).";
         }
 
         // LWR measures distances on the features as prepared unless "Standardize features inside the model" is on.
