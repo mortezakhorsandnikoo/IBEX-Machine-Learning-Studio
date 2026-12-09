@@ -40,6 +40,7 @@ namespace ArchiAI.Views
                 CmbAdvTarget.SelectedIndex = _dataset.ColCount - 1;
             }
             BuildAdvHyper();
+            UpdateAdvTuneGrid();
             if (AdvTreeBorder != null)
                 AdvTreeBorder.Visibility = (AdvType() == RegModelType.RandomForest) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -107,6 +108,7 @@ namespace ArchiAI.Views
         private async void AdvTrain_Click(object sender, RoutedEventArgs e)
         {
             if (_dataset == null) { TxtAdvResults.Text = "Load data first!"; return; }
+            if (AdvTune.IsRunning) return;
             if (!CmbAdvTarget.Items.Cast<string>().SequenceEqual(_dataset.Headers))
             {
                 CmbAdvTarget.Items.Clear();
@@ -126,12 +128,38 @@ namespace ArchiAI.Views
             bool curves = ChkAdvCurves.IsChecked == true;
             bool standardize = ChkAdvStandardize.IsChecked == true;
 
+            int resetVersion = _pageResetVersions[2];
+            var trainingData = _dataset;
+
+            // Automatic tuning: grid scored on validation rows only; the best values go into the boxes and are trained below.
+            TuneResult tune = null;
+            if (AdvTune.IsOn)
+            {
+                if (!cv && !ratios.HasValidation) { TxtAdvResults.Text = HyperparameterTuner.NoValidationMessage; return; }
+                AdvCvTable.Show(null);
+                TxtAdvResults.Text = "Tuning hyperparameters...";
+                BtnAdvTrain.IsEnabled = false;
+                var ct = AdvTune.Begin();
+                var progress = new Progress<int>(AdvTune.Report);
+                bool byRmse = AdvTune.UseB;
+                var typed = new Dictionary<string, double>(hyper);
+                try { tune = await Task.Run(() => RegressionTuning.Tune(type, trainingData, targetCol, typed, standardize, ratios, seed, cv, folds, byRmse, progress, ct)); }
+                catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[2]) TxtAdvResults.Text = "Tuning cancelled. Nothing was trained."; return; }
+                catch (Exception ex) { if (resetVersion == _pageResetVersions[2]) TxtAdvResults.Text = "Tuning failed:\n" + ex.Message; return; }
+                finally { AdvTune.End(); BtnAdvTrain.IsEnabled = true; }
+                if (resetVersion != _pageResetVersions[2]) return;
+                foreach (var p in tune.Best.Config.Params)
+                {
+                    hyper[p.Name] = p.Value;
+                    var box = _advHyper.FirstOrDefault(h => h.spec.Name == p.Name).box;
+                    if (box != null) box.Text = p.Text;
+                }
+            }
+            ShowTuning(AdvTuneCard, tune);
+
             BtnAdvTrain.IsEnabled = false; AdvProgress.Visibility = Visibility.Visible; AdvProgress.IsIndeterminate = true;
             AdvCvTable.Show(null);
             TxtAdvResults.Text = "Training...";
-
-            int resetVersion = _pageResetVersions[2];
-            var trainingData = _dataset;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, ratios, cv, folds, curves, trainingData, standardize, seed));
             clock.Stop();
@@ -186,7 +214,8 @@ namespace ArchiAI.Views
                     MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
                         .Append(("Standardize inside model", standardize ? "On" : "Off"))
                         .Append(("Seed", (object)seed))
-                        .Append(("Validation", MLRunHistory.ValidationText(ratios, cv ? folds : null))).ToArray()));
+                        .Append(("Validation", MLRunHistory.ValidationText(ratios, cv ? folds : null)))
+                        .Append(("Tuned automatically", (object)TunedText(tune))).ToArray()));
             }
             catch { }
 
@@ -483,7 +512,7 @@ namespace ArchiAI.Views
             try
             {
                 _advModel = RegModelIO.Load(dlg.FileName, out var type, out var feats, out _advPipeline);
-                AdvCvTable.Show(null);
+                AdvCvTable.Show(null); ShowTuning(AdvTuneCard, null);
                 _advTrainedType = type; _advFeatureNames = feats;
                 CmbRegAlgo.SelectedIndex = (int)type + 2;   // switch dropdown to the matching algorithm panel
                 BuildAdvPredictInputs();

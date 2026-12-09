@@ -43,6 +43,7 @@ namespace ArchiAI.Views
                     _linInputs.Clear(); LinPredictInputs.Children.Clear();
                     TxtResults.Text = TxtWeights.Text = LinPredictResult.Text = "";
                     LinCvTable.Show(null);
+                    LinTune.CancelRun(); AdvTune.CancelRun(); ShowTuning(LinTuneCard, null); ShowTuning(AdvTuneCard, null);
                     ResetPolynomialResults(); PolyCvTable.Show(null);
                     PolyMetricsText.Text = PolyChartStatus.Text = "";
                     _advModel?.Dispose(); _advModel = null; _advPipeline = null; _advFeatureNames = null;
@@ -55,6 +56,7 @@ namespace ArchiAI.Views
                     _clsResult = null; _clsCv = null;
                     _clsPredictBoxes.Clear(); ClsPredictInputs.Children.Clear();
                     TxtClsResults.Text = ClsPredictResult.Text = ""; ClsCvTable.Show(null);
+                    ClsTune.CancelRun(); ShowTuning(ClsTuneCard, null);
                     break;
                 case 4:
                     _clustResult = null; _clustPipeline = null;

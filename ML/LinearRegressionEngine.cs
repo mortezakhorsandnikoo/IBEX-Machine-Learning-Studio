@@ -137,6 +137,34 @@ namespace ArchiAI.ML
             return res;
         }
 
+        // Tries each λ of the grid with the chosen penalty (L1 or L2), scored on validation rows only
+        // (holdout or K-fold over the non-test rows; same seed and Ratios as Run / CrossValidate).
+        // A = R² (0..1), B = RMSE. This engine's settings are not changed.
+        public TuneResult TuneLambda(MLDataset dataset, int targetCol, string[] featureNames, bool useKFold, int kFolds,
+            bool byRmse, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default)
+        {
+            if (Regularization == RegularizationType.None)
+                throw new ArgumentException("Choose L1 (Lasso) or L2 (Ridge) regularization to tune λ.");
+            BuildXY(dataset, targetCol, out double[,] X, out double[] y);
+            _normMeans = _normStds = null;
+            if (Normalize) X = NormalizeFeatures(X);
+            double keep = RegularizationLambda;
+            try
+            {
+                var result = HyperparameterTuner.Search(dataset.RowCount, Ratios, Seed, useKFold, kFolds, TuneGrids.LinearLambda(),
+                    TuneMetrics.Regression(byRmse),
+                    (cfg, tr, va) =>
+                    {
+                        RegularizationLambda = cfg["lambda"];
+                        var r = FitAndScore(X, y, tr, va, Array.Empty<int>(), featureNames);
+                        return new TuneFoldScore(r.TrainR2 / 100.0, r.TestR2 / 100.0, r.TrainRMSE, r.TestRMSE);
+                    }, progress, cancel);
+                result.Algorithm = "Linear Regression (" + (Regularization == RegularizationType.L1 ? "L1 / Lasso" : "L2 / Ridge") + ")";
+                return result;
+            }
+            finally { RegularizationLambda = keep; }
+        }
+
         // ---------------- K-FOLD CROSS-VALIDATION ----------------
         // Test share held out first; K folds split the other rows into train / validation; the final
         // model is fitted on all non-test rows and scored on the test rows (no test score without one).

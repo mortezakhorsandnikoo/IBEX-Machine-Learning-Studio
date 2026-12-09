@@ -32,6 +32,7 @@ namespace ArchiAI.Views
             InitializeComponent();
             InitChartDefaults();
             ApplyChartAspectRatios();
+            InitTuning();
         }
 
         private void InitChartDefaults()
@@ -425,6 +426,7 @@ namespace ArchiAI.Views
         private async void Train_Click(object sender, RoutedEventArgs e)
         {
             if (_dataset == null) { TxtResults.Text = "Load data first!"; return; }
+            if (LinTune.IsRunning) return;
             if (CmbTarget.SelectedIndex < 0) { TxtResults.Text = "Select target column!"; return; }
 
             int targetCol = CmbTarget.SelectedIndex;
@@ -469,6 +471,30 @@ namespace ArchiAI.Views
 
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
+
+            // Automatic tuning of λ: validation rows only; the best λ goes into the box and is trained below.
+            TuneResult tune = null;
+            if (LinTune.IsOn)
+            {
+                if (regType == RegularizationType.None) { TxtResults.Text = "Automatic tuning tunes λ: choose L1 (Lasso) or L2 (Ridge) regularization first."; return; }
+                if (!useCv && !ratios.HasValidation) { TxtResults.Text = HyperparameterTuner.NoValidationMessage; return; }
+                TxtResults.Text = "Tuning λ...";
+                var ct = LinTune.Begin();
+                var progress = new Progress<int>(LinTune.Report);
+                bool byRmse = LinTune.UseB;
+                var names = featureNames.ToArray();
+                try { tune = await Task.Run(() => engine.TuneLambda(trainingData, targetCol, names, useCv, folds, byRmse, progress, ct)); }
+                catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[2]) TxtResults.Text = "Tuning cancelled. Nothing was trained."; return; }
+                catch (Exception ex) { if (resetVersion == _pageResetVersions[2]) TxtResults.Text = "Tuning failed:\n" + ex.Message; return; }
+                finally { LinTune.End(); }
+                if (resetVersion != _pageResetVersions[2]) return;
+                lambda = tune.Best.Config["lambda"];
+                engine.RegularizationLambda = lambda;
+                TxtLinLambda.Text = lambda.ToString("0.#####", CultureInfo.InvariantCulture);
+                TxtResults.Text = "Training the chosen λ...";
+            }
+            ShowTuning(LinTuneCard, tune);
+
             try
             {
                 var pipeline = CapturePredictionRecipe(targetCol);
@@ -504,7 +530,8 @@ namespace ArchiAI.Views
                         MLRunHistory.Settings(("Iterations", iterations), ("Learning rate", lr),
                             ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
                             ("Lambda (λ)", regType == RegularizationType.None ? "—" : lambda.ToString("G4", CultureInfo.InvariantCulture)),
-                            ("Seed", engine.Seed), ("Validation", MLRunHistory.ValidationText(ratios, useCv ? folds : null))));
+                            ("Seed", engine.Seed), ("Validation", MLRunHistory.ValidationText(ratios, useCv ? folds : null)),
+                            ("Tuned automatically", TunedText(tune))));
                 }
                 catch { }
             }

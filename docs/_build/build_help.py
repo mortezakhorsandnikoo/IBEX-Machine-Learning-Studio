@@ -165,6 +165,7 @@ topic('regression','Regression','Train a regression model',
           'Choose an algorithm and select the target column. All remaining current columns are inputs.',
           'Type the Test % and choose the Validation method: None (default), Holdout % (a fixed validation share, fast for large data or slow models) or K-fold (k folds over the train rows). Train % is what is left. Then set the algorithm settings. Start with defaults, then change one setting at a time.',
           'The Validation method is None by default; choose K-fold (set Folds (k)) or Holdout % to validate on the non-test rows. The Random seed (default 42) fixes the row shuffle for the split and the folds. Train the model and wait for completion.',
+          'Optional: tick Tune hyperparameters automatically (Linear with L1 or L2, and the advanced algorithms) to try a small grid of settings on validation rows only; the best values are written into the boxes, trained and scored once on the test set. It needs Holdout % or K-fold.',
           'Review train and test R², MAE, RMSE and the available diagnostic plots. When using K-fold, inspect every fold and the Combined row.',
           'Open Predict and enter feature values in the fields shown. Save the model and export your results.'),
     image('regression.png','Example polynomial regression workflow with synthetic data.'),
@@ -174,7 +175,7 @@ topic('regression','Regression','Train a regression model',
             'Cost or loss: shows the training objective during optimization where supported. A decreasing loss does not by itself prove good test performance.',
             'Importance or weights: interpretation depends on the model, scaling and any PCA or polynomial expansion. A large weight is not evidence of causation.'),
     note('Regression uses R² rather than classification accuracy. R² can be negative. Metrics on a normalized target are not automatically in the original physical units.')
-],('linear','polynomial','reg-metrics','cross-validation','prediction'))
+],('linear','polynomial','reg-metrics','cross-validation','prediction','tuning'))
 
 regressors = [
  ('linear','Linear Regression','A readable baseline for approximately linear relationships.',
@@ -245,21 +246,22 @@ topic('curves','Evaluation','Learning and validation curves',
           'Train and allow extra time: these curves require multiple additional fits.',
           'Read both training and test curves rather than selecting a setting from training performance alone.'),
     p('The learning curve fits increasing fractions of the training rows (20%, 40%, 60%, 80% and 100%) and evaluates against the same held-out test rows. It helps show whether additional training examples might be useful.'),
-    p('The validation curve varies the first listed hyperparameter across seven values while keeping other parameters fixed. It does not tune every setting and does not automatically select or retrain the best model.'),
+    p('The validation curve varies the first listed hyperparameter across seven values while keeping other parameters fixed. It does not tune every setting and does not select or retrain the best model; use Tune hyperparameters automatically for that.'),
     note('Repeatedly choosing settings based on the same test data makes that test less independent. Keep a separate final evaluation dataset when an unbiased final performance estimate matters.')
-],('regression','evaluation','compare'))
+],('regression','evaluation','compare','tuning'))
 
 topic('classification','Classification','Train a classification model',
       'Predict numeric class labels and check which classes the model confuses.',[
     steps('Import data with numeric class codes and select Classification.',
           'Choose the algorithm and target class column. Type the Test % and choose the Validation method (None by default, Holdout % or K-fold), then set the settings visible for that algorithm.',
           'The Validation method is None by default; choose K-fold (set Folds (k)) or Holdout % to validate on the non-test rows. The Random seed (default 42) fixes the row shuffle. Train the classifier.',
+          'Optional: tick Tune hyperparameters automatically to try a small grid of settings (for example K, weighting and metric for KNN) on validation rows only; the best values are written into the boxes, trained and scored once on the test set. It needs Holdout % or K-fold.',
           'Review accuracy, precision, recall, F1 and the confusion matrix. The confusion matrix, per-class F1 chart and per-class table show Train, Validation (only with Holdout %) and Test side by side. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
     image('classification.png','Classification example with fold-by-fold training and test results.'),
     note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects.'),
     p('Random splitting is not stratified or grouped. With few examples in a class, a training fold may not represent that class adequately. Inspect class counts before trusting a high overall accuracy.')
-],('cls-logistic','cls-metrics','cross-validation','prediction'))
+],('cls-logistic','cls-metrics','cross-validation','prediction','tuning'))
 
 classifiers = [
  ('cls-logistic','Logistic Regression','A baseline classifier using linear decision scores.','Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models. Regularization (None, L2, L1 or Elastic-Net) and Lambda (λ) set the penalty, with the same meaning as in Linear regression: L2 with λ = 0.01 is the default, a larger λ regularizes more, and L1 can set weak features' weights to exactly zero. L1 ratio appears only for Elastic-Net and sets the share of L1 (0 = pure L2, 1 = pure L1). scikit-learn's C is the inverse of λ.','Use it when a simple, interpretable baseline is valuable. Nonlinear class boundaries may require richer features or a different classifier.'),
@@ -305,7 +307,26 @@ topic('cross-validation','Evaluation','K-fold: per-fold and combined results',
     p('After evaluation, a model can be fitted to all available rows for prediction. Its fit is distinct from held-out CV performance. In linear/polynomial regression and classification, final-fit diagnostics should not be interpreted as out-of-fold plots. Advanced regression also presents its separate holdout diagnostics alongside the CV table.'),
     note('Folds are randomly shuffled, not stratified, grouped or time-aware. Preparation is not refitted within each fold. For time series, repeated subjects, grouped measurements or rigorous preprocessing validation, use an evaluation workflow designed for those conditions.'),
     p('R² can be N/A for a fold with a constant target or too few test samples. Reduce the fold count or obtain more suitable data. Do not replace undefined scores with zero.')
-],('evaluation','reg-metrics','cls-metrics','save'), 'k folds cross validation final combined accuracy train test CV')
+],('evaluation','reg-metrics','cls-metrics','save','tuning'), 'k folds cross validation final combined accuracy train test CV')
+
+topic('tuning','Evaluation','Tune hyperparameters automatically',
+      'Let the studio try a small grid of settings on validation rows and train the best one.',[
+    steps('On Linear regression, an advanced regression algorithm or Classification, set the Test % and choose Validation: Holdout % or K-fold. Tuning never uses the test rows, so it does not run with Validation None.',
+          'Tick Tune hyperparameters automatically. The line under it lists the values that will be tried; other settings keep the values typed in their boxes.',
+          'Choose best by: validation R² or RMSE for regression, validation accuracy or macro-F1 for classification.',
+          'Train. A progress bar shows how far the search is; Cancel stops it after the current fit and trains nothing.',
+          'Read the Hyperparameter tuning card, then the usual results: the best values are written into the settings boxes and that model is trained and scored once on the test set.'),
+    h('What is tried'),
+    bullets('Linear regression (L1 or L2): λ = 0, 0.0001, 0.001, 0.01, 0.1, 1.',
+            'Logistic regression and SVM: λ (penalty strength) = 0.0001 to 1. Penalty None is tuned as L2.',
+            'KNN: K = 1, 3, 5, 7, 9, 15, 21 (values above the training rows are skipped) × uniform / distance weighting × Euclidean / Manhattan / Chebyshev.',
+            'Random Forest (classification and regression): trees 25, 50, 100 × max depth 4, 8, 16 × min leaf 1, 5.',
+            'FastTree, LightGBM and XGBoost, Neural nets, Normal Equation (ridge), LWR (tau), RBF, OGD: a few values of their main settings. Naive Bayes has nothing to tune.'),
+    h('How it is scored'),
+    p('The test share is split off first with the same Random seed as the final model. With Holdout %, each combination is trained on the train rows and scored on the validation rows. With K-fold, each combination runs the same folds as a normal K-fold run, and the score is the mean over the folds (± standard deviation). The best validation score wins; ties go to the earlier row of the table. The test rows score only the final model, so the test result remains an honest estimate.'),
+    p('The card shows two charts (R² and RMSE, or accuracy and macro-F1) with the training and validation score of every combination, numbered as in the table, and the chosen one marked in brick. A training score far above the validation score means that combination overfits. The table lists the values, train and validation scores, time and result of each combination; a combination that fails is listed with the reason. Save tables and diagrams include the card.'),
+    note('Each combination is trained once per fold, so K-fold with a slow model (Random Forest, neural nets, RBF, LWR) on a large dataset can take minutes. Use Holdout % for a quicker search. The grid is deliberately small: it is a good starting point, not a guarantee of the best possible settings.')
+],('cross-validation', 'evaluation', 'curves', 'regression', 'classification'), 'hyperparameter tuning grid search best settings K neighbors lambda regularization depth trees validation')
 
 topic('evaluation','Evaluation','Evaluate without misleading yourself',
       'Separate exploratory comparisons from an independent final performance estimate.',[

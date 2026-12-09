@@ -218,6 +218,47 @@ namespace ArchiAI.ML
             };
         }
 
+        // Copies the grid values of one tuning configuration into this engine.
+        public void Apply(TuneConfig c)
+        {
+            foreach (var p in c.Params)
+                switch (p.Name)
+                {
+                    case "Lambda": Lambda = p.Value; if (Penalty == "none") Penalty = "l2"; break;
+                    case "K": Neighbors = (int)Math.Round(p.Value); break;
+                    case "Weights": KnnWeights = p.Value == 1 ? "distance" : "uniform"; break;
+                    case "Metric": KnnMetric = p.Value == 1 ? "manhattan" : p.Value == 2 ? "chebyshev" : "euclidean"; break;
+                    case "Trees": Trees = (int)Math.Round(p.Value); break;
+                    case "MaxDepth": MaxDepth = (int)Math.Round(p.Value); break;
+                    case "MinLeaf": MinLeaf = (int)Math.Round(p.Value); break;
+                    case "LearningRate": LearningRate = p.Value; break;
+                    case "AnnHidden": AnnHidden = (int)Math.Round(p.Value); break;
+                    case "AnnAlpha": AnnAlpha = p.Value; break;
+                }
+        }
+
+        // Grid search for this classifier on validation rows only (holdout or K-fold); the test rows
+        // (same seed and Ratios as Run / CrossValidate) are never used. This engine is not changed.
+        public TuneResult Tune(MLDataset dataset, int targetCol, string[] featureNames, bool useKFold, int kFolds,
+            bool byMacroF1, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default)
+        {
+            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
+            var sp = DataSplitter.Split(X.Length, Ratios, Seed);
+            int trainRows = useKFold ? DataSplitter.Folds(sp.Pool, kFolds).Select(f => f.Train.Length).DefaultIfEmpty(0).Min() : sp.Train.Length;
+            var grid = TuneGrids.Classification(Type, trainRows);
+            var result = HyperparameterTuner.Search(X.Length, Ratios, Seed, useKFold, kFolds, grid,
+                TuneMetrics.Classification(byMacroF1),
+                (cfg, tr, va) =>
+                {
+                    var e = (ClassificationEngine)MemberwiseClone();
+                    e.Apply(cfg);
+                    var r = e.BuildResult(X, yIdx, classes, means, stds, tr, va, featureNames);
+                    return new TuneFoldScore(r.TrainAccuracy, r.TestAccuracy, r.TrainMacroF1, r.MacroF1);
+                }, progress, cancel);
+            result.Algorithm = Type.ToString();
+            return result;
+        }
+
         // ---------------- core ----------------
         private ClassificationResult BuildResult(double[][] X, int[] yIdx, double[] classes,
             double[] means, double[] stds, int[] trainIdx, int[] testIdx, string[] featureNames, int[] valIdx = null)
