@@ -147,16 +147,17 @@ namespace ArchiAI.ML
         public PolynomialRegressionResult FinalModel { get; set; }
     }
 
-    public static class PolynomialRegressionEngine
+    public static partial class PolynomialRegressionEngine
     {
         // -------- Public: holdout train/test (unchanged signature) --------
         public static PolynomialRegressionResult Train(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, SplitRatios ratios, int seed = 42, bool standardize = false)
+            double learningRate, int iterations, SplitRatios ratios, int seed = 42, bool standardize = false,
+            RegularizationType regularization = RegularizationType.None, double lambda = 0)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
             var sp = DataSplitter.Split(y.Length, ratios, seed);
-            return Fit(X, y, names, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, standardize);
+            return Fit(X, y, names, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, standardize, regularization, lambda);
         }
 
         // -------- Public: K-Fold cross-validation --------
@@ -165,7 +166,8 @@ namespace ArchiAI.ML
         // Without a test share the final model is fitted on all rows (no test score).
         public static PolynomialCVResult CrossValidate(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, bool standardize = false)
+            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, bool standardize = false,
+            RegularizationType regularization = RegularizationType.None, double lambda = 0)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
             var sp = DataSplitter.Split(y.Length, ratios, seed);
@@ -179,7 +181,7 @@ namespace ArchiAI.ML
             var mae = new double[k];
             for (int f = 0; f < k; f++)
             {
-                var res = Fit(X, y, names, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, standardize);
+                var res = Fit(X, y, names, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, standardize, regularization, lambda);
                 report.AddRegression(res.TrainActual, res.TrainPredictions, res.TestActual, res.TestPredictions);
                 r2[f] = res.R2;
                 rmse[f] = res.RMSE;
@@ -188,7 +190,7 @@ namespace ArchiAI.ML
             report.Complete();
 
             // Final model on every non-test row; its "test" is the held-out test set (empty if none).
-            var final = Fit(X, y, names, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, standardize);
+            var final = Fit(X, y, names, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, standardize, regularization, lambda);
             if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainR2, final.R2);
 
             return new PolynomialCVResult
@@ -255,8 +257,10 @@ namespace ArchiAI.ML
         // -------- Shared fit core (standardize on train, GD, evaluate on test) --------
         private static PolynomialRegressionResult Fit(
             double[][] X, double[] y, string[] names, string targetName, int degree,
-            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, bool standardize)
+            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, bool standardize,
+            RegularizationType regularization = RegularizationType.None, double lambda = 0)
         {
+            if (!double.IsFinite(lambda) || lambda < 0) lambda = 0;
             if (!double.IsFinite(learningRate) || learningRate <= 0)
                 throw new ArgumentException("Learning rate must be a finite number greater than zero.");
             if (iterations < 1) iterations = 1000;
@@ -298,7 +302,14 @@ namespace ArchiAI.ML
                     for (int f = 0; f < nf; f++) gW[f] += err * Sx(i, f);
                 }
                 b -= learningRate * (gB / m);
-                for (int f = 0; f < nf; f++) w[f] -= learningRate * (gW[f] / m);
+                // Same penalty as Linear regression: L2 adds λ·Σw² (gradient 2λw), L1 adds λ·Σ|w| (gradient λ·sign(w)).
+                // The bias is not penalized. With "Standardize" on, the penalty applies to the standardized weights.
+                for (int f = 0; f < nf; f++)
+                {
+                    double pen = regularization == RegularizationType.L2 ? 2.0 * lambda * w[f]
+                               : regularization == RegularizationType.L1 ? lambda * Math.Sign(w[f]) : 0;
+                    w[f] -= learningRate * (gW[f] / m + pen);
+                }
                 if (!double.IsFinite(sumSq) || !double.IsFinite(b) || w.Any(v => !double.IsFinite(v)))
                     throw new PolynomialTrainingException(
                         $"Training diverged at iteration {it + 1}: learning rate {learningRate:G4} is too large for these {nf} polynomial terms.",

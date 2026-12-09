@@ -251,13 +251,14 @@ namespace ArchiAI.ML
 
         public string Name => "MLP";
         public Dictionary<string, double> GetDefaultHyperparameters() => new Dictionary<string, double>
-        { { "hiddenSize", 32 }, { "hiddenLayers", 1 }, { "epochs", 200 }, { "learningRate", 1e-3 } };
+        { { "hiddenSize", 32 }, { "hiddenLayers", 1 }, { "epochs", 200 }, { "learningRate", 1e-3 }, { "alpha", 1e-4 } };
         public void SetHyperparameters(Dictionary<string, double> p)
         {
             if (p.ContainsKey("hiddenSize")) _hiddenSize = Math.Max(1, (int)Math.Round(p["hiddenSize"]));
             if (p.ContainsKey("hiddenLayers")) _hiddenLayers = Math.Max(0, (int)Math.Round(p["hiddenLayers"]));
             if (p.ContainsKey("epochs")) _epochs = Math.Max(1, (int)Math.Round(p["epochs"]));
             if (p.ContainsKey("learningRate")) _lr = Math.Max(1e-6, p["learningRate"]);
+            if (p.ContainsKey("alpha")) _l2 = Math.Max(0, p["alpha"]);   // L2 on weights (not biases): adds alpha/(2n)·Σw²
         }
         private double Act(double z) { switch (_act) { case ActivationType.ReLU: return z > 0 ? z : 0; case ActivationType.Tanh: return Math.Tanh(z); case ActivationType.Sigmoid: return 1 / (1 + Math.Exp(-z)); default: return z; } }
         private double ActD(double z) { switch (_act) { case ActivationType.ReLU: return z > 0 ? 1 : 0; case ActivationType.Tanh: double t = Math.Tanh(z); return 1 - t * t; case ActivationType.Sigmoid: double s = 1 / (1 + Math.Exp(-z)); return s * (1 - s); default: return 1; } }

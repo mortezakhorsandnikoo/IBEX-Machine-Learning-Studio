@@ -113,7 +113,7 @@ internal static partial class Smoke
         await Settle(window); Render(window, "polynomial-small");
         foreach (string name in new[] { "PolyCostChart", "PolyScatterChart", "PolyResidualChart", "PolyImportanceChart" })
             Assert(Find<CartesianChart>(view, name).ActualWidth > 200, name + " retains usable width at minimum window size");
-        Find<CheckBox>(view, "PolyUseCV").IsChecked = true;
+        Find<ValidationSplitPanel>(view, "PolySplit").Method = ValidationMethod.KFold;
         await Train(view);
         Assert(Find<TextBlock>(view, "PolyChartStatus").Text.Contains("held-out folds"), "CV explains final all-data charts separately from held-out metrics");
         typeof(MLView).GetMethod("RefreshDataPreview", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(view, null);
@@ -143,6 +143,7 @@ internal static partial class Smoke
         await CheckRefinements(window, view);
         await CheckCrossValidation(window, view);
         await CheckPcaAndPageResets(window, view);
+        await CheckPolyAutoDegree(window, view);
 
     }
     private static async Task CheckCrossValidation(MainWindow window, MLView view)
@@ -223,9 +224,7 @@ internal static partial class Smoke
         Assert(ReferenceEquals(split.Confusion, split.TestMetrics.Confusion) && split.F1.SequenceEqual(split.TestMetrics.F1), "Legacy test properties match the Test metrics");
         view.LoadDataset(path); window.ShowSection(3); await Settle(window);
         Find<ComboBox>(view, "CmbClsAlgo").SelectedIndex = 1;
-        Find<CheckBox>(view, "ChkClsKFold").IsChecked = true;
-        Find<TextBox>(view, "TxtClsFolds").Text = "3";
-        Find<TextBox>(view, "TxtClsSplitTrain").Text = "100"; Find<TextBox>(view, "TxtClsSplitTest").Text = "0";   // no test share: K-fold over every row
+        Find<ValidationSplitPanel>(view, "ClsSplit").Set(ValidationMethod.KFold, 0, folds: 3);   // no test share: K-fold over every row
         await TrainCv("ClsTrain_Click", "ClsCvTable");
         Render(window, "cv-classification");
 
@@ -233,24 +232,22 @@ internal static partial class Smoke
         view.LoadDataset(sample); window.ShowSection(2); await Settle(window);
         Assert(Find<CrossValidationTable>(view, "ClsCvTable").Report == null, "New dataset clears previous cross-validation results");
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 0;
-        Find<CheckBox>(view, "ChkKFold").IsChecked = true;
+        Find<ValidationSplitPanel>(view, "LinSplit").Method = ValidationMethod.KFold;
         await TrainCv("Train_Click", "LinCvTable");
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 1;
-        Find<CheckBox>(view, "PolyUseCV").IsChecked = true;
-        Find<TextBox>(view, "PolySplitTrain").Text = "100"; Find<TextBox>(view, "PolySplitTest").Text = "0";
+        Find<ValidationSplitPanel>(view, "PolySplit").Set(ValidationMethod.KFold, 0);
         await Train(view); await Settle(window);
         var poly = Find<CrossValidationTable>(view, "PolyCvTable").Report;
         Assert(poly != null && poly.Rows.Last().TestRows == 80 && poly.Rows.Last().TestScore > 0.98,
             "Polynomial table shows pooled R² and all 80 held-out predictions");
         window.Width = 1120; window.Height = 700; await Settle(window); Render(window, "cv-polynomial-small");
         Assert(view.BuildExportTables()["cross_validation"].Contains("Combined"), "CSV includes the combined row");
-        Find<CheckBox>(view, "PolyUseCV").IsChecked = false;
-        Find<TextBox>(view, "PolySplitTrain").Text = "80"; Find<TextBox>(view, "PolySplitTest").Text = "20";
+        Find<ValidationSplitPanel>(view, "PolySplit").Set(ValidationMethod.None, 20);
         await Train(view);
         Assert(Find<CrossValidationTable>(view, "PolyCvTable").Visibility == Visibility.Collapsed
             && !view.BuildExportTables().ContainsKey("cross_validation"), "Holdout training clears and stops exporting the old fold table");
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 2;
-        Find<CheckBox>(view, "ChkAdvKFold").IsChecked = true;
+        Find<ValidationSplitPanel>(view, "AdvSplit").Method = ValidationMethod.KFold;
         Find<CheckBox>(view, "ChkAdvCurves").IsChecked = false;
         await TrainCv("AdvTrain_Click", "AdvCvTable");
         Render(window, "cv-advanced");

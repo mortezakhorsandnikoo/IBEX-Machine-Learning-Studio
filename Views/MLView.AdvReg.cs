@@ -121,9 +121,7 @@ namespace ArchiAI.Views
 
             var type = AdvType();
             if (!TryAdvReadHyper(out var hyper, out string hyperError)) { TxtAdvResults.Text = hyperError; return; }
-            if (!TryReadSplit(TxtAdvSplitTrain, TxtAdvSplitVal, TxtAdvSplitTest, out var ratios, out string splitError)) { TxtAdvResults.Text = splitError; return; }
-            bool cv = ChkAdvKFold.IsChecked == true;
-            int folds = ParseFolds(TxtAdvFolds.Text);
+            if (!AdvSplit.TryRead(out var ratios, out bool cv, out int folds, out string splitError)) { TxtAdvResults.Text = splitError; return; }
             int seed = ParseSeed(TxtAdvSeed.Text);
             bool curves = ChkAdvCurves.IsChecked == true;
             bool standardize = ChkAdvStandardize.IsChecked == true;
