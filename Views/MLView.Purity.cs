@@ -49,6 +49,7 @@ namespace ArchiAI.Views
         private void ClustTruth_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_clustResult != null) DisplayClust();
+            DrawKScores();
         }
 
         private string SelectedTruthColumn() =>

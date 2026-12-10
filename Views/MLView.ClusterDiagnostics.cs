@@ -73,19 +73,22 @@ namespace ArchiAI.Views
             { TxtClustResults.Text = $"K-Medoids PAM supports up to {ClusteringEngine.MaxPamRows} rows; this dataset has {data.RowCount}. Choose the Alternate method."; return; }
             var engine = BuildClustEngine(type);
             string key = ClustElbowKey();
-            SetClustBusy(true, "Computing the elbow curve...");
+            var truth = CaptureClustTruth(data, type == ClustererType.KModes);
+            SetClustBusy(true, "Computing the elbow curve, silhouette and purity by k...");
             try
             {
-                var curve = await Task.Run(() => engine.ElbowCurve(data, kMax));
+                var scores = await Task.Run(() => engine.ElbowDiagnostics(data, kMax));
                 if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, _dataset)) return;
+                var curve = scores.Select(s => (s.K, s.Cost)).ToArray();
                 _elbowCurve = curve; _elbowDataset = data; _elbowStandardized = engine.StandardizeFeatures; _elbowKey = key;
+                SetKScores(scores, truth, fromDendrogram: false);
                 int suggested = ClusteringEngine.SuggestElbow(curve);
                 TxtClustK.Text = suggested.ToString(CultureInfo.InvariantCulture); // also redraws the selection
                 TxtElbowInfo.Text = $"Suggested elbow: k = {suggested}. Click a point to choose another k, then run clustering.";
                 ClustElbowBorder.Visibility = Visibility.Visible;
                 TxtClustResults.Text = $"Elbow curve ready (k = 1…{curve.Length}). Step 2: choose k, then click RUN CLUSTERING.";
                 DrawElbow();
-                await Dispatcher.InvokeAsync(() => { DrawElbow(); ClustElbowBorder.BringIntoView(); }, System.Windows.Threading.DispatcherPriority.Loaded);
+                await Dispatcher.InvokeAsync(() => { DrawElbow(); DrawKScores(); ClustElbowBorder.BringIntoView(); }, System.Windows.Threading.DispatcherPriority.Loaded);
             }
             catch (Exception ex) { if (resetVersion == _pageResetVersions[4]) TxtClustResults.Text = "❌ Elbow method: " + ex.Message; }
             finally { SetClustBusy(false); UpdateClustStepHint(); }
@@ -163,16 +166,22 @@ namespace ArchiAI.Views
             var data = _dataset;
             int resetVersion = _pageResetVersions[4];
             var engine = new ClusteringEngine { Type = ClustererType.Hierarchical, Linkage = SelectedLinkage(), StandardizeFeatures = ClustStandardizeOn };
+            var truth = CaptureClustTruth(data, categorical: false);
             SetClustBusy(true, "Building the dendrogram...");
             try
             {
-                var tree = await Task.Run(() => engine.BuildDendrogram(data));
+                var (tree, scores) = await Task.Run(() =>
+                {
+                    var t = engine.BuildDendrogram(data);
+                    return (t, engine.DendrogramDiagnostics(data, t, DendrogramScoreMaxK));
+                });
                 if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, _dataset)) return;
                 _dendrogram = tree; _dendroDataset = data; _dendroStandardized = engine.StandardizeFeatures;
+                SetKScores(scores, truth, fromDendrogram: true);
                 ClustDendroBorder.Visibility = Visibility.Visible;
                 TxtDendroInfo.Text = $"{tree.N} rows · {tree.Linkage} linkage. Click at a height to cut the tree; each branch crossing the red line becomes a cluster.";
                 TxtClustResults.Text = "Dendrogram ready. Step 2: click the tree (or type the number of clusters), then click RUN CLUSTERING.";
-                await Dispatcher.InvokeAsync(DrawDendrogram, System.Windows.Threading.DispatcherPriority.Loaded);
+                await Dispatcher.InvokeAsync(() => { DrawDendrogram(); DrawKScores(); }, System.Windows.Threading.DispatcherPriority.Loaded);
             }
             catch (Exception ex) { if (resetVersion == _pageResetVersions[4]) TxtClustResults.Text = "❌ Dendrogram: " + ex.Message; }
             finally { SetClustBusy(false); UpdateClustStepHint(); }
@@ -275,6 +284,7 @@ namespace ArchiAI.Views
             if (ClustElbowBorder == null) return; // during InitializeComponent
             if (_elbowCurve != null) DrawElbow();
             if (ClustDendroBorder.Visibility == Visibility.Visible) DrawDendrogram();
+            DrawKScores();
         }
 
         private void ClustLinkage_Changed(object sender, SelectionChangedEventArgs e)
@@ -298,6 +308,7 @@ namespace ArchiAI.Views
         private void UpdateClustStepHint()
         {
             if (TxtClustStepHint == null) return;
+            DrawKScores();   // hidden when the algorithm or settings no longer match the k charts
             int algo = CmbClustAlgo.SelectedIndex;
             TxtClustStepHint.Text = UsesElbow(algo)
                 ? (ElbowReady ? "Step 2 · Choose k from the elbow chart (click a point) or type it, then run." : "Show the elbow method first; RUN CLUSTERING unlocks after it.")
@@ -312,7 +323,9 @@ namespace ArchiAI.Views
         private void ClearClusterDiagnostics()
         {
             _elbowCurve = null; _elbowDataset = null; _elbowKey = null; _dendrogram = null; _dendroDataset = null;
+            _kScores = null; _kScoresTruth = null;
             if (ClustElbowBorder == null) return;
+            DrawKScores();
             ClustDendroBorder.Visibility = Visibility.Collapsed;
             ClustElbowChart.Series = Array.Empty<ISeries>();
             TxtElbowInfo.Text = "Click ‘Show elbow method’ to plot WCSS for each k.";

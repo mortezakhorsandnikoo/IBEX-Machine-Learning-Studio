@@ -90,6 +90,10 @@ namespace ArchiAI.ML
     }
 
     // Full agglomerative merge tree (SciPy-style): leaves are 0..N-1, merge i creates node N+i.
+    // One point of the k diagnostics: cost (elbow; NaN for a dendrogram), silhouette (NaN when fewer
+    // than two clusters) and the cluster label of every row for that k.
+    public sealed record KScore(int K, double Cost, double Silhouette, int[] Labels);
+
     public class Dendrogram
     {
         public int N { get; set; }
@@ -687,40 +691,82 @@ namespace ArchiAI.ML
         // K-Means: within-cluster sum of squares (WCSS); K-Medoids: total distance to the medoids;
         // K-Modes: total mismatches. Randomly started methods keep the best of several starts per k
         // so the curve is smooth and repeatable; PAM and Cao are deterministic and run once.
-        public (int k, double wcss)[] ElbowCurve(MLDataset ds, int kMax, int restarts = 5)
+        public (int k, double wcss)[] ElbowCurve(MLDataset ds, int kMax, int restarts = 5) =>
+            ElbowDiagnostics(ds, kMax, restarts).Select(p => (p.K, p.Cost)).ToArray();
+
+        // Rows used for silhouette-by-k charts: all rows up to this many, otherwise a fixed random sample
+        // (like scikit-learn's silhouette_score sample_size), so the chart stays fast on large data.
+        public const int SilhouetteSampleRows = 2000;
+
+        // Elbow curve plus, for every k, the labels of the kept run and their silhouette (NaN for k = 1).
+        public KScore[] ElbowDiagnostics(MLDataset ds, int kMax, int restarts = 5)
         {
             if (Type == ClustererType.KModes)
             {
                 var (_, _, codes, cats) = EncodeCategorical(ds);
                 int topM = Math.Max(1, Math.Min(kMax, codes.Length));
-                var curveM = new (int, double)[topM];
+                var curveM = new KScore[topM];
+                int m = codes.Length == 0 ? 0 : codes[0].Length;
+                double Mismatch(int a, int b) { int d = 0; for (int j = 0; j < m; j++) if (codes[a][j] != codes[b][j]) d++; return d; }
                 for (int k = 1; k <= topM; k++)
                 {
                     var rng = new Random(Seed + k);
                     int starts = ModesInit == KModesInit.Cao ? 1 : Math.Max(restarts, NInit);
-                    double best = double.MaxValue;
-                    for (int r = 0; r < starts; r++) { KModesRun(codes, cats, k, rng, out _, out double c); best = Math.Min(best, c); }
-                    curveM[k - 1] = (k, best);
+                    double best = double.MaxValue; int[] bestLabels = null;
+                    for (int r = 0; r < starts; r++)
+                    {
+                        var labels = KModesRun(codes, cats, k, rng, out _, out double c);
+                        if (c < best) { best = c; bestLabels = labels; }
+                    }
+                    curveM[k - 1] = new KScore(k, best, SampledSilhouette(bestLabels, Mismatch), bestLabels);
                 }
                 return curveM;
             }
             var Z = Standardize(ds, out _, out _, StandardizeFeatures);
             int top = Math.Max(1, Math.Min(kMax, Z.Length));
-            var curve = new (int, double)[top];
+            var metric = Type == ClustererType.KMedoids ? Metric : ClusterMetric.Euclidean;
+            var curve = new KScore[top];
             for (int k = 1; k <= top; k++)
             {
                 var rng = new Random(Seed + k);
-                double best = double.MaxValue;
+                double best; int[] labels;
                 if (Type == ClustererType.KMedoids)
                 {
                     int saved = NInit;
                     NInit = MedoidMethod == KMedoidsMethod.Pam ? 1 : Math.Max(restarts, NInit);
-                    try { KMedoidsBest(Z, k, rng, out _, out best); } finally { NInit = saved; }
+                    try { labels = KMedoidsBest(Z, k, rng, out _, out best); } finally { NInit = saved; }
                 }
-                else KMeansBest(Z, k, rng, Math.Max(restarts, NInit), out _, out best);
-                curve[k - 1] = (k, best);
+                else labels = KMeansBest(Z, k, rng, Math.Max(restarts, NInit), out _, out best);
+                curve[k - 1] = new KScore(k, best, SampledSilhouette(labels, (a, b) => Distance(Z[a], Z[b], metric)), labels);
             }
             return curve;
+        }
+
+        // Silhouette and labels for every cut k = 1..kMax of a dendrogram built on `ds` with these settings.
+        public KScore[] DendrogramDiagnostics(MLDataset ds, Dendrogram tree, int kMax)
+        {
+            var Z = Standardize(ds, out _, out _, StandardizeFeatures);
+            int top = Math.Max(1, Math.Min(kMax, Math.Min(tree.N, Z.Length)));
+            var scores = new KScore[top];
+            for (int k = 1; k <= top; k++)
+            {
+                var labels = tree.Cut(k);
+                scores[k - 1] = new KScore(k, double.NaN, SampledSilhouette(labels, (a, b) => Distance(Z[a], Z[b], ClusterMetric.Euclidean)), labels);
+            }
+            return scores;
+        }
+
+        // Mean silhouette over all rows, or over a fixed random sample of SilhouetteSampleRows rows.
+        private double SampledSilhouette(int[] labels, Func<int, int, double> dist)
+        {
+            if (labels == null || labels.Where(l => l >= 0).Distinct().Count() < 2) return double.NaN;
+            int n = labels.Length;
+            if (n <= SilhouetteSampleRows) return Silhouette(n, labels, dist);
+            var rng = new Random(Seed);
+            var idx = Enumerable.Range(0, n).OrderBy(_ => rng.Next()).Take(SilhouetteSampleRows).ToArray();
+            var sub = idx.Select(i => labels[i]).ToArray();
+            if (sub.Where(l => l >= 0).Distinct().Count() < 2) return double.NaN;
+            return Silhouette(sub.Length, sub, (a, b) => dist(idx[a], idx[b]));
         }
 
         // Suggested elbow: the point farthest from the straight line joining the curve's ends.

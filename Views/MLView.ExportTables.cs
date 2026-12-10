@@ -116,6 +116,20 @@ namespace ArchiAI.Views
                 var purity = ClustPurityTable();
                 if (purity != null) output["cluster_purity"] = CsvRows(purity);
             }
+            if (MainTabs.SelectedIndex == 4 && KScoresValid)
+            {
+                // Elbow cost, silhouette and (when shown) purity for every k of the diagnostics charts.
+                string name = ClustPurityBorder.Visibility == Visibility.Visible ? SelectedTruthColumn() : null;
+                string[] truth = name != null && _kScoresTruth != null && _kScoresTruth.TryGetValue(name, out var kt) ? kt : null;
+                var header = new List<object> { "k", _kScoresFromDendrogram ? "Cost" : ElbowCostName(), "Silhouette" };
+                if (truth != null) header.Add("Purity vs " + name);
+                output["scores_by_k"] = CsvRows(new[] { header.ToArray() }.Concat(_kScores.Select(s =>
+                {
+                    var row = new List<object> { s.K, double.IsNaN(s.Cost) ? "" : s.Cost, double.IsNaN(s.Silhouette) ? "" : s.Silhouette };
+                    if (truth != null) row.Add(truth.Length == s.Labels.Length ? ClusterPurity.Compute(s.Labels, truth, name).Purity : "");
+                    return row.ToArray();
+                })));
+            }
             return output;
         }
     }

@@ -52,6 +52,11 @@ internal static partial class Smoke
         Click(view, "ClustElbow_Click");
         var elbowReady = typeof(MLView).GetProperty("ElbowReady", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         await Until(() => (bool)elbowReady.GetValue(view)!, "Elbow method runs on the prepared data before K-Means");
+        await Until(() => Find<FrameworkElement>(view, "ClustKScoresPanel").Visibility == Visibility.Visible &&
+                          Find<FrameworkElement>(view, "ClustPurityBorder").Visibility == Visibility.Visible,
+            "Silhouette by k and purity by k appear under the elbow chart");
+        var kScores = Field<KScore[]>(view, "_kScores");
+        Assert(kScores.Where(s => !double.IsNaN(s.Silhouette)).OrderByDescending(s => s.Silhouette).First().K == 3, "Silhouette by k peaks at the three groups");
         Find<TextBox>(view, "TxtClustK").Text = "3";
         Click(view, "ClustRun_Click");
         await Until(() => Field<PurityResult>(view, "_clustPurity") != null, "K-Means reports purity against the removed label");

@@ -1380,6 +1380,23 @@
                                         MouseLeftButtonDown="ClustDendro_MouseDown" SizeChanged="ClustDendro_SizeChanged"/>
                             </StackPanel>
                         </Border>
+                        <!-- Silhouette by k and purity by k (purity only when a label column is kept aside), side by side -->
+                        <UniformGrid x:Name="ClustKScoresPanel" Rows="1" Margin="0,0,0,10" Visibility="Collapsed">
+                            <Border x:Name="ClustSilhouetteBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
+                                <StackPanel>
+                                    <TextBlock Text="Silhouette by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                    <TextBlock x:Name="TxtSilhouetteInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                    <lvc:CartesianChart x:Name="ClustSilhouetteChart" Height="260"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="ClustPurityBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="5,0,0,0" Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock x:Name="TxtPurityChartTitle" Text="Purity by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                    <TextBlock x:Name="TxtPurityInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                    <lvc:CartesianChart x:Name="ClustPurityChart" Height="260"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
                             <StackPanel>
                                 <TextBlock Text="Clusters (PC1 vs PC2)" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
