@@ -1381,11 +1381,11 @@
                             </StackPanel>
                         </Border>
                         <!-- Silhouette by k and purity by k (purity only when a label column is kept aside), side by side -->
-                        <UniformGrid x:Name="ClustKScoresPanel" Rows="1" Margin="0,0,0,10" Visibility="Collapsed">
+                        <UniformGrid x:Name="ClustKScoresPanel" Rows="1" Margin="0,0,0,10">
                             <Border x:Name="ClustSilhouetteBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
                                 <StackPanel>
                                     <TextBlock Text="Silhouette by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
-                                    <TextBlock x:Name="TxtSilhouetteInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                    <TextBlock x:Name="TxtSilhouetteInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5" Text="Click ‘Show elbow method’ to plot the silhouette (and purity, when a label is kept aside) for each k."/>
                                     <lvc:CartesianChart x:Name="ClustSilhouetteChart" Height="260"/>
                                 </StackPanel>
                             </Border>
