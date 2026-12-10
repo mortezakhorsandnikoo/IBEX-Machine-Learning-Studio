@@ -90,6 +90,8 @@ namespace ArchiAI.Views
             _clustPurity = p;
             sb.AppendLine($"Purity vs \"{name}\": {p.Purity.ToString("F4", CultureInfo.InvariantCulture)}   (0..1, higher = purer)");
             sb.AppendLine($"  {p.Matched} of {p.Scored} rows are in their cluster's most common class.");
+            sb.AppendLine($"  Adjusted Rand Index: {ClusterMetrics.AdjustedRand(r.Labels, truth).ToString("F4", CultureInfo.InvariantCulture)}   (1 = same grouping, ≈0 = random)");
+            sb.AppendLine($"  Normalized Mutual Info: {ClusterMetrics.NormalizedMutualInfo(r.Labels, truth).ToString("F4", CultureInfo.InvariantCulture)}   (0..1, higher = better)");
             for (int c = 0; c < p.ClusterIds.Length; c++)
             {
                 double share = p.ClusterSize[c] == 0 ? 0 : 100.0 * p.MajorityCount[c] / p.ClusterSize[c];
@@ -101,6 +103,43 @@ namespace ArchiAI.Views
                 sb.AppendLine($"  ⚠ \"{name}\" has {p.Classes.Length} different values for {p.Scored} rows. It looks like an ID or a measurement, not a class, so purity says little here.");
             sb.AppendLine("  Purity rises with more clusters (one cluster per row gives 1.0), so compare runs with the same number of clusters.");
             return sb.ToString();
+        }
+
+        // Adds the run to the Compare page: internal scores always, purity / ARI / NMI against the
+        // kept-aside label chosen under "Compare with true labels" when there is one.
+        private void RecordClusteringRun(ClusteringEngine engine, ClusterResult r, TimeSpan duration)
+        {
+            var settings = new List<(string, object)> { ("Clusters", r.NumClusters) };
+            switch (r.Type)
+            {
+                case ClustererType.KMeans: settings.Add(("Initialization", CmbClustInit.Text)); settings.Add(("Restarts", engine.NInit)); settings.Add(("Iterations", engine.Iterations)); break;
+                case ClustererType.KMedoids: settings.Add(("Method", CmbClustMedoidMethod.Text)); settings.Add(("Metric", CmbClustMetric.Text)); settings.Add(("Iterations", engine.Iterations)); break;
+                case ClustererType.KModes: settings.Add(("Initialization", CmbClustModesInit.Text)); settings.Add(("Columns", string.Join(", ", r.CategoryColumns ?? Array.Empty<string>()))); break;
+                case ClustererType.Fuzzy: settings.Add(("Fuzziness m", engine.Fuzziness)); settings.Add(("Iterations", engine.Iterations)); break;
+                case ClustererType.DBSCAN: settings.Add(("eps", engine.Eps)); settings.Add(("Min points", engine.MinPts)); break;
+                case ClustererType.Hierarchical: settings.Add(("Linkage", engine.Linkage)); break;
+            }
+            if (r.Type != ClustererType.KModes) settings.Add(("Standardize", engine.StandardizeFeatures ? "on" : "off"));
+            var run = new MLRun
+            {
+                Algorithm = ClustAlgoName(r.Type) switch { "hierarchical clustering" => "Hierarchical", var s => s },
+                Duration = duration, Settings = MLRunHistory.Settings(settings.ToArray()),
+                Clusters = r.NumClusters, Noise = r.Labels.Count(l => l < 0),
+                Silhouette = r.NumClusters >= 2 ? r.Silhouette : double.NaN,
+                DaviesBouldin = r.DaviesBouldin, CalinskiHarabasz = r.CalinskiHarabasz, Target = ""
+            };
+            string name = SelectedTruthColumn();
+            if (name != null && _clustTruth != null && _clustTruth.TryGetValue(name, out var truth) && truth.Length == r.Labels.Length)
+            {
+                var p = ClusterPurity.Compute(r.Labels, truth, name);
+                if (p.Scored > 0)
+                {
+                    run.Target = name; run.Purity = p.Purity;
+                    run.ARI = ClusterMetrics.AdjustedRand(r.Labels, truth);
+                    run.NMI = ClusterMetrics.NormalizedMutualInfo(r.Labels, truth);
+                }
+            }
+            MLRunHistory.AddClustering(run);
         }
 
         // Export: cluster × class counts with the majority class of each cluster.

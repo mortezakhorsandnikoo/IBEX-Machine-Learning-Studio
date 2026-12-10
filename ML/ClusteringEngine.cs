@@ -24,6 +24,10 @@ namespace ArchiAI.ML
         public int[] Labels { get; set; }          // cluster id per row (-1 = noise, DBSCAN)
         public int NumClusters { get; set; }
         public double Silhouette { get; set; }
+        // Davies–Bouldin (lower = better) and Calinski–Harabasz (higher = better) in the clustering space;
+        // NaN for K-Modes or fewer than two clusters.
+        public double DaviesBouldin { get; set; } = double.NaN;
+        public double CalinskiHarabasz { get; set; } = double.NaN;
         public int[] ClusterSizes { get; set; }
         public double[][] Proj2D { get; set; }      // n x 2 (PC1, PC2) for the scatter
         public string[] FeatureNames { get; set; }

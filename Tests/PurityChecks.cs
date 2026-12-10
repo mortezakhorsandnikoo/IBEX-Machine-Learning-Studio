@@ -63,6 +63,10 @@ internal static partial class Smoke
         var purity = Field<PurityResult>(view, "_clustPurity");
         Assert(purity.Scored == 59 && purity.Purity == 1.0, $"Kept-aside labels follow the rows through Remove rows and Normalize (purity {purity.Purity})");
         Assert(Find<TextBox>(view, "TxtClustResults").Text.Contains("Purity vs \"species\""), "Results text shows purity");
+        var run = MLRunHistory.Runs.Last();
+        Assert(run.Task == "Clustering" && run.Clusters == 3 && run.Target == "species" && run.Purity == 1.0 &&
+               Math.Abs(run.ARI - 1) < 1e-9 && Math.Abs(run.NMI - 1) < 1e-9 && run.DaviesBouldin > 0 && run.CalinskiHarabasz > 0,
+            "Clustering run is recorded for Compare with internal scores and purity / ARI / NMI");
 
         Find<ComboBox>(view, "CmbClustTruth").SelectedIndex = 0;   // (none)
         Assert(!Find<TextBox>(view, "TxtClustResults").Text.Contains("Purity") && Field<PurityResult>(view, "_clustPurity") == null,

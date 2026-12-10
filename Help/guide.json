@@ -1755,7 +1755,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure."
+        "Text": "Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure. The results also list Davies–Bouldin (lower = better) and Calinski–Harabasz (higher = better), and with a kept-aside label the Adjusted Rand Index and Normalized Mutual Information next to purity. Every run is added to Compare models, where runs of different algorithms can be compared side by side."
       },
       {
         "Kind": "paragraph",
@@ -2139,6 +2139,10 @@
       {
         "Kind": "paragraph",
         "Text": "Do not compare R² with classification accuracy, or raw-target error with error after target normalization. Record dataset, target, transformations and split settings alongside each experiment."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Clustering runs are recorded too, one row per run, with the algorithm, number of clusters, Duration and these scores (scikit-learn definitions). Silhouette (−1..1, higher = better). Davies–Bouldin (0 is best, lower = better): average similarity of each cluster to its most similar other cluster. Calinski–Harabasz (higher = better): between-cluster spread relative to within-cluster spread. These three need no labels and use the data as clustered; DBSCAN noise rows are left out of Davies–Bouldin and Calinski–Harabasz, and the Noise column counts them. When a removed label column is chosen under Compare with true labels on the Clustering page, the run also records Purity, the Adjusted Rand Index (ARI: 1 = the same grouping, about 0 = no better than random, can be negative) and Normalized Mutual Information (NMI, 0..1); the Target column names that label. Purity rises with the number of clusters, while ARI and NMI do not reward extra clusters, so prefer them when runs have different k. K-Modes has no Davies–Bouldin or Calinski–Harabasz because its data are categories. The clustering chart shows Silhouette, and Purity, ARI and NMI when recorded. Compare runs made on the same prepared data."
       },
       {
         "Kind": "paragraph",

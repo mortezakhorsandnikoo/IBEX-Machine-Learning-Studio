@@ -91,11 +91,23 @@ namespace ArchiAI.Views
                 var pipeline = type == ClustererType.KModes ? null : CapturePredictionRecipe(-1);
                 // Values kept aside in Preprocessing (never clustered), for purity.
                 var truth = CaptureClustTruth(trainingData, type == ClustererType.KModes);
-                var result = await Task.Run(() => engine.Run(trainingData));
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var result = await Task.Run(() =>
+                {
+                    var r = engine.Run(trainingData);
+                    if (r.StdX != null)
+                    {
+                        r.DaviesBouldin = ClusterMetrics.DaviesBouldin(r.StdX, r.Labels);
+                        r.CalinskiHarabasz = ClusterMetrics.CalinskiHarabasz(r.StdX, r.Labels);
+                    }
+                    return r;
+                });
+                watch.Stop();
                 if (resetVersion != _pageResetVersions[4]) return;
                 _clustResult = result;
                 _clustPipeline = pipeline;
                 _clustTruth = truth;
+                RecordClusteringRun(engine, result, watch.Elapsed);
                 DisplayClust();
                 BuildClustPredictInputs();
             }
@@ -110,6 +122,8 @@ namespace ArchiAI.Views
             sb.AppendLine(r.Info);
             sb.AppendLine($"Clusters:    {r.NumClusters}");
             sb.AppendLine($"Silhouette:  {r.Silhouette:F4}   (−1..1, higher = better)");
+            if (!double.IsNaN(r.DaviesBouldin)) sb.AppendLine($"Davies–Bouldin: {r.DaviesBouldin.ToString("F4", CultureInfo.InvariantCulture)}   (0 = best, lower = better)");
+            if (!double.IsNaN(r.CalinskiHarabasz)) sb.AppendLine($"Calinski–Harabasz: {r.CalinskiHarabasz.ToString("G6", CultureInfo.InvariantCulture)}   (higher = better)");
             if (!double.IsNaN(r.Cost))
             {
                 string costName = r.Type == ClustererType.KMeans ? "WCSS (inertia)" : r.Type == ClustererType.KMedoids ? "Total distance" : "Total mismatches";

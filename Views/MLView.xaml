@@ -1464,6 +1464,13 @@
                                 <lvc:CartesianChart x:Name="CompareClsChart" Height="260"/>
                             </StackPanel>
                         </Border>
+                        <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Clustering — Silhouette, and Purity / ARI / NMI against a kept-aside label" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock Text="Compare runs on the same prepared data. Silhouette, Calinski–Harabasz: higher = better. Davies–Bouldin: lower = better (table). Purity, ARI and NMI appear when a removed label column is chosen on the Clustering page; ARI and NMI do not reward more clusters the way purity does." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                <lvc:CartesianChart x:Name="CompareClustChart" Height="260"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
