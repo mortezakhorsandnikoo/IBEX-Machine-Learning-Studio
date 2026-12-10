@@ -24,7 +24,6 @@ namespace ArchiAI.Views
         private KScore[] _kScores;
         private bool _kScoresFromDendrogram;
         private Dictionary<string, string[]> _kScoresTruth;   // kept-aside values aligned with the scored rows
-        private bool _kScoreClicksHooked;
 
         private void SetKScores(KScore[] scores, Dictionary<string, string[]> truth, bool fromDendrogram)
         {
@@ -53,13 +52,8 @@ namespace ArchiAI.Views
                                                    : "Click ‘Show elbow method’ to plot the silhouette (and purity, when a label is kept aside) for each k.";
                 return;
             }
-            if (!_kScoreClicksHooked)
-            {
-                ClustSilhouetteChart.DataPointerDown += KScoreChart_DataPointerDown;
-                ClustPurityChart.DataPointerDown += KScoreChart_DataPointerDown;
-                _kScoreClicksHooked = true;
-            }
             ClustKScoresPanel.Visibility = Visibility.Visible;
+            ClustSilhouetteChart = FreshChart(ClustSilhouetteChart);
             int chosen = CurrentClustK();
 
             var sil = _kScores.Where(s => !double.IsNaN(s.Silhouette)).Select(s => (s.K, s.Silhouette)).ToArray();
@@ -82,28 +76,29 @@ namespace ArchiAI.Views
                     // A column was chosen after the charts were made: ask for a new curve.
                     TxtSilhouetteInfo.Text += $" Show the {(_kScoresFromDendrogram ? "dendrogram" : "elbow method")} again to add purity vs \"{name}\".";
                 }
-                RefreshKCharts();
                 return;
             }
             var pur = _kScores.Select(s => (s.K, ClusterPurity.Compute(s.Labels, truth, name))).Where(p => p.Item2.Scored > 0)
                               .Select(p => (p.K, p.Item2.Purity)).ToArray();
             ClustPurityBorder.Visibility = pur.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ClustPurityChart = FreshChart(ClustPurityChart);
             DrawKLine(ClustPurityChart, pur, chosen, "Purity", ChartTheme.Accent);
             TxtPurityChartTitle.Text = $"Purity by k · vs \"{name}\"";
             TxtPurityInfo.Text = "Share of rows in their cluster's most common class (0..1). It keeps rising with k, so look for where it levels off.";
-            RefreshKCharts();
         }
 
-        // Charts that just became visible need a layout pass, then an immediate redraw.
-        private void RefreshKCharts()
+        // A new chart control in the same place: a LiveCharts chart that was first laid out inside a
+        // collapsed panel can stay blank, while a chart created in the visible tree always draws.
+        private CartesianChart FreshChart(CartesianChart old)
         {
-            void Update()
-            {
-                foreach (var chart in new[] { ClustSilhouetteChart, ClustPurityChart })
-                    if (chart.IsVisible) chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
-            }
-            Update();
-            Dispatcher.BeginInvoke(new Action(Update), System.Windows.Threading.DispatcherPriority.Loaded);
+            if (old?.Parent is not System.Windows.Controls.Panel parent) return old;
+            int index = parent.Children.IndexOf(old);
+            old.DataPointerDown -= KScoreChart_DataPointerDown;
+            parent.Children.RemoveAt(index);
+            var chart = new CartesianChart { Height = old.Height };
+            chart.DataPointerDown += KScoreChart_DataPointerDown;
+            parent.Children.Insert(index, chart);
+            return chart;
         }
 
         private void DrawKLine(CartesianChart chart, (int k, double v)[] points, int chosen, string yName, SKColor? color = null)
