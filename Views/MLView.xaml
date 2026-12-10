@@ -1253,6 +1253,12 @@
                                     <ComboBoxItem Content="K-Modes (categorical)"/>
                                 </ComboBox>
                                 <CheckBox x:Name="ChkClustStandardize" Click="ClustStandardize_Click" Content="Standardize features before clustering" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,10" ToolTip="Off (default): clustering uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) before clustering; applies to the elbow curve and dendrogram too."/>
+                                <!-- Purity: compare clusters with a label column removed in Preprocessing (shown only when one is kept aside) -->
+                                <StackPanel x:Name="ClustTruthParams" Visibility="Collapsed">
+                                    <TextBlock Text="Compare with true labels (purity)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBlock Text="Columns you removed in Preprocessing are kept aside and never used for clustering. Pick one to see how well each cluster matches a single class." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                    <ComboBox x:Name="CmbClustTruth" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectionChanged="ClustTruth_Changed"/>
+                                </StackPanel>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
                                     <TextBlock Text="Linkage" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClustLinkage" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="1" SelectionChanged="ClustLinkage_Changed">

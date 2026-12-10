@@ -164,6 +164,9 @@ namespace ArchiAI.Views
                 string dir = Path.GetDirectoryName(_loadedCsvPath);
                 string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
                 string outPath = Path.Combine(dir, name + "_columns.csv");
+                // The removed values are kept aside (one per data line) so clustering can compare its
+                // groups with them later (purity). Models never see them.
+                var removedValues = drop.Select(_ => new string[lines.Length - 1]).ToArray();
                 using (var w = new StreamWriter(outPath))
                 {
                     w.WriteLine(CsvText.JoinLine(keep.Select(j => headers[j])));
@@ -171,14 +174,19 @@ namespace ArchiAI.Views
                     {
                         var row = CsvText.SplitLine(lines[i], headers.Length);
                         w.WriteLine(CsvText.JoinLine(keep.Select(j => row[j])));
+                        for (int d = 0; d < drop.Length; d++) removedValues[d][i - 1] = row[drop[d]];
                     }
                 }
                 string removed = string.Join(", ", drop.Select(j => headers[j]));
                 _dataset = MLDataset.LoadCsv(outPath);
                 _loadedCsvPath = outPath;
+                // Same lines in the same order, so values kept aside earlier stay aligned.
+                for (int d = 0; d < drop.Length; d++) _heldOut.Add(headers[drop[d]], removedValues[d], removedByUser: true);
+                RefreshClustTruthChoices();
                 RefreshDataPreview();
                 ShowPreparedPreview("removing " + removed);
-                PrepStatus($"✅ Removed column(s): {removed}. Models now use {_dataset.RowCount} rows × {_dataset.ColCount} numeric columns.\nSaved: {outPath}");
+                PrepStatus($"✅ Removed column(s): {removed}. Models now use {_dataset.RowCount} rows × {_dataset.ColCount} numeric columns.\n" +
+                           $"The removed values are kept aside (not used by any model): Clustering can score its groups against them (purity).\nSaved: {outPath}");
             }
             catch (Exception ex) { PrepStatus("Remove columns error: " + ex.Message); }
         }

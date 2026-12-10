@@ -143,6 +143,7 @@ namespace ArchiAI.Views
                 CmbTarget.SelectedIndex = _dataset.ColCount - 1;
                 FillNormTargetCombo();
                 RefreshColumnTools();
+                RefreshClustTruthChoices();
 
                 // Correlation matrix
                 DrawCorrelationMatrix();
@@ -1076,8 +1077,10 @@ namespace ArchiAI.Views
                 int totalFixed = 0;
                 int removedRows = 0;
 
-                foreach (var row in data)
+                var keptLines = new List<int>();   // data line of each kept row (values kept aside follow them)
+                for (int line = 0; line < data.Count; line++)
                 {
+                    var row = data[line];
                     bool hasMissing = false;
                     var newRow = new string[colCount];
 
@@ -1102,6 +1105,7 @@ namespace ArchiAI.Views
                         continue;
                     }
                     cleaned.Add(newRow);
+                    keptLines.Add(line);
                 }
 
                 if (cleaned.Count == 0) { PrepStatus("No data remains after cleaning."); return; }
@@ -1126,6 +1130,8 @@ namespace ArchiAI.Views
                 // Reload dataset
                 _dataset = MLDataset.LoadCsv(cleanPath);
                 _loadedCsvPath = cleanPath;
+                _heldOut.Remap(keptLines.ToArray());
+                RefreshClustTruthChoices();
 
                 // Refresh data tab
                 RefreshDataPreview();
@@ -1154,6 +1160,8 @@ namespace ArchiAI.Views
             _preprocessingSteps.Clear();
             _encodingMaps.Clear();
             _oneHotSources.Clear();
+            _heldOut.Clear();
+            RefreshClustTruthChoices();
             ClearCrossValidationTables();
             // Reset fields
             _dataset = null;
@@ -1353,8 +1361,11 @@ namespace ArchiAI.Views
                                 v.ToString("G10", CultureInfo.InvariantCulture))));
                     }
 
+                    var before = _dataset;
                     _dataset = MLDataset.LoadCsv(filtPath);
                     _loadedCsvPath = filtPath;
+                    var anomalies = new HashSet<int>(result.AnomalyIndices);
+                    KeepAsideAfterNumericStep(before, Enumerable.Range(0, before.RowCount).Where(i => !anomalies.Contains(i)).ToArray());
                     RefreshDataPreview();
                     PrepStatus($"Anomalies removed. {result.FilteredData.Length} rows remain. Saved: {filtPath}");
                 }
@@ -1455,7 +1466,9 @@ namespace ArchiAI.Views
                         w.WriteLine(string.Join(",", row.Select(v =>
                             v.ToString("G10", CultureInfo.InvariantCulture))));
                 }
+                var beforeNorm = _dataset;
                 _dataset = MLDataset.LoadCsv(normPath);
+                KeepAsideAfterNumericStep(beforeNorm, Enumerable.Range(0, beforeNorm.RowCount).ToArray());
                 _preprocessingSteps.Add(new PreprocessingStep { Normalization = normalization });
                 _loadedCsvPath = normPath;
                 RefreshDataPreview();
@@ -1643,6 +1656,7 @@ namespace ArchiAI.Views
                     foreach (var line in pcaLines) w.WriteLine(line);
                 }
                 _dataset = MLDataset.LoadCsv(pcaPath);
+                KeepAsideAfterNumericStep(sourceData, Enumerable.Range(0, rowN).ToArray());
                 _preprocessingSteps.Add(PreprocessingStep.FromPca(result));
                 _loadedCsvPath = pcaPath;
                 RefreshDataPreview();

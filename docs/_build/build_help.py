@@ -116,7 +116,7 @@ topic('encoding','Prepare data','Encode categorical values',
           'Select the columns to encode, or select nothing to encode every text column. To encode a numeric column that holds category codes (for example 1, 5, 9), also tick Also encode selected numeric columns as categories.',
           'Choose the Encoding method. Label gives codes 0, 1, 2 in alphabetical order. Ordinal gives codes in an order you write, one line per column such as size: small, medium, large (Fill order from selected columns writes the values for you to reorder). One-hot replaces a column with one 0/1 column per category; Drop first category removes one redundant column.',
           'Select Encode. The preview table below updates at once. Click an encoded column in the list to see its codes. The encoded data is saved next to the original file; record the mapping so future inputs use exactly the same codes.',
-          'Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns.'),
+          'Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns. Removed values are kept aside, not deleted: Clustering can compare its groups with a removed class label (purity).'),
     p('Label codes follow alphabetical order and do not describe an ordered quantity. A distance-based or linear model can treat the difference between codes as a real distance, which is wrong for unordered categories such as cities. Use Ordinal when the categories have a natural order (small < medium < large) and One-hot when they do not.'),
     note('The prediction preprocessing recipe preserves normalization and PCA, but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing.')
 ],('dataset','classification','prediction'))
@@ -344,12 +344,13 @@ topic('evaluation','Evaluation','Evaluate without misleading yourself',
 topic('clustering','Clustering','Find groups without a target',
       'Cluster observations and inspect whether the resulting groups are useful.',[
     image('clustering.png','K-Means run on 90 synthetic observations in three groups. This example is generated for illustration, not a real-world benchmark.'),
-    steps('Import a dataset containing the columns you want to influence similarity. Remove identifiers and unwanted target columns beforehand. For categorical (text) data, use K-Modes.',
+    steps('Import a dataset containing the columns you want to influence similarity. Remove identifiers and the class label, if the file has one, in Prepare data → Remove selected columns. A removed label is kept aside (never clustered) so the results can report purity. For categorical (text) data, use K-Modes.',
           'Open Clustering, choose an algorithm and set its parameters.',
           'Run clustering and inspect labels, cluster sizes, silhouette and the scatter plot.',
           'Use Assign for an additional observation where available, and export the assignments and chart.'),
     p('Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. K-Modes is the exception: it uses the categorical columns you tick, including text columns from the file. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters.'),
     p('Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure.'),
+    p('Purity compares the clusters with known classes. When you remove a column in Prepare data (for example the species of each flower), its values are kept aside and follow the rows through later steps such as removing rows with missing values, anomaly removal, Normalize and PCA; text columns that Normalize, anomaly removal or PCA drop are kept aside the same way. Choose the column under Compare with true labels (purity): the most recently removed column is chosen for you. Each cluster is matched with its most common class, and purity = rows in their cluster\'s most common class ÷ rows scored, from 0 to 1. The results list the matched class and its share for every cluster. Rows without a value in the column are left out, and DBSCAN noise rows count as not matched. Purity is an external check, available only when such a column exists; it rises with the number of clusters (one cluster per row gives 1.0), so compare runs with the same number of clusters. Export adds the true value next to each row\'s cluster and a cluster × class count table.'),
     note('Cluster numbers are identifiers, not ordered quality scores or known ground-truth classes. Different settings or runs can change both the grouping and its numbering.')
 ],('kmeans','kmedoids','kmodes','dbscan','hierarchical','fuzzy','save'))
 
@@ -488,7 +489,8 @@ topic('glossary','Reference','Glossary',
             'Cross-validation / CV: repeated fitting and evaluation over different held-out folds.',
             'Residual: the difference between observed and predicted values; check the displayed axis convention.',
             'Ensemble: a combination of multiple models, such as a forest or boosted trees.',
-            'Extrapolation: predicting outside the range or conditions represented by training data.')
+            'Extrapolation: predicting outside the range or conditions represented by training data.',
+            'Purity: the share of rows that fall in their cluster\'s most common true class; it needs a label column kept aside in Prepare data.')
 ],('choose-task','evaluation','pca','cross-validation'))
 
 images = {

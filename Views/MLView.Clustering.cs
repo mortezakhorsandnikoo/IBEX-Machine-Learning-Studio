@@ -27,6 +27,7 @@ namespace ArchiAI.Views
         {
             if (!(bool)e.NewValue) return;
             EnsureModesColumnList();
+            RefreshClustTruthChoices();
             UpdateClustStepHint();
             if (_clustPredictBoxes.Count == 0 && _clustResult != null) BuildClustPredictInputs();
         }
@@ -88,10 +89,13 @@ namespace ArchiAI.Views
             {
                 // K-Modes reads the file's own values (text included), so no numeric preparation recipe applies.
                 var pipeline = type == ClustererType.KModes ? null : CapturePredictionRecipe(-1);
+                // Values kept aside in Preprocessing (never clustered), for purity.
+                var truth = CaptureClustTruth(trainingData, type == ClustererType.KModes);
                 var result = await Task.Run(() => engine.Run(trainingData));
                 if (resetVersion != _pageResetVersions[4]) return;
                 _clustResult = result;
                 _clustPipeline = pipeline;
+                _clustTruth = truth;
                 DisplayClust();
                 BuildClustPredictInputs();
             }
@@ -111,6 +115,7 @@ namespace ArchiAI.Views
                 string costName = r.Type == ClustererType.KMeans ? "WCSS (inertia)" : r.Type == ClustererType.KMedoids ? "Total distance" : "Total mismatches";
                 sb.AppendLine($"{costName}: {r.Cost.ToString("G6", CultureInfo.InvariantCulture)}");
             }
+            sb.Append(ClustPurityText(r));
             sb.AppendLine();
             sb.AppendLine("Cluster sizes:");
             for (int c = 0; c < r.ClusterSizes.Length; c++) sb.AppendLine($"  Cluster {c}: {r.ClusterSizes[c]}");

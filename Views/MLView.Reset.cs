@@ -59,7 +59,7 @@ namespace ArchiAI.Views
                     ClsTune.CancelRun(); ShowTuning(ClsTuneCard, null);
                     break;
                 case 4:
-                    _clustResult = null; _clustPipeline = null;
+                    _clustResult = null; _clustPipeline = null; _clustTruth = null; _clustPurity = null;
                     _clustPredictBoxes.Clear(); ClustPredictInputs.Children.Clear();
                     TxtClustResults.Text = ClustPredictResult.Text = "";
                     ClustProgress.Visibility = Visibility.Collapsed; BtnClustRun.IsEnabled = true;

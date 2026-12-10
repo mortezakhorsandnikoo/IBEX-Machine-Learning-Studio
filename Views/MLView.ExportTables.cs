@@ -107,7 +107,15 @@ namespace ArchiAI.Views
                 }
             }
             if (MainTabs.SelectedIndex == 4 && _clustResult?.Labels != null)
-                output["cluster_assignments"] = CsvRows(new[] { new object[] { "Row", "Cluster" } }.Concat(_clustResult.Labels.Select((label, index) => new object[] { index, label })));
+            {
+                // With a purity comparison, the kept-aside true value of each row is written next to its cluster.
+                string[] truth = _clustPurity != null && _clustTruth != null && _clustTruth.TryGetValue(_clustPurity.ColumnName, out var t) && t.Length == _clustResult.Labels.Length ? t : null;
+                var header = truth == null ? new object[] { "Row", "Cluster" } : new object[] { "Row", "Cluster", _clustPurity.ColumnName };
+                output["cluster_assignments"] = CsvRows(new[] { header }.Concat(_clustResult.Labels.Select((label, index) =>
+                    truth == null ? new object[] { index, label } : new object[] { index, label, truth[index] })));
+                var purity = ClustPurityTable();
+                if (purity != null) output["cluster_purity"] = CsvRows(purity);
+            }
             return output;
         }
     }
