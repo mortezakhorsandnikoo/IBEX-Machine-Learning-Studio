@@ -700,9 +700,12 @@ namespace ArchiAI.ML
 
         // Rows used for silhouette-by-k charts: all rows up to this many, otherwise a fixed random sample
         // (like scikit-learn's silhouette_score sample_size), so the chart stays fast on large data.
-        public const int SilhouetteSampleRows = 2000;
+        public const int SilhouetteSampleRows = 5000;
 
         // Elbow curve plus, for every k, the labels of the kept run and their silhouette (NaN for k = 1).
+        // Each k is fitted exactly as Run fits it (same seed, restarts and method), so the cost and silhouette
+        // shown for a k match the results of running clustering with that k. `restarts` is kept for callers
+        // but no longer used.
         public KScore[] ElbowDiagnostics(MLDataset ds, int kMax, int restarts = 5)
         {
             if (Type == ClustererType.KModes)
@@ -714,14 +717,7 @@ namespace ArchiAI.ML
                 double Mismatch(int a, int b) { int d = 0; for (int j = 0; j < m; j++) if (codes[a][j] != codes[b][j]) d++; return d; }
                 for (int k = 1; k <= topM; k++)
                 {
-                    var rng = new Random(Seed + k);
-                    int starts = ModesInit == KModesInit.Cao ? 1 : Math.Max(restarts, NInit);
-                    double best = double.MaxValue; int[] bestLabels = null;
-                    for (int r = 0; r < starts; r++)
-                    {
-                        var labels = KModesRun(codes, cats, k, rng, out _, out double c);
-                        if (c < best) { best = c; bestLabels = labels; }
-                    }
+                    var bestLabels = KModesBest(codes, cats, k, new Random(Seed), out _, out double best);
                     curveM[k - 1] = new KScore(k, best, SampledSilhouette(bestLabels, Mismatch), bestLabels);
                 }
                 return curveM;
@@ -732,15 +728,9 @@ namespace ArchiAI.ML
             var curve = new KScore[top];
             for (int k = 1; k <= top; k++)
             {
-                var rng = new Random(Seed + k);
                 double best; int[] labels;
-                if (Type == ClustererType.KMedoids)
-                {
-                    int saved = NInit;
-                    NInit = MedoidMethod == KMedoidsMethod.Pam ? 1 : Math.Max(restarts, NInit);
-                    try { labels = KMedoidsBest(Z, k, rng, out _, out best); } finally { NInit = saved; }
-                }
-                else labels = KMeansBest(Z, k, rng, Math.Max(restarts, NInit), out _, out best);
+                if (Type == ClustererType.KMedoids) labels = KMedoidsBest(Z, k, new Random(Seed), out _, out best);
+                else labels = KMeansBest(Z, k, new Random(Seed), NInit, out _, out best);
                 curve[k - 1] = new KScore(k, best, SampledSilhouette(labels, (a, b) => Distance(Z[a], Z[b], metric)), labels);
             }
             return curve;
