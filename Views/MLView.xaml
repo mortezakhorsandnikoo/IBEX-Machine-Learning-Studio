@@ -1438,29 +1438,29 @@
                                         </Style>
                                     </DataGrid.ColumnHeaderStyle>
                                 </DataGrid>
-                            </StackPanel>
-                        </Border>
-                        <Border x:Name="ClustSummaryBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,10,0,0" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="Cluster summary" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
-                                <TextBlock x:Name="TxtClustSummaryInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
-                                <DataGrid x:Name="ClustSummaryGrid" Background="#FFFFFF" Foreground="#172B45" RowBackground="#FFFFFF"
-                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
-                                  BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True"
-                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" MaxHeight="320"
-                                  LoadingRow="ClustRowsGrid_LoadingRow">
-                                    <DataGrid.ColumnHeaderStyle>
-                                        <Style TargetType="DataGridColumnHeader">
-                                            <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#22345A"/>
-                                            <Setter Property="Padding" Value="8,4"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="FontSize" Value="11"/>
-                                            <Setter Property="BorderBrush" Value="#F4F6FA"/>
-                                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                                        </Style>
-                                    </DataGrid.ColumnHeaderStyle>
-                                </DataGrid>
+                                <Border x:Name="ClustSummaryBorder" BorderBrush="#E2E7EF" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,4,0,0" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="Cluster summary" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                        <TextBlock x:Name="TxtClustSummaryInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                        <DataGrid x:Name="ClustSummaryGrid" Background="#FFFFFF" Foreground="#172B45" RowBackground="#FFFFFF"
+                                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
+                                          BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True"
+                                          HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" MaxHeight="320"
+                                          LoadingRow="ClustRowsGrid_LoadingRow">
+                                            <DataGrid.ColumnHeaderStyle>
+                                                <Style TargetType="DataGridColumnHeader">
+                                                    <Setter Property="Background" Value="#E2E7EF"/>
+                                                    <Setter Property="Foreground" Value="#22345A"/>
+                                                    <Setter Property="Padding" Value="8,4"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                    <Setter Property="FontSize" Value="11"/>
+                                                    <Setter Property="BorderBrush" Value="#F4F6FA"/>
+                                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                                </Style>
+                                            </DataGrid.ColumnHeaderStyle>
+                                        </DataGrid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
                     </StackPanel>
