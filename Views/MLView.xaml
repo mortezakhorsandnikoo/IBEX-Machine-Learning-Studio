@@ -1424,7 +1424,7 @@
                                 <DataGrid x:Name="ClustRowsGrid" Background="#FFFFFF" Foreground="#172B45" RowBackground="#FFFFFF"
                                   GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
                                   BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True" CanUserSortColumns="True"
-                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" Height="380"
+                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" MaxHeight="380" VerticalAlignment="Top"
                                   EnableRowVirtualization="True" LoadingRow="ClustRowsGrid_LoadingRow">
                                     <DataGrid.ColumnHeaderStyle>
                                         <Style TargetType="DataGridColumnHeader">
@@ -1438,7 +1438,7 @@
                                         </Style>
                                     </DataGrid.ColumnHeaderStyle>
                                 </DataGrid>
-                                <Border x:Name="ClustSummaryBorder" BorderBrush="#E2E7EF" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,4,0,0" Visibility="Collapsed">
+                                <Border x:Name="ClustSummaryBorder" BorderBrush="#E2E7EF" BorderThickness="0,1,0,0" Padding="0,4,0,0" Margin="0" Visibility="Collapsed">
                                     <StackPanel>
                                         <TextBlock Text="Cluster summary" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
                                         <TextBlock x:Name="TxtClustSummaryInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
