@@ -21,12 +21,13 @@ namespace ArchiAI.Views
         private ClusterResult _clustResult;
         private readonly List<TextBox> _clustPredictBoxes = new();
         private static readonly string[] ClustPalette =
-            ChartTheme.CategoricalHex;
+            ChartTheme.ClusterHex;
 
         private void ClustPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             if (!(bool)e.NewValue) return;
             EnsureModesColumnList();
+            RefreshClustTruthChoices();
             UpdateClustStepHint();
             if (_clustPredictBoxes.Count == 0 && _clustResult != null) BuildClustPredictInputs();
         }
@@ -88,10 +89,26 @@ namespace ArchiAI.Views
             {
                 // K-Modes reads the file's own values (text included), so no numeric preparation recipe applies.
                 var pipeline = type == ClustererType.KModes ? null : CapturePredictionRecipe(-1);
-                var result = await Task.Run(() => engine.Run(trainingData));
+                // Values kept aside in Preprocessing (never clustered), for purity.
+                var truth = CaptureClustTruth(trainingData, type == ClustererType.KModes);
+                CaptureClustRows(trainingData, type == ClustererType.KModes);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var result = await Task.Run(() =>
+                {
+                    var r = engine.Run(trainingData);
+                    if (r.StdX != null)
+                    {
+                        r.DaviesBouldin = ClusterMetrics.DaviesBouldin(r.StdX, r.Labels);
+                        r.CalinskiHarabasz = ClusterMetrics.CalinskiHarabasz(r.StdX, r.Labels);
+                    }
+                    return r;
+                });
+                watch.Stop();
                 if (resetVersion != _pageResetVersions[4]) return;
                 _clustResult = result;
                 _clustPipeline = pipeline;
+                _clustTruth = truth;
+                RecordClusteringRun(engine, result, watch.Elapsed);
                 DisplayClust();
                 BuildClustPredictInputs();
             }
@@ -106,11 +123,14 @@ namespace ArchiAI.Views
             sb.AppendLine(r.Info);
             sb.AppendLine($"Clusters:    {r.NumClusters}");
             sb.AppendLine($"Silhouette:  {r.Silhouette:F4}   (−1..1, higher = better)");
+            if (!double.IsNaN(r.DaviesBouldin)) sb.AppendLine($"Davies–Bouldin: {r.DaviesBouldin.ToString("F4", CultureInfo.InvariantCulture)}   (0 = best, lower = better)");
+            if (!double.IsNaN(r.CalinskiHarabasz)) sb.AppendLine($"Calinski–Harabasz: {r.CalinskiHarabasz.ToString("G6", CultureInfo.InvariantCulture)}   (higher = better)");
             if (!double.IsNaN(r.Cost))
             {
                 string costName = r.Type == ClustererType.KMeans ? "WCSS (inertia)" : r.Type == ClustererType.KMedoids ? "Total distance" : "Total mismatches";
                 sb.AppendLine($"{costName}: {r.Cost.ToString("G6", CultureInfo.InvariantCulture)}");
             }
+            sb.Append(ClustPurityText(r));
             sb.AppendLine();
             sb.AppendLine("Cluster sizes:");
             for (int c = 0; c < r.ClusterSizes.Length; c++) sb.AppendLine($"  Cluster {c}: {r.ClusterSizes[c]}");
@@ -129,6 +149,10 @@ namespace ArchiAI.Views
                     sb.AppendLine($"  Cluster {c}: " + string.Join(", ", r.CategoryColumns.Select((col, j) => $"{col}={r.Modes[c][j]}")));
             }
             TxtClustResults.Text = sb.ToString();
+
+            // Rows coloured by cluster, per-cluster summary, and (K-Modes) the category profile instead of the scatter.
+            ShowClusterRows();
+            if (r.Modes != null) { ClustScatter.Series = Array.Empty<ISeries>(); return; }
 
             // scatter: one series per cluster (+ noise), positioned by PC1/PC2
             var series = new List<ISeries>();
