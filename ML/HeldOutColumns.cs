@@ -17,7 +17,23 @@ namespace ArchiAI.ML
         public string LastRemovedByUser => _columns.LastOrDefault(c => c.ByUser).Name;
         public bool Contains(string name) => _columns.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
-        public void Clear() => _columns.Clear();
+        // Row number in the imported file (1 = first data line) of each data line of the current prepared
+        // file, so rows can be traced back after rows were removed. Null until StartOriginalRows.
+        private int[] _origin;
+
+        public void Clear() { _columns.Clear(); _origin = null; }
+
+        public void StartOriginalRows(int lineCount) => _origin = Enumerable.Range(1, lineCount).ToArray();
+
+        // Original file row numbers aligned with ds.Rows / ds.RawRows (0 where unknown); null when not tracked.
+        public int[] OriginalRowsForRows(MLDataset ds) => PickOrigin(ds?.RowLine, ds?.RowCount ?? 0);
+        public int[] OriginalRowsForRawRows(MLDataset ds) => PickOrigin(ds?.RawLine, ds?.RawRows?.Length ?? 0);
+
+        private int[] PickOrigin(int[] lines, int n)
+        {
+            if (_origin == null || lines == null || lines.Length != n) return null;
+            return lines.Select(l => l >= 0 && l < _origin.Length ? _origin[l] : 0).ToArray();
+        }
 
         // `valuesPerLine[i]` belongs to data line i of the current prepared file. A column with the
         // same name replaces the older one and moves to the end (most recent). `removedByUser` is
@@ -35,6 +51,8 @@ namespace ArchiAI.ML
         public void Remap(int[] newToOld)
         {
             if (newToOld == null) return;
+            if (_origin != null)
+                _origin = newToOld.Select(o => o >= 0 && o < _origin.Length ? _origin[o] : 0).ToArray();
             for (int c = 0; c < _columns.Count; c++)
             {
                 var old = _columns[c].Values;

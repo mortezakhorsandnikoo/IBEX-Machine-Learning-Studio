@@ -63,6 +63,13 @@ internal static partial class Smoke
         var purity = Field<PurityResult>(view, "_clustPurity");
         Assert(purity.Scored == 59 && purity.Purity == 1.0, $"Kept-aside labels follow the rows through Remove rows and Normalize (purity {purity.Purity})");
         Assert(Find<TextBox>(view, "TxtClustResults").Text.Contains("Purity vs \"species\""), "Results text shows purity");
+        var rowsView = (System.Data.DataView)Find<DataGrid>(view, "ClustRowsGrid").ItemsSource;
+        var fileRows = rowsView.Cast<System.Data.DataRowView>().Select(v => (int)v["Row in file"]).ToList();
+        Assert(Find<Border>(view, "ClustRowsBorder").Visibility == Visibility.Visible && rowsView.Count == 59 &&
+               !fileRows.Contains(11) && fileRows.Contains(60), "Rows by cluster lists every clustered row with its file row number");
+        Assert(rowsView.Cast<System.Data.DataRowView>().GroupBy(v => (string)v["Cluster"]).All(g => g.Select(v => (string)v["species (kept aside)"]).Distinct().Count() == 1),
+            "Each cluster's rows share one kept-aside species");
+        Assert(((System.Data.DataView)Find<DataGrid>(view, "ClustSummaryGrid").ItemsSource).Count == 3, "Cluster summary has one row per cluster");
         var run = MLRunHistory.Runs.Last();
         Assert(run.Task == "Clustering" && run.Clusters == 3 && run.Target == "species" && run.Purity == 1.0 &&
                Math.Abs(run.ARI - 1) < 1e-9 && Math.Abs(run.NMI - 1) < 1e-9 && run.DaviesBouldin > 0 && run.CalinskiHarabasz > 0,

@@ -1397,10 +1397,70 @@
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
-                        <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
+                        <Border x:Name="ClustScatterBorder" Background="#FFFFFF" CornerRadius="8" Padding="10">
                             <StackPanel>
                                 <TextBlock Text="Clusters (PC1 vs PC2)" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="ClustScatter" Height="460"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- K-Modes: categories are not numbers, so a category profile replaces the PC1/PC2 scatter -->
+                        <Border x:Name="ClustProfileBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Cluster profile · how often each category occurs in each cluster" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock Text="K-Modes compares categories, not numbers, so there is no numeric map of the rows. Pick a column to see its categories per cluster (bar colours match the table below)." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                <ComboBox x:Name="CmbClustProfileColumn" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="5,0,5,6" HorizontalAlignment="Left" MinWidth="220" SelectionChanged="ClustProfileColumn_Changed"/>
+                                <lvc:CartesianChart x:Name="ClustProfileChart" Height="380"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- Every row with its cluster, coloured like the chart -->
+                        <Border x:Name="ClustRowsBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,10,0,0" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Rows by cluster" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock x:Name="TxtClustRowsInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                <StackPanel Orientation="Horizontal" Margin="5,0,0,6">
+                                    <TextBlock Text="Show" Foreground="#172B45" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <ComboBox x:Name="CmbClustRowsFilter" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" MinWidth="200" SelectionChanged="ClustRowsFilter_Changed"/>
+                                </StackPanel>
+                                <DataGrid x:Name="ClustRowsGrid" Background="#FFFFFF" Foreground="#172B45" RowBackground="#FFFFFF"
+                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
+                                  BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True" CanUserSortColumns="True"
+                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" Height="380"
+                                  EnableRowVirtualization="True" LoadingRow="ClustRowsGrid_LoadingRow">
+                                    <DataGrid.ColumnHeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader">
+                                            <Setter Property="Background" Value="#E2E7EF"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
+                                            <Setter Property="Padding" Value="8,4"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="FontSize" Value="11"/>
+                                            <Setter Property="BorderBrush" Value="#F4F6FA"/>
+                                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                        </Style>
+                                    </DataGrid.ColumnHeaderStyle>
+                                </DataGrid>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="ClustSummaryBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,10,0,0" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Cluster summary" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock x:Name="TxtClustSummaryInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                <DataGrid x:Name="ClustSummaryGrid" Background="#FFFFFF" Foreground="#172B45" RowBackground="#FFFFFF"
+                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
+                                  BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True"
+                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" MaxHeight="320"
+                                  LoadingRow="ClustRowsGrid_LoadingRow">
+                                    <DataGrid.ColumnHeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader">
+                                            <Setter Property="Background" Value="#E2E7EF"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
+                                            <Setter Property="Padding" Value="8,4"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="FontSize" Value="11"/>
+                                            <Setter Property="BorderBrush" Value="#F4F6FA"/>
+                                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                        </Style>
+                                    </DataGrid.ColumnHeaderStyle>
+                                </DataGrid>
                             </StackPanel>
                         </Border>
                     </StackPanel>

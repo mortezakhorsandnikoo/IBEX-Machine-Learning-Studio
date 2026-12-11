@@ -53,7 +53,7 @@ namespace ArchiAI.Views
                 return;
             }
             ClustKScoresPanel.Visibility = Visibility.Visible;
-            ClustSilhouetteChart = FreshChart(ClustSilhouetteChart);
+            ClustSilhouetteChart = FreshChart(ClustSilhouetteChart, true);
             int chosen = CurrentClustK();
 
             var sil = _kScores.Where(s => !double.IsNaN(s.Silhouette)).Select(s => (s.K, s.Silhouette)).ToArray();
@@ -81,7 +81,7 @@ namespace ArchiAI.Views
             var pur = _kScores.Select(s => (s.K, ClusterPurity.Compute(s.Labels, truth, name))).Where(p => p.Item2.Scored > 0)
                               .Select(p => (p.K, p.Item2.Purity)).ToArray();
             ClustPurityBorder.Visibility = pur.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            ClustPurityChart = FreshChart(ClustPurityChart);
+            ClustPurityChart = FreshChart(ClustPurityChart, true);
             DrawKLine(ClustPurityChart, pur, chosen, "Purity", ChartTheme.Accent);
             TxtPurityChartTitle.Text = $"Purity by k · vs \"{name}\"";
             TxtPurityInfo.Text = "Share of rows in their cluster's most common class (0..1). It keeps rising with k, so look for where it levels off.";
@@ -89,14 +89,14 @@ namespace ArchiAI.Views
 
         // A new chart control in the same place: a LiveCharts chart that was first laid out inside a
         // collapsed panel can stay blank, while a chart created in the visible tree always draws.
-        private CartesianChart FreshChart(CartesianChart old)
+        private CartesianChart FreshChart(CartesianChart old, bool clickPicksK)
         {
             if (old?.Parent is not System.Windows.Controls.Panel parent) return old;
             int index = parent.Children.IndexOf(old);
             old.DataPointerDown -= KScoreChart_DataPointerDown;
             parent.Children.RemoveAt(index);
             var chart = new CartesianChart { Height = old.Height };
-            chart.DataPointerDown += KScoreChart_DataPointerDown;
+            if (clickPicksK) chart.DataPointerDown += KScoreChart_DataPointerDown;
             parent.Children.Insert(index, chart);
             return chart;
         }

@@ -91,6 +91,7 @@ namespace ArchiAI.Views
                 var pipeline = type == ClustererType.KModes ? null : CapturePredictionRecipe(-1);
                 // Values kept aside in Preprocessing (never clustered), for purity.
                 var truth = CaptureClustTruth(trainingData, type == ClustererType.KModes);
+                CaptureClustRows(trainingData, type == ClustererType.KModes);
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 var result = await Task.Run(() =>
                 {
@@ -148,6 +149,10 @@ namespace ArchiAI.Views
                     sb.AppendLine($"  Cluster {c}: " + string.Join(", ", r.CategoryColumns.Select((col, j) => $"{col}={r.Modes[c][j]}")));
             }
             TxtClustResults.Text = sb.ToString();
+
+            // Rows coloured by cluster, per-cluster summary, and (K-Modes) the category profile instead of the scatter.
+            ShowClusterRows();
+            if (r.Modes != null) { ClustScatter.Series = Array.Empty<ISeries>(); return; }
 
             // scatter: one series per cluster (+ noise), positioned by PC1/PC2
             var series = new List<ISeries>();

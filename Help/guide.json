@@ -1759,6 +1759,10 @@
       },
       {
         "Kind": "paragraph",
+        "Text": "After a run, Rows by cluster lists every clustered row with its cluster, tinted with the cluster's chart colour: Row in file is the row number in the imported file (it follows the rows through removed rows), the kept-aside columns appear next to it, and the values are those of the prepared data. Pick a cluster under Show to see only its rows, or click a header to sort. Cluster summary gives each cluster's size and share, the most common kept-aside label when one is chosen, the medoid's file row for K-Medoids, and the mean of each numeric column (or, for K-Modes, the most common category). Save tables (CSV) exports both tables."
+      },
+      {
+        "Kind": "paragraph",
         "Text": "Under the elbow chart (K-Means, K-Medoids, K-Modes) or the dendrogram (Hierarchical), two charts sit side by side: Silhouette by k and Purity by k. They use the same runs as the elbow curve, or the tree cut at k = 1 to 10, so no extra clustering is needed. Pick the k where silhouette is high; purity is drawn only when a label column is kept aside and chosen under Compare with true labels (purity). Purity keeps rising with k, so look for where it levels off rather than for its maximum. Click a point on either chart to choose k. With more than 2000 rows, silhouette in these charts is computed on a fixed random sample of 2000 rows. Save charts / images exports both charts, and Save tables (CSV) adds a scores_by_k table."
       },
       {
@@ -1894,7 +1898,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "The results list the mode of every cluster. Assign takes one value per selected column and returns the cluster with the fewest mismatching columns. Silhouette uses the same mismatch count, and the scatter is a PCA projection of the one-hot (indicator) encoding, for display only."
+        "Text": "The results list the mode of every cluster. Assign takes one value per selected column and returns the cluster with the fewest mismatching columns. Silhouette uses the same mismatch count. Because categories are not numbers, K-Modes shows no PC1/PC2 scatter: a Cluster profile chart shows, for the column you pick, how many rows of each category fall in each cluster, and the Cluster summary lists each cluster's most common category per column with its share."
       },
       {
         "Kind": "note",

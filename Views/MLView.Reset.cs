@@ -64,6 +64,7 @@ namespace ArchiAI.Views
                     TxtClustResults.Text = ClustPredictResult.Text = "";
                     ClustProgress.Visibility = Visibility.Collapsed; BtnClustRun.IsEnabled = true;
                     ClearClusterDiagnostics();
+                    HideClusterRows(); _clustRunData = null; _clustRunOrigin = null;
                     break;
                 case 5:
                     MLRunHistory.Clear(); TxtCompareInfo.Text = "";

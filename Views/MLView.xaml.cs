@@ -123,6 +123,7 @@ namespace ArchiAI.Views
 
                 // Load new data
                 _dataset = loaded;
+                _heldOut.StartOriginalRows(loaded.DataLineCount);
                 _loadedCsvPath = path;
                 TxtFileName.Text = System.IO.Path.GetFileName(path);
 
