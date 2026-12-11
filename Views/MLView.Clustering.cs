@@ -21,7 +21,7 @@ namespace ArchiAI.Views
         private ClusterResult _clustResult;
         private readonly List<TextBox> _clustPredictBoxes = new();
         private static readonly string[] ClustPalette =
-            ChartTheme.CategoricalHex;
+            ChartTheme.ClusterHex;
 
         private void ClustPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
