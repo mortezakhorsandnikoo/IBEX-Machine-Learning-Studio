@@ -1513,6 +1513,15 @@ namespace ArchiAI.Views
                 TxtPcaReport.Text = sb.ToString();
                 PcaBorder.Visibility = Visibility.Visible;
 
+                // LiveCharts must measure a visible surface before accepting its first series;
+                // otherwise the charts stay blank until the page is left and re-entered.
+                PcaScreeBorder.Visibility = Visibility.Visible;
+                PcaCumBorder.Visibility = Visibility.Visible;
+                if (result.ComponentsKept >= 2) PcaScatterBorder.Visibility = Visibility.Visible;
+                UpdateLayout();
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                if (resetVersion != _pageResetVersions[1] || !ReferenceEquals(sourceData, _dataset)) return;
+
                 // Scree plot
                 var evrPercent = result.ExplainedVarianceRatio.Select(v => v * 100).ToList();
                 var pcLabels = Enumerable.Range(1, evrPercent.Count).Select(i => $"PC{i}").ToList();
@@ -1642,6 +1651,9 @@ namespace ArchiAI.Views
                     };
                     PcaScatterBorder.Visibility = Visibility.Visible;
                 }
+
+                foreach (var chart in new[] { ScreeChart, CumVarChart, PcaScatterChart })
+                    chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
 
                 // Apply PCA output to the dataset: PC1..PCk (+ target if last column is target)
                 int k = result.ComponentsKept;
