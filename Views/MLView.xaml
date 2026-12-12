@@ -1049,7 +1049,46 @@
                                     <TextBlock Text="Neighbors (k)" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="TxtClsK" Text="5" FontSize="13"
                                              Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                             BorderBrush="#E2E7EF" Margin="0,3,0,10"/>
+                                             BorderBrush="#E2E7EF" Margin="0,3,0,6"/>
+                                    <CheckBox x:Name="ChkClsKnnAutoK" Content="Find the best k automatically" IsChecked="False"
+                                              Checked="ClsKnnAutoK_Changed" Unchecked="ClsKnnAutoK_Changed"
+                                              Foreground="#172B45" FontSize="13" Margin="0,2,0,6"/>
+                                    <StackPanel x:Name="ClsKnnAutoPanel" Visibility="Collapsed" Margin="14,0,0,8">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="k from" Foreground="#172B45" FontSize="13"/>
+                                                <TextBox x:Name="TxtClsKMin" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="k to" Foreground="#172B45" FontSize="13"/>
+                                                <TextBox x:Name="TxtClsKMax" Text="30" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Text="Step" Foreground="#172B45" FontSize="13"/>
+                                                <TextBox x:Name="TxtClsKStep" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Choose best by" Foreground="#172B45" FontSize="13"/>
+                                        <ComboBox x:Name="CmbClsKCriterion" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,6">
+                                            <ComboBoxItem Content="Validation accuracy (highest)"/>
+                                            <ComboBoxItem Content="Validation macro-F1 (highest)"/>
+                                        </ComboBox>
+                                        <TextBlock Foreground="#64748B" FontSize="11" TextWrapping="Wrap"
+                                                   Text="Each k is trained on the train rows and scored on the validation rows (Validation method below: Holdout % or K-fold). Weight mode and distance metric stay as set. The best k is written into the Neighbors (k) box, the final model is trained with it and the test set is used once, for that model. Ties go to the smaller k. k above the number of training rows is skipped."/>
+                                        <TextBlock x:Name="ClsKnnAutoWarning" Foreground="#C62828" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"
+                                                   Text="Validation is None: choose Holdout % or K-fold to search for k."/>
+                                        <StackPanel x:Name="ClsKSearchRunning" Visibility="Collapsed" Margin="0,4,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <ProgressBar x:Name="ClsKSearchBar" Height="6" Minimum="0" Maximum="100" Background="#F1F5F9" Foreground="#22345A" VerticalAlignment="Center"/>
+                                                <Button x:Name="BtnClsKSearchCancel" Grid.Column="1" Content="Cancel" Margin="8,0,0,0" Padding="10,3" FontSize="12" Cursor="Hand" Click="ClsKSearchCancel_Click"/>
+                                            </Grid>
+                                            <TextBlock x:Name="ClsKSearchStatus" Foreground="#64748B" FontSize="11" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
                                     <TextBlock Text="Weight mode" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClsKnnWeights" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10">
                                         <ComboBoxItem Content="Uniform" ToolTip="Each of the k nearest neighbors has one equal vote (scikit-learn weights='uniform')."/>
@@ -1184,6 +1223,7 @@
                 <!-- RIGHT: confusion matrix + per-class chart -->
                 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
+                        <local:TuningCard x:Name="ClsKnnKCard" Title="Best k search (KNN)"/>
                         <local:TuningCard x:Name="ClsTuneCard"/>
                         <local:CrossValidationTable x:Name="ClsCvTable"/>
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,10">

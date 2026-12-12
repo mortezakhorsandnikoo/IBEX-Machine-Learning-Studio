@@ -56,7 +56,7 @@ namespace ArchiAI.Views
                     _clsResult = null; _clsCv = null;
                     _clsPredictBoxes.Clear(); ClsPredictInputs.Children.Clear();
                     TxtClsResults.Text = ClsPredictResult.Text = ""; ClsCvTable.Show(null);
-                    ClsTune.CancelRun(); ShowTuning(ClsTuneCard, null);
+                    ClsTune.CancelRun(); ShowTuning(ClsTuneCard, null); ClearKnnKSearch();
                     break;
                 case 4:
                     _clustResult = null; _clustPipeline = null;

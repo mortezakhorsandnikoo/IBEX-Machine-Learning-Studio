@@ -219,6 +219,18 @@ namespace ArchiAI.ML
     {
         private static readonly double[] Lambdas = { 0.0001, 0.001, 0.01, 0.1, 1 };
 
+        // KNN "Find the best k": kMin, kMin + step, ... up to kMax (at most MaxKValues values);
+        // k above maxNeighbors (training rows per fold) is dropped.
+        public const int MaxKValues = 200;
+        public static List<TuneConfig> KnnK(int kMin, int kMax, int step, int maxNeighbors)
+        {
+            kMin = Math.Max(1, kMin); step = Math.Max(1, step);
+            kMax = Math.Min(Math.Max(kMin, kMax), Math.Max(1, maxNeighbors));
+            var ks = new List<double>();
+            for (int k = kMin; k <= kMax && ks.Count < MaxKValues; k += step) ks.Add(k);
+            return HyperparameterTuner.Grid(new TuneAxis("K", "k", ks.ToArray(), HyperparameterTuner.Int));
+        }
+
         // Classification. maxNeighbors = training rows per fold (K above that is dropped).
         public static List<TuneConfig> Classification(ClassifierType t, int maxNeighbors)
         {

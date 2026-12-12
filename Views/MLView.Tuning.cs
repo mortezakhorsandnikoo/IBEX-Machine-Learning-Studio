@@ -29,6 +29,7 @@ namespace ArchiAI.Views
             LinTune?.SetGrid(TuneGrids.Describe(TuneGrids.LinearLambda()) + " Needs L1 or L2 regularization.");
             UpdateAdvTuneGrid();
             UpdateClsTuneGrid();
+            InitKnnKSearch();
             if (ChkAdvStandardize != null)
             {
                 ChkAdvStandardize.Checked += (_, __) => UpdateAdvTauHint();
@@ -114,22 +115,26 @@ namespace ArchiAI.Views
 
         // Train (light steel) and validation (navy) lines over the combination number,
         // the chosen combination as a brick marker and a dashed brick vertical line.
-        private static ISeries[] TuneSeries(List<TuneScore> ok, Func<TuneScore, double> train, Func<TuneScore, double> val, int best)
+        // x: position on the x axis (default: the combination number; the k search uses k itself).
+        private static ISeries[] TuneSeries(List<TuneScore> ok, Func<TuneScore, double> train, Func<TuneScore, double> val, int best,
+            Func<TuneScore, double> x = null, string bestName = null)
         {
+            x ??= s => s.Index;
             ObservablePoint[] Pts(Func<TuneScore, double> f) =>
-                ok.Where(s => double.IsFinite(f(s))).Select(s => new ObservablePoint(s.Index, f(s))).ToArray();
+                ok.Where(s => double.IsFinite(f(s))).Select(s => new ObservablePoint(x(s), f(s))).ToArray();
             var trainPts = Pts(train);
             var valPts = Pts(val);
             var all = trainPts.Concat(valPts).Select(p => p.Y ?? 0).ToArray();
             double lo = all.Length > 0 ? all.Min() : 0, hi = all.Length > 0 ? all.Max() : 1;
             if (hi - lo < 1e-12) { lo -= 0.5; hi += 0.5; }
             var bestRow = ok.FirstOrDefault(s => s.Index == best);
+            double bx = bestRow != null ? x(bestRow) : best;
             var series = new List<ISeries>
             {
                 new LineSeries<ObservablePoint>
                 {
-                    Values = new[] { new ObservablePoint(best, lo), new ObservablePoint(best, hi) },
-                    Name = $"Chosen (#{best})",
+                    Values = new[] { new ObservablePoint(bx, lo), new ObservablePoint(bx, hi) },
+                    Name = bestName ?? $"Chosen (#{best})",
                     Stroke = new SolidColorPaint(ChartTheme.Accent.WithAlpha(150), 1.5f) { PathEffect = new DashEffect(new float[] { 5, 4 }) },
                     Fill = null, GeometrySize = 0, LineSmoothness = 0
                 },
@@ -151,7 +156,7 @@ namespace ArchiAI.Views
             if (bestRow != null && double.IsFinite(val(bestRow)))
                 series.Add(new ScatterSeries<ObservablePoint>
                 {
-                    Values = new[] { new ObservablePoint(best, val(bestRow)) }, Name = "Best",
+                    Values = new[] { new ObservablePoint(bx, val(bestRow)) }, Name = "Best",
                     Fill = new SolidColorPaint(ChartTheme.Accent), Stroke = new SolidColorPaint(SKColors.White, 2),
                     GeometrySize = 15
                 });

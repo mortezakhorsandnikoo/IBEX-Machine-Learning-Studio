@@ -63,7 +63,7 @@ namespace ArchiAI.Views
         private async void ClsTrain_Click(object sender, RoutedEventArgs e)
         {
             if (_dataset == null) { TxtClsResults.Text = "Load data first!"; return; }
-            if (ClsTune.IsRunning) return;
+            if (ClsTune.IsRunning || _clsKCts != null) return;
             // ensure target combo is populated
             if (!CmbClsTarget.Items.Cast<string>().SequenceEqual(_dataset.Headers))
             {
@@ -116,6 +116,11 @@ namespace ArchiAI.Views
             int resetVersion = _pageResetVersions[3];
             var trainingData = _dataset;
 
+            if (ClsKnnAutoKOn && ClsTune.IsOn)
+            {
+                TxtClsResults.Text = "Use either \"Find the best k automatically\" or \"Tune hyperparameters automatically\" (tuning already tries k), not both.";
+                return;
+            }
             // Automatic tuning: grid scored on validation rows only; the best values go into the boxes and are trained below.
             TuneResult tune = null;
             if (ClsTune.IsOn)
@@ -135,6 +140,31 @@ namespace ArchiAI.Views
                 ClsWriteTuned(engine, tune.Best.Config);
             }
             ShowTuning(ClsTuneCard, tune);
+
+            // KNN "Find the best k": every k in the range is scored on validation rows only;
+            // the best k goes into the Neighbors (k) box and the final model below is trained with it.
+            TuneResult kSearch = null;
+            if (ClsKnnAutoKOn)
+            {
+                if (!useCv && !clsRatios.HasValidation) { TxtClsResults.Text = "Finding the best k needs validation rows: set Validation to Holdout % or K-fold (the test set is never used to choose k)."; return; }
+                int kMin = ParseInt(TxtClsKMin?.Text, 1, 1, 100000);
+                int kMax = ParseInt(TxtClsKMax?.Text, 30, 1, 100000);
+                int kStep = ParseInt(TxtClsKStep?.Text, 1, 1, 100000);
+                if (kMax < kMin) { TxtClsResults.Text = "k to must be at least k from."; return; }
+                TxtClsResults.Text = "Searching for the best k...";
+                var ct = BeginKSearch();
+                var progress = new Progress<int>(ReportKSearch);
+                bool byF1 = CmbClsKCriterion?.SelectedIndex == 1;
+                var names = featureNames.ToArray();
+                try { kSearch = await Task.Run(() => engine.SearchK(trainingData, targetCol, names, kMin, kMax, kStep, useCv, folds, byF1, progress, ct)); }
+                catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "k search cancelled. Nothing was trained."; return; }
+                catch (Exception ex) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Finding the best k failed:\n" + ex.Message; return; }
+                finally { EndKSearch(); }
+                if (resetVersion != _pageResetVersions[3]) return;
+                engine.Apply(kSearch.Best.Config);
+                TxtClsK.Text = engine.Neighbors.ToString(CultureInfo.InvariantCulture);
+            }
+            ShowKnnKSearch(kSearch);
             TxtClsResults.Text = "Training...";
             try
             {
@@ -168,7 +198,8 @@ namespace ArchiAI.Views
                         _clsResult.TrainAccuracy, _clsCv?.MeanAccuracy ?? _clsResult.ValAccuracy, _clsResult.TestAccuracy,
                         _clsResult.TrainMacroF1, _clsCv?.MeanF1 ?? _clsResult.ValMacroF1, _clsResult.MacroF1, clock.Elapsed,
                         engine.Settings(engine.Ratios, useCv ? folds : null)
-                            .Append(new KeyValuePair<string, string>("Tuned automatically", TunedText(tune))).ToList());
+                            .Append(new KeyValuePair<string, string>("Tuned automatically", TunedText(tune)))
+                            .Append(new KeyValuePair<string, string>("Best k search", KSearchText(kSearch))).ToList());
                 }
                 catch { }
             }

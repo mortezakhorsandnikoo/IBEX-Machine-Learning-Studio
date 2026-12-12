@@ -138,10 +138,14 @@ namespace ArchiAI.Views
         public TextBlock Caption { get; }
         public TextBlock TitleA { get; }
         public TextBlock TitleB { get; }
+        public TextBlock SubtitleA { get; }
         public CartesianChart ChartA { get; }
         public CartesianChart ChartB { get; }
         public DataGrid Grid { get; }
         public TuneResult Result { get; set; }
+        private readonly TextBlock titleText;
+        // Card heading (default "Hyperparameter tuning").
+        public string Title { get => titleText.Text; set => titleText.Text = value; }
 
         public TuningCard()
         {
@@ -151,10 +155,12 @@ namespace ArchiAI.Views
             Background = Brushes.White; CornerRadius = new CornerRadius(10);
             Padding = new Thickness(16); Margin = new Thickness(4, 0, 4, 10);
             var panel = new StackPanel(); Child = panel;
-            panel.Children.Add(new TextBlock { Text = "Hyperparameter tuning", Foreground = ink, FontSize = 16, FontWeight = FontWeights.SemiBold });
+            titleText = new TextBlock { Text = "Hyperparameter tuning", Foreground = ink, FontSize = 16, FontWeight = FontWeights.SemiBold };
+            panel.Children.Add(titleText);
             Caption = new TextBlock { Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) };
             panel.Children.Add(Caption);
 
+            TextBlock firstSub = null;
             var charts = new System.Windows.Controls.Grid();
             charts.ColumnDefinitions.Add(new ColumnDefinition());
             charts.ColumnDefinitions.Add(new ColumnDefinition());
@@ -163,7 +169,9 @@ namespace ArchiAI.Views
                 var sp = new StackPanel { Margin = c == 0 ? new Thickness(0, 0, 8, 0) : new Thickness(8, 0, 0, 0) };
                 title = new TextBlock { Foreground = ink, FontSize = 14, FontWeight = FontWeights.SemiBold };
                 sp.Children.Add(title);
-                sp.Children.Add(new TextBlock { Text = sub, Foreground = muted, FontSize = 11, Margin = new Thickness(0, 4, 0, 8), TextWrapping = TextWrapping.Wrap });
+                var subText = new TextBlock { Text = sub, Foreground = muted, FontSize = 11, Margin = new Thickness(0, 4, 0, 8), TextWrapping = TextWrapping.Wrap };
+                sp.Children.Add(subText);
+                if (c == 0) firstSub = subText;
                 chart = new CartesianChart { Height = 240 };
                 sp.Children.Add(chart);
                 System.Windows.Controls.Grid.SetColumn(sp, c);
@@ -171,7 +179,7 @@ namespace ArchiAI.Views
             }
             charts.Children.Add(Col(0, out var ta, out var ca, "Train vs validation per combination (# in the table) · brick marker: chosen"));
             charts.Children.Add(Col(1, out var tb, out var cb, "A wide train–validation gap means overfitting"));
-            TitleA = ta; TitleB = tb; ChartA = ca; ChartB = cb;
+            TitleA = ta; TitleB = tb; ChartA = ca; ChartB = cb; SubtitleA = firstSub;
             panel.Children.Add(charts);
 
             Grid = new DataGrid
