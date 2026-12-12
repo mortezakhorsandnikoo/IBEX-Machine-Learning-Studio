@@ -1540,45 +1540,73 @@ namespace ArchiAI.Views
                 };
                 PcaScreeBorder.Visibility = Visibility.Visible;
 
-                // Cumulative variance
-                var cumPts = result.CumulativeVariance
-                    .Select((v, i) => new ObservablePoint(i + 1, v * 100)).ToList();
+                // Cumulative variance: individual variance bars under a step line that climbs
+                // between components (like matplotlib's step(where="mid")).
+                int nPc = result.CumulativeVariance.Length;
+                var cumPct = result.CumulativeVariance.Select(v => v * 100).ToArray();
+                var indivPts = evrPercent.Select((v, i) => new ObservablePoint(i + 1, v)).ToList();
+                var stepPts = new List<ObservablePoint>();
+                for (int i = 0; i < nPc; i++)
+                {
+                    double left = i == 0 ? 1 : i + 0.5;
+                    double right = i == nPc - 1 ? nPc : i + 1.5;
+                    stepPts.Add(new ObservablePoint(left, cumPct[i]));
+                    stepPts.Add(new ObservablePoint(right, cumPct[i]));
+                }
 
                 // Threshold line
                 double thresh = mode == 0 ? value * 100 : result.VarianceRetained;
                 var threshLine = new List<ObservablePoint>
         {
-            new ObservablePoint(1, thresh),
-            new ObservablePoint(result.CumulativeVariance.Length, thresh)
+            new ObservablePoint(0.5, thresh),
+            new ObservablePoint(nPc + 0.5, thresh)
         };
 
                 CumVarChart.Series = new ISeries[]
                 {
-            new LineSeries<ObservablePoint>
+            new ColumnSeries<ObservablePoint>
             {
-                Values = cumPts, Fill = null,
-                Stroke = new SolidColorPaint(ChartTheme.Navy, 2),
-                GeometrySize = 6,
-                GeometryFill = new SolidColorPaint(ChartTheme.Navy),
-                LineSmoothness = 0
+                Name = "Individual explained variance",
+                Values = indivPts,
+                Fill = new SolidColorPaint(ChartTheme.Steel),
+                Stroke = null, MaxBarWidth = 30,
+                YToolTipLabelFormatter = p =>
+                {
+                    int k = (int)Math.Round(p.Coordinate.SecondaryValue) - 1;
+                    double cum = k >= 0 && k < nPc ? cumPct[k] : double.NaN;
+                    return $"PC{k + 1}: {p.Coordinate.PrimaryValue:F2}%  (cumulative {cum:F2}%)";
+                }
             },
             new LineSeries<ObservablePoint>
             {
+                Name = "Cumulative explained variance",
+                Values = stepPts, Fill = null,
+                Stroke = new SolidColorPaint(ChartTheme.Navy, 2),
+                GeometrySize = 0, LineSmoothness = 0,
+                IsHoverable = false
+            },
+            new LineSeries<ObservablePoint>
+            {
+                Name = "Threshold",
                 Values = threshLine, Fill = null,
                 Stroke = new SolidColorPaint(ChartTheme.Accent, 1.5f)
                 { PathEffect = new LiveChartsCore.SkiaSharpView.Painting.Effects.DashEffect(new float[] { 6, 4 }) },
-                GeometrySize = 0, LineSmoothness = 0
+                GeometrySize = 0, LineSmoothness = 0,
+                IsHoverable = false
             }
                 };
+                CumVarChart.LegendPosition = LiveChartsCore.Measure.LegendPosition.Top;
                 CumVarChart.XAxes = new Axis[]
                 {
-            new Axis { Name = "Component",
+            new Axis { Name = "Principal component",
                 NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
+                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10,
+                MinLimit = 0.5, MaxLimit = nPc + 0.5, MinStep = 1, ForceStepToMin = true,
+                Labeler = v => Math.Abs(v - Math.Round(v)) < 1e-6 && v >= 1 && v <= nPc ? $"{v:0}" : "" }
                 };
                 CumVarChart.YAxes = new Axis[]
                 {
-            new Axis { Name = "Cumulative Variance %",
+            new Axis { Name = "Explained variance %",
                 NamePaint = new SolidColorPaint(SKColors.Gray),
                 LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10,
                 MinLimit = 0, MaxLimit = 105 }
