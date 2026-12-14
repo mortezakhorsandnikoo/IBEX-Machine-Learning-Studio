@@ -302,15 +302,6 @@
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
-                        <!-- SCALING, ANOMALIES, PCA (moved into the model pages) -->
-                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text=" Scaling, anomalies and PCA" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock Text="Feature scaling, anomaly removal and PCA are chosen on each model page. There they are fitted on the training rows only and applied unchanged to the validation and test rows, so no test information leaks into the model. Doing them here, on the whole file, would use the test rows too."
-                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
                         <!-- Status -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15">
                             <TextBlock x:Name="TxtPrepStatus" Foreground="#22345A" FontSize="12"
