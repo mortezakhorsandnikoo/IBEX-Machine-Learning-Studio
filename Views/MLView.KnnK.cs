@@ -45,7 +45,8 @@ namespace ArchiAI.Views
             var r = ClsKRange();
             int n = TuneGrids.KnnK(r.From, r.To, r.Step, int.MaxValue).Count;
             return $"{n} values of k: {r.From} to {r.To}, step {r.Step}. Weight mode, metric and algorithm keep the values chosen above; " +
-                   "k larger than the training rows is skipped. The card plots accuracy and macro-F1 against k for train and validation rows.";
+                   "k larger than the training rows is skipped. The card plots accuracy and macro-F1 against k for train and validation rows. " +
+                   "When several k score the same, the larger k wins; with few rows, K-fold gives fewer ties than Holdout.";
         }
 
         // A tuning result whose only setting is k: k itself on the x axis instead of the combination number.
@@ -59,7 +60,7 @@ namespace ArchiAI.Views
             card.Caption.Text =
                 $"KNN, k from {KOf(r.Scores[0])} to {KOf(r.Scores[^1])} ({r.Scores.Count} values): each k was {TuneHowText(r)}. " +
                 (r.TestRows > 0 ? $"The {r.TestRows} test rows were not used here; they score only the final model. " : "No test share is set, so the final model has no test score. ") +
-                $"Best k = {bestK}, by {m.CriterionText} (ties go to the smaller k). It was written into the Neighbors (k) box and used for the final model. " +
+                $"Best k = {bestK}, by {m.CriterionText}; ties go to the better validation {(m.UseB ? m.A : m.B)}, then to the larger (smoother) k. It was written into the Neighbors (k) box and used for the final model. " +
                 "Small k: training far above validation (overfitting); very large k: both fall (underfitting).";
             var table = TuneTable(r);
             table.Columns.Remove("#");
@@ -72,8 +73,6 @@ namespace ArchiAI.Views
             card.ChartA.Series = TuneSeries(ok, s => s.TrainA, s => s.ValA, r.BestIndex, s => KOf(s), bestName);
             card.ChartB.Series = TuneSeries(ok, s => s.TrainB, s => s.ValB, r.BestIndex, s => KOf(s), bestName);
             card.ChartA.XAxes = KAxis(r); card.ChartB.XAxes = KAxis(r);
-            foreach (var chart in new[] { card.ChartA, card.ChartB })
-                chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
         }
 
         private static int KOf(TuneScore s) => s == null ? 0 : (int)Math.Round(s.Config["K"]);

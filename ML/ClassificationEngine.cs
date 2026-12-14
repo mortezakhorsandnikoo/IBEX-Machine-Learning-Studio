@@ -262,8 +262,23 @@ namespace ArchiAI.ML
                     var r = e.BuildResult(X, yIdx, classes, means, stds, tr, va, featureNames);
                     return new TuneFoldScore(r.TrainAccuracy, r.TestAccuracy, r.TrainMacroF1, r.MacroF1);
                 }, progress, cancel);
+            if (kOnly != null) PreferSmootherK(result, byMacroF1);
             result.Algorithm = Type.ToString();
             return result;
+        }
+
+        // k alone: with few validation rows many k score exactly the same (often k = 1 ties with larger k).
+        // Among the best, take the better other metric, then the larger k (a smoother, less overfitted model).
+        private static void PreferSmootherK(TuneResult result, bool byMacroF1)
+        {
+            var m = result.Metrics;
+            var ok = result.Scores.Where(s => s.Ok && double.IsFinite(HyperparameterTuner.Selected(s, m))).ToList();
+            if (ok.Count == 0) return;
+            double top = ok.Max(s => HyperparameterTuner.Selected(s, m));
+            double Other(TuneScore s) { double v = byMacroF1 ? s.ValA : s.ValB; return double.IsFinite(v) ? v : double.NegativeInfinity; }
+            var best = ok.Where(s => Math.Abs(HyperparameterTuner.Selected(s, m) - top) <= 1e-9 * Math.Max(1, Math.Abs(top)))
+                .OrderByDescending(Other).ThenByDescending(s => s.Config["K"]).First();
+            result.BestIndex = best.Index;
         }
 
         // ---------------- core ----------------

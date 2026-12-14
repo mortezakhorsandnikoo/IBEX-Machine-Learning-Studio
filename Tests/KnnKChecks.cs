@@ -26,7 +26,7 @@ internal static partial class Smoke
         Assert(search.Scores.Count == 13 && !search.UsedKFold && search.ValidationRows == 30 && search.TestRows == 30, "k only: k = 1, 3, ..., 25 scored on the 30 validation rows");
         Assert(search.ParamLabels.Length == 1 && holdout.Neighbors == 5, "Only k is tuned and the engine's own k is unchanged");
         Assert(search.Scores.Where(s => s.Ok).All(s => s.ValA <= search.Best.ValA), "Best k has the highest validation accuracy");
-        Assert(search.Scores.Where(s => s.Ok && s.ValA == search.Best.ValA).All(s => s.Config["K"] >= search.Best.Config["K"]), "Ties go to the smaller k");
+        Assert(search.Scores.Where(s => s.Ok && s.ValA == search.Best.ValA && s.ValB == search.Best.ValB).All(s => s.Config["K"] <= search.Best.Config["K"]), "Ties go to the better macro-F1, then the larger k");
         var check = new ClassificationEngine { Type = ClassifierType.KNN, Ratios = new SplitRatios(0.6, 0.2, 0.2), Seed = 42 };
         check.Apply(search.Best.Config);
         Assert(Math.Abs(check.Run(ds, 2, names).ValAccuracy - search.Best.ValA) < 1e-9, "Best k's score equals a normal holdout run's validation accuracy");

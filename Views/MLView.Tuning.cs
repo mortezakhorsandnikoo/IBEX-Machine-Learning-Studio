@@ -68,6 +68,8 @@ namespace ArchiAI.Views
                 return;
             }
             card.Visibility = Visibility.Visible;
+            card.UpdateLayout();
+            card.FreshCharts();   // new chart controls now that the card is visible (charts laid out while collapsed stay blank)
             var m = r.Metrics;
             var best = r.Best;
             card.Caption.Text =
@@ -86,8 +88,6 @@ namespace ArchiAI.Views
             card.ChartA.XAxes = TuneAxis(r); card.ChartB.XAxes = TuneAxis(r);
             card.ChartA.YAxes = MakeAxes(m.A); card.ChartB.YAxes = MakeAxes(m.B);
             card.ChartA.LegendPosition = card.ChartB.LegendPosition = LiveChartsCore.Measure.LegendPosition.Top;
-            foreach (var chart in new[] { card.ChartA, card.ChartB })
-                chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
         }
 
         private static DataTable TuneTable(TuneResult r)

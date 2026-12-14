@@ -140,8 +140,26 @@ namespace ArchiAI.Views
         public TextBlock TitleB { get; }
         public TextBlock SubtitleA { get; }
         public const string DefaultSubtitleA = "Train vs validation per combination (# in the table) · brick marker: chosen";
-        public CartesianChart ChartA { get; }
-        public CartesianChart ChartB { get; }
+        public CartesianChart ChartA { get; private set; }
+        public CartesianChart ChartB { get; private set; }
+
+        // A LiveCharts chart first laid out while this card was collapsed can stay blank when the card is shown.
+        // Call after the card is made visible: both charts are replaced by new controls, which always draw.
+        public void FreshCharts()
+        {
+            ChartA = Replace(ChartA);
+            ChartB = Replace(ChartB);
+        }
+
+        private static CartesianChart Replace(CartesianChart old)
+        {
+            if (old?.Parent is not Panel parent) return old;
+            int index = parent.Children.IndexOf(old);
+            parent.Children.RemoveAt(index);
+            var chart = new CartesianChart { Height = old.Height, Margin = old.Margin, MaxWidth = old.MaxWidth };
+            parent.Children.Insert(index, chart);
+            return chart;
+        }
         public DataGrid Grid { get; }
         public TuneResult Result { get; set; }
 

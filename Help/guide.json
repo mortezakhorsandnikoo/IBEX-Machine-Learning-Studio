@@ -1217,7 +1217,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "With Only k, the Hyperparameter tuning card plots accuracy (%) and macro-F1 against k for the training and validation rows, with the best k marked in brick (a validation curve), and a table with the scores of every k (mean ± std under K-fold). The best k (highest validation accuracy or macro-F1; ties go to the smaller k) is written into the Neighbors (k) box and the final model is trained with it. Small k usually gives near-perfect training accuracy but a lower validation score (overfitting); very large k smooths too much and both scores fall (underfitting)."
+        "Text": "With Only k, the Hyperparameter tuning card plots accuracy (%) and macro-F1 against k for the training and validation rows, with the best k marked in brick (a validation curve), and a table with the scores of every k (mean ± std under K-fold). The best k (highest validation accuracy or macro-F1; when several k tie, the better other metric and then the larger, smoother k wins, so k = 1 is not picked just because it ties) is written into the Neighbors (k) box and the final model is trained with it. Small k usually gives near-perfect training accuracy but a lower validation score (overfitting); very large k smooths too much and both scores fall (underfitting). With only a few validation rows (for example Iris with Holdout), many k score exactly the same; K-fold averages over more rows and separates them better."
       },
       {
         "Kind": "paragraph",
