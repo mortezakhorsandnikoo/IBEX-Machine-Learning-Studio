@@ -20,7 +20,7 @@
         "Items": [
           "Open Dataset and import a CSV with a header row and numeric data.",
           "Inspect the preview, distributions and correlation matrix. Check what each column means and its units.",
-          "Use Prepare data to inspect missing values, scale features or apply PCA when appropriate.",
+          "Use Prepare data to inspect missing values or apply PCA when appropriate. Feature scaling is chosen later, inside each model, so it is fitted on the training rows only.",
           "Choose Regression for a continuous target, Classification for categories, or Clustering to find groups without a target.",
           "Select your settings, train, and inspect held-out results. Use K-fold evaluation when you need to see performance across several splits.",
           "Enter original feature values in Predict. Save the model where that option is available, and export the figures and tables you need."
@@ -206,7 +206,7 @@
           "Detect missing values and choose a handling method. Check how many rows remain.",
           "Encode categories if necessary and retain the mapping from original labels to codes.",
           "Inspect anomalies. Remove rows only when there is a justified reason.",
-          "Choose normalization if feature scales differ substantially. Apply PCA only if reducing feature dimensions helps your task.",
+          "Feature scales are handled inside each model (Feature scaling), not on this page. Apply PCA only if reducing feature dimensions helps your task.",
           "Review the resulting columns before selecting a target and training."
         ]
       },
@@ -320,7 +320,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The prediction preprocessing recipe preserves normalization and PCA, but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing."
+        "Text": "The prediction preprocessing recipe preserves PCA (and each model keeps its own feature scaling), but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing."
       }
     ],
     "Related": [
@@ -372,33 +372,33 @@
   {
     "Id": "normalization",
     "Category": "Prepare data",
-    "Title": "Normalize numeric values",
-    "Summary": "Make feature scales more comparable while the target keeps its original values.",
-    "Keywords": "",
+    "Title": "Feature scaling (normalization) inside each model",
+    "Summary": "Scale features inside the model, with statistics from the training rows only, so no test information leaks into it.",
+    "Keywords": "normalize normalization standardize standardization z-score zscore min-max minmax max-abs maxabs scaling data leakage",
     "Blocks": [
       {
         "Kind": "steps",
         "Items": [
-          "Choose ZScore, MinMax or MaxAbs in Prepare data, and pick the target column (the last column by default).",
-          "Apply normalization and inspect the transformed values.",
-          "Train your model on the resulting dataset. For supported models, Predict accepts original feature values and applies the stored transformation."
+          "Open a training page (Linear, Polynomial or Advanced regression, Classification or Clustering) and find Feature scaling under the random seed.",
+          "Choose None (the default), Z-score, Min-Max or Max-Abs, then train as usual.",
+          "In Predict, enter original feature values: the model stores its scaling and applies it for you."
         ]
       },
       {
         "Kind": "bullets",
         "Items": [
-          "ZScore subtracts the mean and divides by the standard deviation. It is useful when columns have different units or magnitudes.",
-          "MinMax maps the observed range to a common interval. New inputs outside the original range can produce values outside that interval.",
-          "MaxAbs divides by the largest absolute value, preserving zero and the sign of values."
+          "Z-score subtracts the training-row mean and divides by the training-row standard deviation. It is useful when columns have different units or magnitudes.",
+          "Min-Max maps the training range of each feature to 0 to 1. Validation, test and new values outside that range fall outside 0 to 1, which is expected.",
+          "Max-Abs divides by the largest absolute training value, preserving zero and the sign of values."
         ]
       },
       {
         "Kind": "note",
-        "Text": "Normalization scales only the feature columns. The selected target column is never normalized, so targets, predictions and metrics stay in original units. Choose ‘No target’ only for clustering-only data. Models train on the normalized features, while the Dataset page, its data preview, statistics and dataset exports keep showing the original values."
+        "Text": "Why inside the model: the mean, standard deviation, minimum or maximum are computed from the training rows only and then applied unchanged to the validation and test rows. Under K-fold every fold computes them again from its own training part. If they were computed from the whole file, information from the test rows would enter the preparation of the model (data leakage) and the test score would look better than it really is. For this reason the old Normalize step on Prepare data was removed. The target column is never scaled."
       },
       {
         "Kind": "paragraph",
-        "Text": "Applying transformations repeatedly changes the data repeatedly. Use the original CSV to start over rather than treating Reset page as undo. Scaling does not remove outliers or make a nonlinear relationship linear."
+        "Text": "Clustering has no test rows, so its scaling uses all rows. Tree models (Random Forest, FastTree, LightGBM, XGBoost) give the same splits with or without scaling. Scaling does not remove outliers or make a nonlinear relationship linear."
       }
     ],
     "Related": [
@@ -546,7 +546,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -582,8 +582,8 @@
           "Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2, or tick Find the best degree automatically so the degree is chosen on validation rows instead of by comparing test scores.",
           "Find the best degree automatically trains every degree from 1 to Max degree (N, default 5, up to 8) and scores each one on validation rows only: K-fold over the train rows or the Holdout validation share, following the Validation method (with None it asks you to choose one). The test rows are never used for the choice. Choose best by picks the highest validation R² or the lowest validation RMSE; ties go to the lower degree. With K-fold, Prefer the simpler degree (1-SE rule, on by default) takes the lowest degree whose mean score is within one standard error (std / √k) of the top score. The Degree selection card shows R² and RMSE by degree for train and validation, with the chosen degree marked in brick, and a table with the terms, scores (mean ± std under K-fold), time and result of each degree; a degree that diverges is listed with the reason and skipped. The chosen degree is then trained and scored once on the test set, and the usual metrics, equation and charts describe that model. A training score that keeps improving while the validation score gets worse means the higher degrees overfit.",
           "Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.",
-          "Regularization works as in Linear regression: None (default), L1 (LASSO) or L2 (Ridge), with Lambda (λ, default 0.01) as the penalty strength. L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost of the polynomial terms (the intercept is not penalized), which keeps high degrees from fitting noise; L1 can push weak terms to zero. With Standardize features inside the model ticked, the penalty applies to the standardized terms. The automatic degree search uses the same setting for every degree.",
-          "Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges after normalizing, tick Standardize features inside the model: normalizing columns does not scale their powers and products."
+          "Regularization works as in Linear regression: None (default), L1 (LASSO) or L2 (Ridge), with Lambda (λ, default 0.01) as the penalty strength. L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost of the polynomial terms (the intercept is not penalized), which keeps high degrees from fitting noise; L1 can push weak terms to zero. With a Feature scaling chosen, the penalty applies to the scaled terms. The automatic degree search uses the same setting for every degree.",
+          "Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you choose a Feature scaling (Z-score is recommended when values are large, since raw powers can make gradient descent diverge); it scales every term with statistics from the training rows only. The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges, choose Z-score under Feature scaling: it scales the powers and products themselves, not only the original columns."
         ]
       },
       {
@@ -596,7 +596,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -642,7 +642,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -675,7 +675,7 @@
       {
         "Kind": "bullets",
         "Items": [
-          "tau (τ) is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits. τ is in the units of the features: the raw prepared units by default, or standard deviations when Standardize features inside the model is on. Turn it on (or normalize on Prepare data) when columns have different units; otherwise the widest column dominates the distance, and a yellow warning appears when the feature spreads differ more than 10×.",
+          "tau (τ) is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits. τ is in the units of the features: the raw prepared units by default, standard deviations with Feature scaling = Z-score, or fractions of the training range with Min-Max or Max-Abs. Choose a scaling when columns have different units; otherwise the widest column dominates the distance, and a yellow warning appears when the feature spreads differ more than 10×.",
           "λ (Ridge / L2) is a ridge penalty added to each local weighted least-squares solve, (XᵀWX + λI)·β = XᵀWy. It keeps the solve stable when few rows are nearby or columns are collinear and keeps local coefficients small; 0 means no regularization. L1 (Lasso) is not offered: it has no closed form and would need an iterative solve for every prediction point."
         ]
       },
@@ -689,7 +689,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -736,7 +736,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -784,7 +784,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -831,7 +831,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -878,7 +878,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -926,7 +926,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -972,7 +972,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -1020,7 +1020,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -1126,7 +1126,7 @@
       },
       {
         "Kind": "note",
-        "Text": "Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects."
+        "Text": "Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you choose a Feature scaling; with one chosen, avoid interpreting scaled feature weights as raw-unit effects. The scaling is fitted on the training rows only and applied unchanged to the validation and test rows."
       },
       {
         "Kind": "paragraph",
@@ -1174,7 +1174,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1229,7 +1229,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1272,7 +1272,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1315,7 +1315,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1358,7 +1358,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1401,7 +1401,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1444,7 +1444,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1487,7 +1487,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1530,7 +1530,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
       }
     ],
     "Related": [
@@ -1709,7 +1709,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and optional classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation."
+        "Text": "The studio is useful for exploring data and models, Feature scaling is fitted inside each model on the training rows only, so it does not leak test information into the model. Steps on the Prepare data page (missing values, anomaly removal, PCA) are still performed on the whole dataset before the evaluation split; K-fold does not remove that limitation."
       },
       {
         "Kind": "note",
@@ -1751,7 +1751,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. K-Modes is the exception: it uses the categorical columns you tick, including text columns from the file. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters."
+        "Text": "Clustering uses all current numeric columns as prepared; choose a Feature scaling (Z-score, Min-Max or Max-Abs) to scale them first. Clustering has no test rows, so this scaling uses all rows. K-Modes is the exception: it uses the categorical columns you tick, including text columns from the file. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters."
       },
       {
         "Kind": "paragraph",
@@ -1878,7 +1878,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "K-Modes (Huang) clusters categorical data: each center is a mode, the most frequent value of every column in the cluster, and the distance between two rows is the number of columns in which they differ. Tick the categorical columns to use under Categorical columns. Every column of the imported file is listed, text columns included; by default text columns and numeric columns with at most 20 distinct values are ticked. Each distinct value is one category, and empty or missing values form their own (missing) category. Continuous numeric columns are not suitable: almost every value would be its own category. Initialization: Cao (default, as in the Python kmodes package) is deterministic and chooses rows that are both common and different from each other; Huang draws starting values by frequency; random starts from k distinct rows. Restarts apply to Huang and random. Click Show elbow method first: it plots the total number of mismatches for each k. Standardize features does not apply to K-Modes."
+        "Text": "K-Modes (Huang) clusters categorical data: each center is a mode, the most frequent value of every column in the cluster, and the distance between two rows is the number of columns in which they differ. Tick the categorical columns to use under Categorical columns. Every column of the imported file is listed, text columns included; by default text columns and numeric columns with at most 20 distinct values are ticked. Each distinct value is one category, and empty or missing values form their own (missing) category. Continuous numeric columns are not suitable: almost every value would be its own category. Initialization: Cao (default, as in the Python kmodes package) is deterministic and chooses rows that are both common and different from each other; Huang draws starting values by frequency; random starts from k distinct rows. Restarts apply to Huang and random. Click Show elbow method first: it plots the total number of mismatches for each k. Feature scaling does not apply to K-Modes."
       },
       {
         "Kind": "heading",
@@ -1921,7 +1921,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Eps sets the neighborhood radius in feature space (standardized only when that option is ticked); MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily."
+        "Text": "Eps sets the neighborhood radius in feature space (scaled only when a Feature scaling is chosen); MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily."
       },
       {
         "Kind": "heading",
@@ -2038,7 +2038,7 @@
         "Items": [
           "Train a regression or classification model, or load a compatible saved model in the appropriate algorithm page.",
           "Read the feature names shown in Predict. Enter one finite numeric value for every required field, using the same units and meaning as the source data.",
-          "For a model prepared with the stored normalization/PCA pipeline, enter original feature values rather than inventing PC1 or PC2 values.",
+          "For a model prepared with a stored PCA pipeline, enter original feature values rather than inventing PC1 or PC2 values.",
           "Run prediction and read the numeric response or class label. For supported normalized targets, the prediction is restored to the original target scale."
         ]
       },
@@ -2049,7 +2049,7 @@
       },
       {
         "Kind": "note",
-        "Text": "Do not normalize an input manually and then feed it to a model that already stores that normalization; that applies the transformation twice. For encoded categories, use the correct numeric code and keep the mapping."
+        "Text": "Do not scale an input manually: a model with a Feature scaling stores it and applies it to the original values you enter, so scaling by hand would apply it twice. For encoded categories, use the correct numeric code and keep the mapping."
       },
       {
         "Kind": "paragraph",

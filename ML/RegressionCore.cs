@@ -29,10 +29,11 @@ namespace ArchiAI.ML
         void LoadState(string state);
     }
 
-    // Models that can z-score their inputs internally (scale-sensitive ones). Off unless the user asks.
+    // Models that can scale their inputs internally (scale-sensitive ones). None unless the user asks.
+    // The scaling is fitted in Train, i.e. on the training rows only, and reused unchanged by Predict.
     public interface IStandardizable
     {
-        bool StandardizeFeatures { get; set; }
+        ScalingMethod Scaling { get; set; }
     }
 
     // Portable single-file model bundle (.aimodel): model type + feature names + state.

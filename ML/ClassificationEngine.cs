@@ -154,8 +154,9 @@ namespace ArchiAI.ML
         public string KnnAlgorithm { get; set; } = "brute";
         public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
-        // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
-        public bool StandardizeFeatures { get; set; }
+        // Feature scaling inside the model (None by default: the model sees the data exactly as prepared).
+        // Fitted on the training rows of each fit only (each fold under K-fold), applied unchanged to the rest.
+        public ScalingMethod Scaling { get; set; } = ScalingMethod.None;
         // Penalty for Logistic regression and SVM: "none", "l2" (default), "l1" or "elasticnet".
         public string Penalty { get; set; } = "l2";
         // λ (lambda): penalty strength, same meaning as in Linear regression. The objective is
@@ -177,16 +178,16 @@ namespace ArchiAI.ML
 
         public ClassificationResult Run(MLDataset dataset, int targetCol, string[] featureNames)
         {
-            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
+            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes);
             var sp = DataSplitter.Split(X.Length, Ratios, Seed);
-            return BuildResult(X, yIdx, classes, means, stds, sp.Train, sp.Test, featureNames, sp.Validation);
+            return BuildResult(X, yIdx, classes, sp.Train, sp.Test, featureNames, sp.Validation);
         }
 
         // Test share held out first; K folds split the other rows into train / validation; the final
         // model is fitted on all non-test rows and scored once on the test rows.
         public ClassificationCVResult CrossValidate(MLDataset dataset, int targetCol, string[] featureNames, int kFolds)
         {
-            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
+            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes);
             var sp = DataSplitter.Split(X.Length, Ratios, Seed);
             int[] pool = sp.Pool;
             var folds = DataSplitter.Folds(pool, kFolds);
@@ -196,13 +197,13 @@ namespace ArchiAI.ML
             var f1 = new double[k];
             for (int f = 0; f < k; f++)
             {
-                var r = BuildResult(X, yIdx, classes, means, stds, folds[f].Train, folds[f].Validation, featureNames);
+                var r = BuildResult(X, yIdx, classes, folds[f].Train, folds[f].Validation, featureNames);
                 report.AddClassification(folds[f].Train.Length, folds[f].Validation.Length, r.TrainAccuracy, r.TestAccuracy);
                 acc[f] = r.TestAccuracy;
                 f1[f] = r.MacroF1;
             }
             report.Complete();
-            var final = BuildResult(X, yIdx, classes, means, stds, pool, sp.Test, featureNames);
+            var final = BuildResult(X, yIdx, classes, pool, sp.Test, featureNames);
             if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainAccuracy, final.TestAccuracy);
             return new ClassificationCVResult
             {
@@ -242,7 +243,7 @@ namespace ArchiAI.ML
         public TuneResult Tune(MLDataset dataset, int targetCol, string[] featureNames, bool useKFold, int kFolds,
             bool byMacroF1, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default)
         {
-            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
+            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes);
             var sp = DataSplitter.Split(X.Length, Ratios, Seed);
             int trainRows = useKFold ? DataSplitter.Folds(sp.Pool, kFolds).Select(f => f.Train.Length).DefaultIfEmpty(0).Min() : sp.Train.Length;
             var grid = TuneGrids.Classification(Type, trainRows);
@@ -252,7 +253,7 @@ namespace ArchiAI.ML
                 {
                     var e = (ClassificationEngine)MemberwiseClone();
                     e.Apply(cfg);
-                    var r = e.BuildResult(X, yIdx, classes, means, stds, tr, va, featureNames);
+                    var r = e.BuildResult(X, yIdx, classes, tr, va, featureNames);
                     return new TuneFoldScore(r.TrainAccuracy, r.TestAccuracy, r.TrainMacroF1, r.MacroF1);
                 }, progress, cancel);
             result.Algorithm = Type.ToString();
@@ -260,11 +261,15 @@ namespace ArchiAI.ML
         }
 
         // ---------------- core ----------------
-        private ClassificationResult BuildResult(double[][] X, int[] yIdx, double[] classes,
-            double[] means, double[] stds, int[] trainIdx, int[] testIdx, string[] featureNames, int[] valIdx = null)
+        // X holds the features as prepared. The scaling statistics come from the training rows only and are
+        // applied unchanged to the validation / test rows (and saved with the model for new rows).
+        private ClassificationResult BuildResult(double[][] rawX, int[] yIdx, double[] classes,
+            int[] trainIdx, int[] testIdx, string[] featureNames, int[] valIdx = null)
         {
             valIdx ??= Array.Empty<int>();
-            int nFeat = X[0].Length;
+            int nFeat = rawX[0].Length;
+            FeatureScaling.Fit(nFeat, trainIdx, (i, j) => rawX[i][j], Scaling, out double[] means, out double[] stds);
+            var X = Scaling == ScalingMethod.None ? rawX : FeatureScaling.ApplyAll(rawX, means, stds);
             int nClasses = classes.Length;
             var Xtr = trainIdx.Select(i => X[i]).ToArray();
             var ytr = trainIdx.Select(i => yIdx[i]).ToArray();
@@ -390,7 +395,7 @@ namespace ArchiAI.ML
                 case ClassifierType.XGBoost: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Learning rate", LearningRate)); s.Add(("reg_lambda (L2)", XgbLambda)); s.Add(("reg_alpha (L1)", XgbAlpha)); break;
                 case ClassifierType.ANN: s.Add(("Hidden layers", AnnLayers)); s.Add(("Neurons per layer", AnnHidden)); s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); s.Add(("L2 alpha", AnnAlpha)); break;
             }
-            s.Add(("Standardize inside model", StandardizeFeatures ? "On" : "Off"));
+            s.Add(("Feature scaling", FeatureScaling.Label(Scaling)));
             s.Add(("Seed", Seed));
             s.Add(("Validation", MLRunHistory.ValidationText(ratios, folds)));
             return MLRunHistory.Settings(s.ToArray());
@@ -646,9 +651,8 @@ namespace ArchiAI.ML
             st.AnnW = W; st.AnnB = b; st.AnnTotal = layers;
         }
 
-        // features (z-scored only when StandardizeFeatures is on) + class index per row
-        private void Build(MLDataset dataset, int targetCol, out double[][] X, out int[] yIdx,
-            out double[] classes, out double[] means, out double[] stds)
+        // features as prepared (scaling happens per fit in BuildResult, on training rows) + class index per row
+        private void Build(MLDataset dataset, int targetCol, out double[][] X, out int[] yIdx, out double[] classes)
         {
             int rows = dataset.RowCount;
             int nFeat = dataset.ColCount - 1;
@@ -664,21 +668,7 @@ namespace ArchiAI.ML
                     raw[i][f++] = dataset.Rows[i][j];
                 }
             }
-            // Optional z-scoring (full-data stats). Off: mean 0 / std 1, so features stay as prepared.
-            means = new double[nFeat]; stds = Enumerable.Repeat(1.0, nFeat).ToArray();
-            for (int j = 0; StandardizeFeatures && j < nFeat; j++)
-            {
-                double mu = 0; for (int i = 0; i < rows; i++) mu += raw[i][j]; mu /= rows;
-                double s = 0; for (int i = 0; i < rows; i++) { double d = raw[i][j] - mu; s += d * d; }
-                s = Math.Sqrt(s / rows); if (s == 0) s = 1e-10;
-                means[j] = mu; stds[j] = s;
-            }
-            X = new double[rows][];
-            for (int i = 0; i < rows; i++)
-            {
-                X[i] = new double[nFeat];
-                for (int j = 0; j < nFeat; j++) X[i][j] = (raw[i][j] - means[j]) / stds[j];
-            }
+            X = raw;
             classes = yVals.Distinct().OrderBy(v => v).ToArray();
             var map = new Dictionary<double, int>();
             for (int c = 0; c < classes.Length; c++) map[classes[c]] = c;

@@ -54,28 +54,19 @@ internal static partial class Smoke
             "Existing models without preprocessing metadata keep their original prediction behavior");
 
         view.LoadDataset(path); window.ShowSection(1); await Settle(window);
-        Find<ComboBox>(view, "CmbNormMethod").SelectedIndex = 0;
-        Assert(Find<ComboBox>(view, "CmbNormTarget").SelectedIndex == 2, "Normalize defaults to the last column as the target");
-        Click(view, "Normalize_Click");
-        var normalizedData = Field<MLDataset>(view, "_dataset");
-        Assert(normalizedData.Rows.Select((row, i) => Math.Abs(row[2] - rawRows[i][2])).Max() < 1e-9, "Normalization never scales the target column");
-        Assert(Math.Abs(normalizedData.Rows.Average(row => row[0])) < 1e-9 && Math.Abs(normalizedData.Rows.Average(row => row[1])) < 1e-9,
-            "Feature columns are normalized for training");
-        var preview = (System.Data.DataView)Find<DataGrid>(view, "DataPreview").ItemsSource;
-        Assert(Enumerable.Range(0, 3).All(c => Math.Abs(double.Parse((string)preview[5][c], inv) - rawRows[5][c]) < 1e-3),
-            "Dataset preview keeps showing original values after normalization");
+        Assert(view.FindName("CmbNormMethod") == null && typeof(MLView).GetMethod("Normalize_Click", BindingFlags.Instance | BindingFlags.NonPublic) == null,
+            "Prepare data has no whole-file Normalize step (scaling lives inside each model, fitted on training rows)");
         Find<ComboBox>(view, "CmbPcaMode").SelectedIndex = 1;
         Find<TextBox>(view, "TxtPcaValue").Text = "1";
         Find<CheckBox>(view, "ChkPcaHasTarget").IsChecked = true;
         Click(view, "Pca_Click");
         await Until(() => Field<MLDataset>(view, "_dataset").Headers[0] == "PC1", "UI applies PCA with target preserved");
-        Click(view, "Normalize_Click"); // also test normalization after PCA
         var prepared = Field<MLDataset>(view, "_dataset");
         var steps = Field<List<PreprocessingStep>>(view, "_preprocessingSteps");
         var pipeline = PredictionRecipe.Create(new[] { "PC1" }, "Response", steps);
         double[] raw = rawRows[8].Take(2).ToArray();
         Assert(Math.Abs(pipeline.Transform(raw)[0] - prepared.Rows[8][0]) < 1e-8,
-            "Raw features reproduce normalize → PCA → normalize training inputs");
+            "Raw features reproduce the PCA training inputs");
         Assert(Math.Abs(pipeline.RestoreTarget(prepared.Rows[8][1]) - rawRows[8][2]) < 1e-7,
             "Predicted target converts back to its original units");
 

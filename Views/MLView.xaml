@@ -320,25 +320,13 @@
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
-                        <!-- NORMALIZE -->
+                        <!-- SCALING (moved into the models) -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Normalize" Foreground="#22345A"
+                                <TextBlock Text=" Normalization / scaling" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <ComboBox x:Name="CmbNormMethod" Background="#F1F5F9" Foreground="#172B45"
-                                  FontSize="12" Padding="8,5" Margin="0,3,0,8" SelectedIndex="0">
-                                    <ComboBoxItem Content="Z-Score Standardization"/>
-                                    <ComboBoxItem Content="Min-Max Normalization"/>
-                                    <ComboBoxItem Content="Max-Absolute Scaling"/>
-                                </ComboBox>
-                                <TextBlock Text="Target column (never normalized):" Foreground="#172B45" FontSize="12"/>
-                                <ComboBox x:Name="CmbNormTarget" Background="#F1F5F9" Foreground="#172B45"
-                                  FontSize="12" Padding="8,5" Margin="0,3,0,4"/>
-                                <TextBlock Text="Only feature columns are scaled. The target keeps its original values. Choose ‘No target’ for clustering-only data."
-                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                                <Button Content="▶ Normalize" Click="Normalize_Click"
-                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
-                                BorderThickness="0" Cursor="Hand"/>
+                                <TextBlock Text="Scaling is chosen inside each model (Feature scaling: Z-score, Min-Max or Max-Abs). There its statistics are computed from the training rows only and applied unchanged to the validation and test rows, so no test information leaks into the model. Scaling the whole file here would use the test rows too."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                         <!-- PCA -->
@@ -438,41 +426,6 @@
                                 <TextBlock Text="Mahalanobis Distance Distribution" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="AnomalyChart" Height="220"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- Normalize Preview -->
-                        <Border x:Name="NormalizeBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock x:Name="TxtNormTitle" Text="Normalized Data" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <DataGrid x:Name="NormalizeGrid"
-                                  Background="#FFFFFF" Foreground="#172B45"
-                                  RowBackground="#FFFFFF" AlternatingRowBackground="#F1F5F9"
-                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
-                                  BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True"
-                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11"
-                                  MaxHeight="300">
-                                    <DataGrid.ColumnHeaderStyle>
-                                        <Style TargetType="DataGridColumnHeader">
-                                            <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#22345A"/>
-                                            <Setter Property="Padding" Value="8,4"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="BorderBrush" Value="#F4F6FA"/>
-                                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                                        </Style>
-                                    </DataGrid.ColumnHeaderStyle>
-                                </DataGrid>
-                            </StackPanel>
-                        </Border>
-                        <!-- Normalize Before/After Chart -->
-                        <Border x:Name="NormChartBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="Before vs After (Column Ranges)" Foreground="#22345A"
-                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                <lvc:CartesianChart x:Name="NormChart" Height="220"/>
                             </StackPanel>
                         </Border>
                         <!-- Label Encoder Results -->
@@ -626,6 +579,14 @@
                                         <local:ValidationSplitPanel x:Name="LinSplit"/>
                                         <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
+                                        <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                        <ComboBox x:Name="LinScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                            <ComboBoxItem Content="None (use the data as prepared)"/>
+                                            <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                            <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                            <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                         <local:TuningOptions x:Name="LinTune"/>
                                         <Button Content="Train model" Click="Train_Click"
                                                 Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
@@ -804,7 +765,14 @@
                                     <local:ValidationSplitPanel x:Name="PolySplit"/>
                                     <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="PolySeedBox" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
-                                    <CheckBox x:Name="PolyStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,4,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
+                                    <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="PolyScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                        <ComboBoxItem Content="None (use the data as prepared)"/>
+                                        <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                        <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                        <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                     <Button Content="Train model" Click="PolyTrain_Click"
                                             Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                             FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -941,7 +909,14 @@
                                         <local:ValidationSplitPanel x:Name="AdvSplit"/>
                                         <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtAdvSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
-                                        <CheckBox x:Name="ChkAdvStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
+                                        <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                        <ComboBox x:Name="AdvScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                            <ComboBoxItem Content="None (use the data as prepared)"/>
+                                            <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                            <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                            <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
                                         <local:TuningOptions x:Name="AdvTune"/>
                                         <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -1145,7 +1120,14 @@
                                 <local:ValidationSplitPanel x:Name="ClsSplit"/>
                                 <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                 <TextBox x:Name="TxtClsSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
-                                <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
+                                <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                <ComboBox x:Name="ClsScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                    <ComboBoxItem Content="None (use the data as prepared)"/>
+                                    <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                    <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                    <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                </ComboBox>
+                                <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                 <local:TuningOptions x:Name="ClsTune"/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
@@ -1252,7 +1234,16 @@
                                     <ComboBoxItem Content="K-Medoids"/>
                                     <ComboBoxItem Content="K-Modes (categorical)"/>
                                 </ComboBox>
-                                <CheckBox x:Name="ChkClustStandardize" Click="ClustStandardize_Click" Content="Standardize features before clustering" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,10" ToolTip="Off (default): clustering uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) before clustering; applies to the elbow curve and dendrogram too."/>
+                                <StackPanel x:Name="ClustScalingPanel">
+                                    <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="ClustScaling" SelectedIndex="0" SelectionChanged="ClustScaling_Changed" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                        <ComboBoxItem Content="None (use the data as prepared)"/>
+                                        <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                        <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                        <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Clustering has no test rows, so the scaling is fitted on all rows. Applies to the elbow curve and dendrogram too." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                </StackPanel>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
                                     <TextBlock Text="Linkage" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClustLinkage" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="1" SelectionChanged="ClustLinkage_Changed">

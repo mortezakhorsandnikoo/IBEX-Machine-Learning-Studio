@@ -21,8 +21,8 @@ namespace ArchiAI.Views
         private SavedModel _linModel;
         private SavedModel _polyModel;
 
-        // Normalization recipe captured when the Preprocessing "Normalize" step runs.
-        // Set by Normalize_Click; cleared in ResetAllTabs / on new CSV load.
+        // Legacy whole-file normalization recipe. Never set any more: scaling now happens inside each model,
+        // fitted on the training rows only. Models saved by older versions still carry their own recipe.
         private NormalizationRecipe _normRecipe;
 
         // ---------------- LINEAR ----------------

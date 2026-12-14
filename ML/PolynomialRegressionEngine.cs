@@ -152,12 +152,12 @@ namespace ArchiAI.ML
         // -------- Public: holdout train/test (unchanged signature) --------
         public static PolynomialRegressionResult Train(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, SplitRatios ratios, int seed = 42, bool standardize = false,
+            double learningRate, int iterations, SplitRatios ratios, int seed = 42, ScalingMethod scaling = ScalingMethod.None,
             RegularizationType regularization = RegularizationType.None, double lambda = 0)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
             var sp = DataSplitter.Split(y.Length, ratios, seed);
-            return Fit(X, y, names, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, standardize, regularization, lambda);
+            return Fit(X, y, names, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, scaling, regularization, lambda);
         }
 
         // -------- Public: K-Fold cross-validation --------
@@ -166,7 +166,7 @@ namespace ArchiAI.ML
         // Without a test share the final model is fitted on all rows (no test score).
         public static PolynomialCVResult CrossValidate(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, bool standardize = false,
+            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, ScalingMethod scaling = ScalingMethod.None,
             RegularizationType regularization = RegularizationType.None, double lambda = 0)
         {
             BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
@@ -181,7 +181,7 @@ namespace ArchiAI.ML
             var mae = new double[k];
             for (int f = 0; f < k; f++)
             {
-                var res = Fit(X, y, names, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, standardize, regularization, lambda);
+                var res = Fit(X, y, names, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, scaling, regularization, lambda);
                 report.AddRegression(res.TrainActual, res.TrainPredictions, res.TestActual, res.TestPredictions);
                 r2[f] = res.R2;
                 rmse[f] = res.RMSE;
@@ -190,7 +190,7 @@ namespace ArchiAI.ML
             report.Complete();
 
             // Final model on every non-test row; its "test" is the held-out test set (empty if none).
-            var final = Fit(X, y, names, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, standardize, regularization, lambda);
+            var final = Fit(X, y, names, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, scaling, regularization, lambda);
             if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainR2, final.R2);
 
             return new PolynomialCVResult
@@ -254,10 +254,10 @@ namespace ArchiAI.ML
             targetName = ds.Headers[targetCol];
         }
 
-        // -------- Shared fit core (standardize on train, GD, evaluate on test) --------
+        // -------- Shared fit core (scale with train-row stats, GD, evaluate on test) --------
         private static PolynomialRegressionResult Fit(
             double[][] X, double[] y, string[] names, string targetName, int degree,
-            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, bool standardize,
+            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, ScalingMethod scaling,
             RegularizationType regularization = RegularizationType.None, double lambda = 0)
         {
             if (!double.IsFinite(lambda) || lambda < 0) lambda = 0;
@@ -266,21 +266,15 @@ namespace ArchiAI.ML
             if (iterations < 1) iterations = 1000;
             int nf = names.Length;
 
-            // Optional z-scoring of the expanded terms with TRAIN stats (only when the user asks for it).
-            // Off: gradient descent runs on the raw terms (mean 0, std 1 leaves them unchanged).
-            double[] mean = new double[nf], std = Enumerable.Repeat(1.0, nf).ToArray();
-            for (int f = 0; standardize && f < nf; f++)
-            {
-                double s = 0;
-                foreach (int i in trainIdx) s += X[i][f];
-                mean[f] = s / trainIdx.Length;
-                double sq = 0;
-                foreach (int i in trainIdx) { double d = X[i][f] - mean[f]; sq += d * d; }
-                std[f] = Math.Sqrt(sq / trainIdx.Length);
-                if (!double.IsFinite(mean[f]) || !double.IsFinite(std[f]))
-                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
-                if (std[f] < 1e-12) std[f] = 1.0;
-            }
+            // Optional scaling of the expanded terms with TRAIN-row statistics only (when the user asks for it);
+            // validation / test rows reuse them unchanged. None: gradient descent runs on the raw terms.
+            for (int f = 0; scaling != ScalingMethod.None && f < nf; f++)
+                foreach (int i in trainIdx)
+                    if (!double.IsFinite(X[i][f]))
+                        throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
+            FeatureScaling.Fit(nf, trainIdx, (i, f) => X[i][f], scaling, out double[] mean, out double[] std);
+            if (mean.Any(v => !double.IsFinite(v)) || std.Any(v => !double.IsFinite(v)))
+                throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
 
             double Sx(int i, int f) => (X[i][f] - mean[f]) / std[f];
 
@@ -303,7 +297,7 @@ namespace ArchiAI.ML
                 }
                 b -= learningRate * (gB / m);
                 // Same penalty as Linear regression: L2 adds λ·Σw² (gradient 2λw), L1 adds λ·Σ|w| (gradient λ·sign(w)).
-                // The bias is not penalized. With "Standardize" on, the penalty applies to the standardized weights.
+                // The bias is not penalized. With feature scaling on, the penalty applies to the scaled weights.
                 for (int f = 0; f < nf; f++)
                 {
                     double pen = regularization == RegularizationType.L2 ? 2.0 * lambda * w[f]

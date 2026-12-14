@@ -141,7 +141,6 @@ namespace ArchiAI.Views
                 }
                 CmbStatCol.SelectedIndex = _dataset.ColCount > 0 ? 0 : -1;
                 CmbTarget.SelectedIndex = _dataset.ColCount - 1;
-                FillNormTargetCombo();
                 RefreshColumnTools();
 
                 // Correlation matrix
@@ -442,7 +441,7 @@ namespace ArchiAI.Views
             if (regType != RegularizationType.None &&
                 (!double.TryParse(TxtLinLambda.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out lambda) || lambda < 0))
             { TxtResults.Text = "Invalid lambda (λ): type a number ≥ 0."; return; }
-            bool normalize= false;
+            var scaling = FeatureScaling.FromIndex(LinScaling?.SelectedIndex ?? 0);   // fitted on training rows only
             if (!LinSplit.TryRead(out var ratios, out bool useCv, out int folds, out string splitError)) { TxtResults.Text = splitError; return; }
             double split = ratios.Train;
 
@@ -461,7 +460,7 @@ namespace ArchiAI.Views
                 LearningRate = lr,
                 Regularization = regType,
                 RegularizationLambda = lambda,
-                Normalize = normalize,
+                Scaling = scaling,
                 TrainTestSplit = split,
                 Ratios = ratios,
                 Seed = ParseSeed(TxtSeed.Text)
@@ -530,6 +529,7 @@ namespace ArchiAI.Views
                         MLRunHistory.Settings(("Iterations", iterations), ("Learning rate", lr),
                             ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
                             ("Lambda (λ)", regType == RegularizationType.None ? "—" : lambda.ToString("G4", CultureInfo.InvariantCulture)),
+                            ("Feature scaling", FeatureScaling.Label(scaling)),
                             ("Seed", engine.Seed), ("Validation", MLRunHistory.ValidationText(ratios, useCv ? folds : null)),
                             ("Tuned automatically", TunedText(tune))));
                 }
@@ -1180,7 +1180,6 @@ namespace ArchiAI.Views
             TxtFileName.Text = "No file loaded";
             CmbStatCol.Items.Clear();
             CmbTarget.Items.Clear();
-            CmbNormTarget.Items.Clear();
             CorrCanvas.Children.Clear();
 
             // Stats panel
@@ -1209,12 +1208,6 @@ namespace ArchiAI.Views
             AnomalyChart.Series = Array.Empty<ISeries>();
             TxtAnomalyThreshold.Text = "0.001";
             ChkRemoveAnomalies.IsChecked = false;
-
-            NormalizeBorder.Visibility = Visibility.Collapsed;
-            NormalizeGrid.ItemsSource = null;
-            NormChartBorder.Visibility = Visibility.Collapsed;
-            NormChart.Series = Array.Empty<ISeries>();
-            CmbNormMethod.SelectedIndex = 0;
 
             PcaBorder.Visibility = Visibility.Collapsed;
             TxtPcaReport.Text = "";
@@ -1364,105 +1357,6 @@ namespace ArchiAI.Views
                 }
             }
             catch (Exception ex) { PrepStatus("Anomaly error: " + ex.Message); }
-        }
-
-        // ================ NORMALIZE ================
-        private void Normalize_Click(object sender, RoutedEventArgs e)
-        {
-            if (_dataset == null) { PrepStatus("Load data first!"); return; }
-
-            try
-            {
-                var method = (NormMethod)CmbNormMethod.SelectedIndex;
-                int keepTarget = NormTargetIndex(); // the target is never normalized
-                var result = PreprocessingEngine.NormalizeData(_dataset, method, keepTarget);
-                var normalization = NormalizationRecipe.ForDataset(_dataset, method, keepTarget);
-
-                // Show preview table
-                var dt = new DataTable();
-                foreach (var h in result.Headers) dt.Columns.Add(h);
-                int preview = Math.Min(result.NormalizedData.Length, 200);
-                for (int i = 0; i < preview; i++)
-                {
-                    var row = dt.NewRow();
-                    for (int j = 0; j < result.Headers.Length; j++)
-                        row[j] = result.NormalizedData[i][j].ToString("F6");
-                    dt.Rows.Add(row);
-                }
-                NormalizeGrid.ItemsSource = dt.DefaultView;
-                TxtNormTitle.Text = $"Normalized Data — {result.MethodName}";
-                NormalizeBorder.Visibility = Visibility.Visible;
-
-                // Before/After range chart
-                var beforeMin = new List<double>();
-                var beforeMax = new List<double>();
-                var afterMin = new List<double>();
-                var afterMax = new List<double>();
-                var labels = new List<string>();
-
-                for (int c = 0; c < result.Headers.Length; c++)
-                {
-                    labels.Add(result.Headers[c]);
-                    beforeMin.Add(_dataset.Min(c));
-                    beforeMax.Add(_dataset.Max(c));
-                    var col = result.NormalizedData.Select(r => r[c]).ToArray();
-                    afterMin.Add(col.Min());
-                    afterMax.Add(col.Max());
-                }
-
-                var beforeRange = beforeMin.Zip(beforeMax, (mn, mx) => mx - mn).ToList();
-                var afterRange = afterMin.Zip(afterMax, (mn, mx) => mx - mn).ToList();
-
-                NormChart.Series = new ISeries[]
-                {
-            new ColumnSeries<double>
-            {
-                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                Values = beforeRange, Name = "Before",
-                Fill = new SolidColorPaint(ChartTheme.Steel),
-                MaxBarWidth = 20
-            },
-            new ColumnSeries<double>
-            {
-                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                Values = afterRange, Name = "After",
-                Fill = new SolidColorPaint(ChartTheme.Navy),
-                MaxBarWidth = 20
-            }
-                };
-                NormChart.XAxes = new Axis[]
-                {
-            new Axis { Labels = labels,
-                LabelsPaint = new SolidColorPaint(SKColors.Gray),
-                TextSize = 10, LabelsRotation = 30 }
-                };
-                NormChart.YAxes = new Axis[]
-                {
-            new Axis { Name = "Range",
-                NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                };
-                NormChartBorder.Visibility = Visibility.Visible;
-
-                // Apply normalized data to the dataset so all algorithms use it
-                string ndir = Path.GetDirectoryName(_loadedCsvPath);
-                string nname = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string normPath = Path.Combine(ndir, nname + "_normalized.csv");
-                using (var w = new StreamWriter(normPath))
-                {
-                    w.WriteLine(string.Join(",", result.Headers));
-                    foreach (var row in result.NormalizedData)
-                        w.WriteLine(string.Join(",", row.Select(v =>
-                            v.ToString("G10", CultureInfo.InvariantCulture))));
-                }
-                _dataset = MLDataset.LoadCsv(normPath);
-                _preprocessingSteps.Add(new PreprocessingStep { Normalization = normalization });
-                _loadedCsvPath = normPath;
-                RefreshDataPreview();
-                string kept = keepTarget >= 0 ? $" Target '{result.Headers[keepTarget]}' kept in original units." : "";
-                PrepStatus($"Normalization applied to features ({result.MethodName}).{kept} Models train on normalized features; the Dataset page still shows original values. Saved: {normPath}");
-            }
-            catch (Exception ex) { PrepStatus("Normalize error: " + ex.Message); }
         }
 
         // ================ PCA ================
@@ -1664,7 +1558,6 @@ namespace ArchiAI.Views
             ClearClusterDiagnostics(); // elbow/dendrogram describe the previous data
 
             // The Data page grid keeps showing the originally imported file (see ShowOriginalPreview).
-            FillNormTargetCombo();
             RefreshColumnTools();
 
             // Update combos

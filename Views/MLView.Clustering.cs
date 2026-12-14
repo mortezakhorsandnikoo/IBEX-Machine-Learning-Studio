@@ -44,7 +44,7 @@ namespace ArchiAI.Views
             ClustMedoidParams.Visibility = i == 4 ? Visibility.Visible : Visibility.Collapsed;
             ClustModesParams.Visibility = i == 5 ? Visibility.Visible : Visibility.Collapsed;
             // K-Modes compares categories, so z-scoring does not apply.
-            ChkClustStandardize.Visibility = i == 5 ? Visibility.Collapsed : Visibility.Visible;
+            ClustScalingPanel.Visibility = i == 5 ? Visibility.Collapsed : Visibility.Visible;
             UpdateClustNInitVisibility();
             if (i == 5) EnsureModesColumnList();
             ClustFuzzyParams.Visibility = i == 3 ? Visibility.Visible : Visibility.Collapsed;
@@ -201,7 +201,7 @@ namespace ArchiAI.Views
         {
             var engine = new ClusteringEngine
             {
-                Type = type, StandardizeFeatures = ClustStandardizeOn,
+                Type = type, Scaling = ClustStandardizeOn,
                 Init = (KMeansInit)Math.Max(0, CmbClustInit.SelectedIndex),
                 MedoidMethod = (KMedoidsMethod)Math.Max(0, CmbClustMedoidMethod.SelectedIndex),
                 Metric = (ClusterMetric)Math.Max(0, CmbClustMetric.SelectedIndex),

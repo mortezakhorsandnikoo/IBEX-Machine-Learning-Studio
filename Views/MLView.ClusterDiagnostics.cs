@@ -30,8 +30,8 @@ namespace ArchiAI.Views
         private MLDataset _dendroDataset;         // dataset + linkage the tree was built for
         private bool _elbowClickHooked;
 
-        private bool _elbowStandardized, _dendroStandardized;   // scaling the diagnostics were computed with
-        private bool ClustStandardizeOn => ChkClustStandardize?.IsChecked == true;
+        private ScalingMethod _elbowStandardized, _dendroStandardized;   // scaling the diagnostics were computed with
+        private ScalingMethod ClustStandardizeOn => FeatureScaling.FromIndex(ClustScaling?.SelectedIndex ?? 0);
         private string _elbowKey;                 // algorithm + settings the elbow curve was computed with
         private bool ElbowReady => _elbowCurve != null && ReferenceEquals(_elbowDataset, _dataset) && _elbowStandardized == ClustStandardizeOn
             && _elbowKey == ClustElbowKey();
@@ -52,7 +52,7 @@ namespace ArchiAI.Views
             && _dendrogram.Linkage == SelectedLinkage() && _dendroStandardized == ClustStandardizeOn;
 
         // Changing the scaling invalidates the elbow curve / dendrogram, so step 1 must be redone.
-        private void ClustStandardize_Click(object sender, RoutedEventArgs e) => UpdateClustStepHint();
+        private void ClustScaling_Changed(object sender, SelectionChangedEventArgs e) { if (IsLoaded) UpdateClustStepHint(); }
 
         private string SelectedLinkage() => (CmbClustLinkage?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "average";
 
@@ -78,7 +78,7 @@ namespace ArchiAI.Views
             {
                 var curve = await Task.Run(() => engine.ElbowCurve(data, kMax));
                 if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, _dataset)) return;
-                _elbowCurve = curve; _elbowDataset = data; _elbowStandardized = engine.StandardizeFeatures; _elbowKey = key;
+                _elbowCurve = curve; _elbowDataset = data; _elbowStandardized = engine.Scaling; _elbowKey = key;
                 int suggested = ClusteringEngine.SuggestElbow(curve);
                 TxtClustK.Text = suggested.ToString(CultureInfo.InvariantCulture); // also redraws the selection
                 TxtElbowInfo.Text = $"Suggested elbow: k = {suggested}. Click a point to choose another k, then run clustering.";
@@ -162,13 +162,13 @@ namespace ArchiAI.Views
             { TxtClustResults.Text = $"Hierarchical clustering supports up to {ClusteringEngine.MaxHierarchicalRows} rows; this dataset has {_dataset.RowCount}."; return; }
             var data = _dataset;
             int resetVersion = _pageResetVersions[4];
-            var engine = new ClusteringEngine { Type = ClustererType.Hierarchical, Linkage = SelectedLinkage(), StandardizeFeatures = ClustStandardizeOn };
+            var engine = new ClusteringEngine { Type = ClustererType.Hierarchical, Linkage = SelectedLinkage(), Scaling = ClustStandardizeOn };
             SetClustBusy(true, "Building the dendrogram...");
             try
             {
                 var tree = await Task.Run(() => engine.BuildDendrogram(data));
                 if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, _dataset)) return;
-                _dendrogram = tree; _dendroDataset = data; _dendroStandardized = engine.StandardizeFeatures;
+                _dendrogram = tree; _dendroDataset = data; _dendroStandardized = engine.Scaling;
                 ClustDendroBorder.Visibility = Visibility.Visible;
                 TxtDendroInfo.Text = $"{tree.N} rows · {tree.Linkage} linkage. Click at a height to cut the tree; each branch crossing the red line becomes a cluster.";
                 TxtClustResults.Text = "Dendrogram ready. Step 2: click the tree (or type the number of clusters), then click RUN CLUSTERING.";
