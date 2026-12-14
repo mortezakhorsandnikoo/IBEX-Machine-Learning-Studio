@@ -10,7 +10,11 @@ namespace ArchiAI.ML
     // the same order (by distance, ties by training order) and the same predictions. Only speed differs.
     public sealed class KnnSearch
     {
-        public const int LeafSize = 30;   // scikit-learn's default leaf_size
+        public const int DefaultLeafSize = 30;   // scikit-learn's default leaf_size
+
+        // Most training rows a tree leaf may hold before it is split (scikit-learn leaf_size).
+        // Only speed and memory depend on it: the neighbors found are the same for every value.
+        public static int NormLeafSize(int leafSize) => leafSize >= 1 ? leafSize : DefaultLeafSize;
 
         public static string NormAlgorithm(string a) => (a ?? "").Trim().ToLowerInvariant().Replace(" ", "_").Replace("-", "_") switch
         {
@@ -21,7 +25,7 @@ namespace ArchiAI.ML
         public static string AlgorithmLabel(string a) => NormAlgorithm(a) switch { "kd_tree" => "KD Tree", "ball_tree" => "Ball Tree", _ => "Brute force" };
 
         private readonly double[][] X;
-        private readonly int nFeat, metric;
+        private readonly int nFeat, metric, leafSize;
         private readonly string algo;
         private readonly bool useTree;
         // Tree nodes (array form). Each node covers idx[start..end).
@@ -31,12 +35,15 @@ namespace ArchiAI.ML
         private readonly List<double> nRadius = new();
 
         public string Algorithm => algo;
+        public int LeafSize => leafSize;
+        public int NodeCount => nStart.Count;   // tree nodes built (0 for brute force)
 
-        private KnnSearch(double[][] X, string metric, string algorithm)
+        private KnnSearch(double[][] X, string metric, string algorithm, int leafSize)
         {
             this.X = X ?? Array.Empty<double[]>();
             this.metric = Knn.MetricCode(metric);
             algo = NormAlgorithm(algorithm);
+            this.leafSize = NormLeafSize(leafSize);
             nFeat = this.X.Length > 0 ? this.X[0].Length : 0;
             // Rows with missing / infinite values have no meaningful position in a tree: use brute force then.
             useTree = algo != "brute" && this.X.Length > 0 && this.X.All(r => r != null && r.Length == nFeat && r.All(double.IsFinite));
@@ -47,7 +54,8 @@ namespace ArchiAI.ML
             }
         }
 
-        public static KnnSearch Build(double[][] X, string metric, string algorithm) => new KnnSearch(X, metric, algorithm);
+        public static KnnSearch Build(double[][] X, string metric, string algorithm, int leafSize = DefaultLeafSize) =>
+            new KnnSearch(X, metric, algorithm, leafSize);
 
         // ---------------- build ----------------
         private int BuildNode(int start, int end)
@@ -66,7 +74,7 @@ namespace ArchiAI.ML
             nStart.Add(start); nEnd.Add(end); nLeft.Add(-1); nRight.Add(-1);
             nLo.Add(lo); nHi.Add(hi); nCenter.Add(c); nRadius.Add(rad);
 
-            if (end - start <= LeafSize) return id;
+            if (end - start <= leafSize) return id;
             // Split on the feature with the widest spread, at the median.
             int dim = 0; double spread = -1;
             for (int j = 0; j < nFeat; j++) if (hi[j] - lo[j] > spread) { spread = hi[j] - lo[j]; dim = j; }

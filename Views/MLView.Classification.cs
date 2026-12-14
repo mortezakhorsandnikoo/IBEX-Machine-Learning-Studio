@@ -42,6 +42,15 @@ namespace ArchiAI.Views
             ClsL1RatioRow.Visibility = p == 3 ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // Leaf size only matters for KD Tree and Ball Tree: the box is greyed out for Brute force.
+        private void ClsKnnAlgorithm_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (ClsKnnLeafRow == null || CmbClsKnnAlgorithm == null) return;
+            bool tree = CmbClsKnnAlgorithm.SelectedIndex == 1 || CmbClsKnnAlgorithm.SelectedIndex == 2;
+            ClsKnnLeafRow.IsEnabled = tree;
+            ClsKnnLeafRow.Opacity = tree ? 1.0 : 0.5;
+        }
+
         private void ClsAlgo_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (ClsLogRegParams == null || ClsKnnParams == null) return;
@@ -93,6 +102,7 @@ namespace ArchiAI.Views
             engine.KnnWeights = (CmbClsKnnWeights?.SelectedIndex ?? 0) == 1 ? "distance" : "uniform";
             engine.KnnMetric = (CmbClsKnnMetric?.SelectedIndex ?? 0) switch { 1 => "manhattan", 2 => "chebyshev", _ => "euclidean" };
             engine.KnnAlgorithm = (CmbClsKnnAlgorithm?.SelectedIndex ?? 0) switch { 1 => "kd_tree", 2 => "ball_tree", _ => "brute" };
+            engine.KnnLeafSize = TxtClsKnnLeafSize != null && int.TryParse(TxtClsKnnLeafSize.Text, out int leafSize) && leafSize >= 1 ? leafSize : KnnSearch.DefaultLeafSize;
             // SVM + Random Forest params (fall back to defaults if boxes empty/invalid)
             // Regularization (scikit-learn names). Bad or negative entries fall back to the defaults.
             double Num(TextBox box, double fallback, double min = 0) =>

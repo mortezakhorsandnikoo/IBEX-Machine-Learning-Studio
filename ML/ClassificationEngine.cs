@@ -125,7 +125,7 @@ namespace ArchiAI.ML
         }
 
         private int KnnVote(double[] x) =>
-            Knn.Predict(KnnX, KnnY, Classes.Length, x, K, Model?.KnnWeights, Model?.KnnMetric, Model?.KnnAlgorithm);
+            Knn.Predict(KnnX, KnnY, Classes.Length, x, K, Model?.KnnWeights, Model?.KnnMetric, Model?.KnnAlgorithm, Model?.KnnLeafSize ?? KnnSearch.DefaultLeafSize);
     }
 
     public class ClassificationCVResult
@@ -152,6 +152,8 @@ namespace ArchiAI.ML
         public string KnnMetric { get; set; } = "euclidean";
         // KNN neighbor search: "brute" (default), "kd_tree" or "ball_tree". Same neighbors and predictions; only speed differs.
         public string KnnAlgorithm { get; set; } = "brute";
+        // Tree leaf_size (KD Tree / Ball Tree only, default 30 as in scikit-learn). Affects speed and memory, never the result.
+        public int KnnLeafSize { get; set; } = KnnSearch.DefaultLeafSize;
         public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         // z-score features inside the model. Off by default: the model sees the data exactly as prepared.
@@ -300,7 +302,9 @@ namespace ArchiAI.ML
                     st.KnnX = Xtr; st.KnnY = ytr; res.KnnX = Xtr; res.KnnY = ytr;
                     st.KnnWeights = Knn.NormWeights(KnnWeights); st.KnnMetric = Knn.NormMetric(KnnMetric);
                     st.KnnAlgorithm = KnnSearch.NormAlgorithm(KnnAlgorithm);
-                    res.ConvergenceMessage = $"KNN, k={Neighbors}, weights={st.KnnWeights}, metric={st.KnnMetric}, algorithm={st.KnnAlgorithm}";
+                    st.KnnLeafSize = KnnSearch.NormLeafSize(KnnLeafSize);
+                    res.ConvergenceMessage = $"KNN, k={Neighbors}, weights={st.KnnWeights}, metric={st.KnnMetric}, algorithm={st.KnnAlgorithm}"
+                        + (st.KnnAlgorithm == "brute" ? "" : $", leaf_size={st.KnnLeafSize}");
                     break;
                 case ClassifierType.NaiveBayes:
                 {
@@ -382,7 +386,7 @@ namespace ArchiAI.ML
             switch (Type)
             {
                 case ClassifierType.LogisticRegression: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
-                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); s.Add(("Weight mode", Knn.WeightsLabel(KnnWeights))); s.Add(("Distance metric", Knn.MetricLabel(KnnMetric))); s.Add(("Algorithm", KnnSearch.AlgorithmLabel(KnnAlgorithm))); break;
+                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); s.Add(("Weight mode", Knn.WeightsLabel(KnnWeights))); s.Add(("Distance metric", Knn.MetricLabel(KnnMetric))); s.Add(("Algorithm", KnnSearch.AlgorithmLabel(KnnAlgorithm))); if (KnnSearch.NormAlgorithm(KnnAlgorithm) != "brute") s.Add(("Leaf size", KnnSearch.NormLeafSize(KnnLeafSize))); break;
                 case ClassifierType.SVM: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
                 case ClassifierType.LightGBM: s.Add(("L2 (lambda_l2)", LgbmL2)); s.Add(("L1 (lambda_l1)", LgbmL1)); break;
                 case ClassifierType.RandomForest: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); break;

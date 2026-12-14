@@ -1063,11 +1063,18 @@
                                     </ComboBox>
                                     <TextBlock Text="Algorithm" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClsKnnAlgorithm" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"
+                                              SelectionChanged="ClsKnnAlgorithm_Changed"
                                               ToolTip="How the nearest neighbors are found. All three give the same neighbors and the same predictions; only the speed differs (scikit-learn algorithm=).">
                                         <ComboBoxItem Content="Brute force" ToolTip="Measures the distance to every training row. Simple and fast for small data or many features (scikit-learn algorithm='brute')."/>
                                         <ComboBoxItem Content="KD Tree" ToolTip="Splits the training rows into nested boxes, one feature at a time, and skips boxes that are too far away. Fastest with many rows and few features (scikit-learn algorithm='kd_tree')."/>
                                         <ComboBoxItem Content="Ball Tree" ToolTip="Groups the training rows into nested balls (center + radius) and skips balls that are too far away. Copes better than KD Tree with more features (scikit-learn algorithm='ball_tree')."/>
                                     </ComboBox>
+                                    <StackPanel x:Name="ClsKnnLeafRow" IsEnabled="False" Opacity="0.5">
+                                        <TextBlock Text="Leaf size" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtClsKnnLeafSize" Text="30" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,3"
+                                                 ToolTip="Most training rows a tree leaf may hold before it is split (scikit-learn leaf_size, default 30). Whole number, 1 or more."/>
+                                        <TextBlock Text="KD Tree and Ball Tree only. Changes speed and memory, not the predictions: smaller = deeper tree, slower to build, more memory; larger = more rows compared one by one in each leaf." Foreground="#5B6B82" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    </StackPanel>
                                 </StackPanel>
                                 <!-- Regularization: Logistic regression + SVM (penalty, λ, L1 ratio) -->
                                 <StackPanel x:Name="ClsPenaltyParams">
