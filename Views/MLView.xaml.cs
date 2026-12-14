@@ -966,6 +966,8 @@ namespace ArchiAI.Views
                 if (hasMissing)
                 {
                     var vals = missingPerCol.Select(x => (double)x).ToList();
+                    MissingChartBorder.Visibility = Visibility.Visible;
+                    MissingChart = ChartInVisiblePanel(MissingChart);
                     MissingChart.Series = new ISeries[]
                     {
                 new ColumnSeries<double>

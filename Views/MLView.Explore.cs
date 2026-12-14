@@ -84,6 +84,7 @@ namespace ArchiAI.Views
                 UpdateLayout();
                 await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
                 if (resetVersion != _pageResetVersions[1] || !ReferenceEquals(data, _dataset)) return;
+                AnomalyChart = ChartInVisiblePanel(AnomalyChart);
                 var dist = result.MahalanobisDistances;
                 AnomalyChart.Series = new ISeries[]
                 {
@@ -216,6 +217,9 @@ namespace ArchiAI.Views
                 UpdateLayout();
                 await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
                 if (resetVersion != _pageResetVersions[1] || !ReferenceEquals(data, _dataset)) return;
+                ScreeChart = ChartInVisiblePanel(ScreeChart);
+                CumVarChart = ChartInVisiblePanel(CumVarChart);
+                if (result.ComponentsKept >= 2) PcaScatterChart = ChartInVisiblePanel(PcaScatterChart);
 
                 var evr = result.ExplainedVarianceRatio.Select(v => v * 100).ToList();
                 int nPc = evr.Count;
