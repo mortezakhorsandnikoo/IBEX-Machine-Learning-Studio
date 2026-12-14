@@ -139,13 +139,11 @@ namespace ArchiAI.Views
         public TextBlock TitleA { get; }
         public TextBlock TitleB { get; }
         public TextBlock SubtitleA { get; }
+        public const string DefaultSubtitleA = "Train vs validation per combination (# in the table) · brick marker: chosen";
         public CartesianChart ChartA { get; }
         public CartesianChart ChartB { get; }
         public DataGrid Grid { get; }
         public TuneResult Result { get; set; }
-        private readonly TextBlock titleText;
-        // Card heading (default "Hyperparameter tuning").
-        public string Title { get => titleText.Text; set => titleText.Text = value; }
 
         public TuningCard()
         {
@@ -155,8 +153,7 @@ namespace ArchiAI.Views
             Background = Brushes.White; CornerRadius = new CornerRadius(10);
             Padding = new Thickness(16); Margin = new Thickness(4, 0, 4, 10);
             var panel = new StackPanel(); Child = panel;
-            titleText = new TextBlock { Text = "Hyperparameter tuning", Foreground = ink, FontSize = 16, FontWeight = FontWeights.SemiBold };
-            panel.Children.Add(titleText);
+            panel.Children.Add(new TextBlock { Text = "Hyperparameter tuning", Foreground = ink, FontSize = 16, FontWeight = FontWeights.SemiBold });
             Caption = new TextBlock { Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) };
             panel.Children.Add(Caption);
 
@@ -177,7 +174,7 @@ namespace ArchiAI.Views
                 System.Windows.Controls.Grid.SetColumn(sp, c);
                 return sp;
             }
-            charts.Children.Add(Col(0, out var ta, out var ca, "Train vs validation per combination (# in the table) · brick marker: chosen"));
+            charts.Children.Add(Col(0, out var ta, out var ca, DefaultSubtitleA));
             charts.Children.Add(Col(1, out var tb, out var cb, "A wide train–validation gap means overfitting"));
             TitleA = ta; TitleB = tb; ChartA = ca; ChartB = cb; SubtitleA = firstSub;
             panel.Children.Add(charts);

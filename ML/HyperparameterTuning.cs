@@ -214,12 +214,21 @@ namespace ArchiAI.ML
         public static string Int(double v) => ((int)Math.Round(v)).ToString(CultureInfo.InvariantCulture);
     }
 
+    // KNN tuning of k alone: k = From, From + Step, ... up to To.
+    public sealed class KnnKRange
+    {
+        public int From { get; }
+        public int To { get; }
+        public int Step { get; }
+        public KnnKRange(int from, int to, int step) { From = Math.Max(1, from); To = Math.Max(From, to); Step = Math.Max(1, step); }
+    }
+
     // ---------------- grids per algorithm (kept small: every configuration is trained once per fold) ----------------
     public static class TuneGrids
     {
         private static readonly double[] Lambdas = { 0.0001, 0.001, 0.01, 0.1, 1 };
 
-        // KNN "Find the best k": kMin, kMin + step, ... up to kMax (at most MaxKValues values);
+        // KNN tuning of k only: kMin, kMin + step, ... up to kMax (at most MaxKValues values);
         // k above maxNeighbors (training rows per fold) is dropped.
         public const int MaxKValues = 200;
         public static List<TuneConfig> KnnK(int kMin, int kMax, int step, int maxNeighbors)

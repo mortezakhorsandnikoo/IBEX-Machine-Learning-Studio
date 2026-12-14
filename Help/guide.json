@@ -1115,7 +1115,6 @@
           "Choose the algorithm and target class column. Type the Test % and choose the Validation method (None by default, Holdout % or K-fold), then set the settings visible for that algorithm.",
           "The Validation method is None by default; choose K-fold (set Folds (k)) or Holdout % to validate on the non-test rows. The Random seed (default 42) fixes the row shuffle. Train the classifier.",
           "Optional: tick Tune hyperparameters automatically to try a small grid of settings (for example K, weighting and metric for KNN) on validation rows only; the best values are written into the boxes, trained and scored once on the test set. It needs Holdout % or K-fold.",
-          "Optional for KNN: tick Find the best k automatically to try a range of k on validation rows only, see accuracy against k and train the final model with the best k. It needs Holdout % or K-fold.",
           "Review accuracy, precision, recall, F1 and the confusion matrix. The confusion matrix, per-class F1 chart and per-class table show Train, Validation (only with Holdout %) and Test side by side. With K-fold, inspect the fold table and Combined test accuracy.",
           "Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed."
         ]
@@ -1190,14 +1189,14 @@
     "Category": "Classification algorithms",
     "Title": "K-Nearest Neighbors classifier",
     "Summary": "Assign a class using nearby training examples.",
-    "Keywords": "best k search neighbors validation accuracy curve elbow",
+    "Keywords": "best k search neighbors validation curve accuracy by k",
     "Blocks": [
       {
         "Kind": "steps",
         "Items": [
           "Select Classification and choose K-Nearest Neighbors.",
-          "Choose the numeric class target and evaluation settings. To let the studio choose k, tick Find the best k automatically and set Validation to Holdout % or K-fold.",
-          "Train, then review the Best k search card (if used), the confusion matrix and per-class results."
+          "Choose the numeric class target and evaluation settings. To let the studio choose k, tick Tune hyperparameters automatically and set Validation to Holdout % or K-fold.",
+          "Train, then review the confusion matrix and per-class results."
         ]
       },
       {
@@ -1210,15 +1209,15 @@
       },
       {
         "Kind": "heading",
-        "Text": "Find the best k automatically"
+        "Text": "Choosing k automatically"
       },
       {
         "Kind": "paragraph",
-        "Text": "Find the best k automatically (under Neighbors (k)) searches a range of k instead of using the k you typed: k from (default 1), k to (default 30) and Step (default 1). Each k is trained on the train rows and scored on validation rows only, following the Validation method: the Holdout % share, or the mean over the folds with K-fold (with None it asks you to choose one). Weight mode, distance metric and algorithm stay as set, and k above the number of training rows is skipped. Choose best by picks the highest validation accuracy (default) or the highest validation macro-F1; ties go to the smaller k. The best k is written into the Neighbors (k) box, the final model is trained with it and the test rows score only that model, so the test result stays an honest estimate."
+        "Text": "To let the studio choose K, tick Tune hyperparameters automatically (set Validation to Holdout % or K-fold). For KNN, KNN: what to tune offers two choices. Only k, over a range (default) tries k from (default 1) to k to (default 30) in steps of Step (default 1); weight mode, metric and algorithm keep the values you chose, and k above the number of training rows is skipped. k, weight mode and metric (small grid) tries K = 1, 3, 5, 7, 9, 15, 21 with both weight modes and all three metrics. Each value is trained on the train rows and scored on validation rows only (the Holdout % share, or the mean over the folds with K-fold); the test rows score only the final model."
       },
       {
         "Kind": "paragraph",
-        "Text": "The Best k search (KNN) card shows accuracy (%) and macro-F1 against k, for the training rows and the validation rows, with the best k marked in brick, and a table with the train and validation scores (mean ± std under K-fold), time and result of each k. Small k usually gives near-perfect training accuracy but a lower validation score (overfitting); very large k smooths too much and both scores fall. Save tables and diagrams includes the card. Use either this option or Tune hyperparameters automatically, not both: tuning already tries a few k values together with the weight mode and metric."
+        "Text": "With Only k, the Hyperparameter tuning card plots accuracy (%) and macro-F1 against k for the training and validation rows, with the best k marked in brick (a validation curve), and a table with the scores of every k (mean ± std under K-fold). The best k (highest validation accuracy or macro-F1; ties go to the smaller k) is written into the Neighbors (k) box and the final model is trained with it. Small k usually gives near-perfect training accuracy but a lower validation score (overfitting); very large k smooths too much and both scores fall (underfitting)."
       },
       {
         "Kind": "paragraph",
@@ -1674,7 +1673,7 @@
         "Items": [
           "Linear regression (L1 or L2): λ = 0, 0.0001, 0.001, 0.01, 0.1, 1.",
           "Logistic regression and SVM: λ (penalty strength) = 0.0001 to 1. Penalty None is tuned as L2.",
-          "KNN: K = 1, 3, 5, 7, 9, 15, 21 (values above the training rows are skipped) × uniform / distance weighting × Euclidean / Manhattan / Chebyshev. For a full range of k with an accuracy-by-k chart, use Find the best k automatically under Neighbors (k) instead.",
+          "KNN: by default only k, from k from to k to in steps of Step (default 1 to 30), shown as accuracy and macro-F1 against k; or, with KNN: what to tune = small grid, K = 1, 3, 5, 7, 9, 15, 21 (values above the training rows are skipped) × uniform / distance weighting × Euclidean / Manhattan / Chebyshev.",
           "Random Forest (classification and regression): trees 25, 50, 100 × max depth 4, 8, 16 × min leaf 1, 5.",
           "FastTree, LightGBM and XGBoost, Neural nets, Normal Equation (ridge), LWR (tau), RBF, OGD: a few values of their main settings, including the L2 penalty for MLP, LightGBM and XGBoost regression. Naive Bayes has nothing to tune."
         ]

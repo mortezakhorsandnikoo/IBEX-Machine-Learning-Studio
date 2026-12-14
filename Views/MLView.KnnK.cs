@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using ArchiAI.ML;
 
 using LiveChartsCore;
@@ -10,109 +10,68 @@ using LiveChartsCore.SkiaSharpView;
 
 namespace ArchiAI.Views
 {
-    // KNN "Find the best k automatically": tries a range of k on validation rows only (Holdout % or K-fold),
-    // shows train vs validation accuracy and macro-F1 for every k, then the page trains the final model with the best k.
+    // KNN under "Tune hyperparameters automatically": tune k alone over a range (default), shown as accuracy and
+    // macro-F1 against k for the train and validation rows, or the small k × weight mode × metric grid.
     public partial class MLView
     {
-        private CancellationTokenSource _clsKCts;
+        private bool _clsTuneKnnHooked;
 
-        private bool ClsKnnAutoKOn => CmbClsAlgo?.SelectedIndex == (int)ClassifierType.KNN && ChkClsKnnAutoK?.IsChecked == true;
+        // KNN with "Only k, over a range" chosen (whether or not tuning is ticked).
+        private bool ClsTuneKOnly => CmbClsAlgo?.SelectedIndex == (int)ClassifierType.KNN && (CmbClsTuneKnnMode?.SelectedIndex ?? 0) == 0;
 
-        private void InitKnnKSearch()
+        // Shows the KNN choices only while tuning is ticked and KNN is the algorithm.
+        private void RefreshClsTuneKnnPanel()
         {
-            if (ClsSplit != null) ClsSplit.MethodCombo.SelectionChanged += (_, __) => ClsKnnAutoK_Changed(null, null);
-        }
-
-        private void ClsKnnAutoK_Changed(object sender, RoutedEventArgs e)
-        {
-            bool auto = ChkClsKnnAutoK?.IsChecked == true;
-            if (ClsKnnAutoPanel != null) ClsKnnAutoPanel.Visibility = auto ? Visibility.Visible : Visibility.Collapsed;
-            if (TxtClsK != null)
+            if (ClsTune == null || ClsTuneKnnPanel == null) return;
+            if (!_clsTuneKnnHooked)
             {
-                TxtClsK.IsEnabled = !auto;
-                TxtClsK.ToolTip = auto ? "Chosen automatically: see the k range below." : null;
+                _clsTuneKnnHooked = true;
+                ClsTune.EnableBox.Checked += (_, __) => UpdateClsTuneGrid();
+                ClsTune.EnableBox.Unchecked += (_, __) => UpdateClsTuneGrid();
             }
-            if (ClsKnnAutoWarning != null)
-                ClsKnnAutoWarning.Visibility = auto && ClsSplit != null && ClsSplit.Method == ValidationMethod.None ? Visibility.Visible : Visibility.Collapsed;
+            bool knn = CmbClsAlgo?.SelectedIndex == (int)ClassifierType.KNN;
+            ClsTuneKnnPanel.Visibility = knn && ClsTune.IsOn ? Visibility.Visible : Visibility.Collapsed;
+            if (ClsTuneKRange != null) ClsTuneKRange.Visibility = ClsTuneKOnly ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private CancellationToken BeginKSearch()
+        private void ClsTuneKnnMode_Changed(object sender, SelectionChangedEventArgs e) => UpdateClsTuneGrid();
+        private void ClsTuneKRange_Changed(object sender, TextChangedEventArgs e) => UpdateClsTuneGrid();
+
+        private KnnKRange ClsKRange() => new KnnKRange(
+            ParseInt(TxtClsKMin?.Text, 1, 1, 100000), ParseInt(TxtClsKMax?.Text, 30, 1, 100000), ParseInt(TxtClsKStep?.Text, 1, 1, 100000));
+
+        private string ClsKRangeText()
         {
-            _clsKCts?.Cancel();
-            _clsKCts = new CancellationTokenSource();
-            ClsKSearchBar.Value = 0; ClsKSearchStatus.Text = "Searching k… 0%";
-            BtnClsKSearchCancel.IsEnabled = true;
-            ClsKSearchRunning.Visibility = Visibility.Visible;
-            ChkClsKnnAutoK.IsEnabled = false;
-            return _clsKCts.Token;
+            var r = ClsKRange();
+            int n = TuneGrids.KnnK(r.From, r.To, r.Step, int.MaxValue).Count;
+            return $"{n} values of k: {r.From} to {r.To}, step {r.Step}. Weight mode, metric and algorithm keep the values chosen above; " +
+                   "k larger than the training rows is skipped. The card plots accuracy and macro-F1 against k for train and validation rows.";
         }
 
-        private void ReportKSearch(int percent)
-        {
-            ClsKSearchBar.Value = Math.Max(0, Math.Min(100, percent));
-            if (BtnClsKSearchCancel.IsEnabled) ClsKSearchStatus.Text = $"Searching k… {percent}%";
-        }
+        // A tuning result whose only setting is k: k itself on the x axis instead of the combination number.
+        private static bool IsKOnly(TuneResult r) => r != null && r.ParamLabels.Length == 1 && r.Scores.Count > 0 && r.Scores[0].Config.Has("K");
 
-        private void EndKSearch()
+        private static void ShowKCurve(TuningCard card, TuneResult r)
         {
-            _clsKCts?.Dispose(); _clsKCts = null;
-            ClsKSearchRunning.Visibility = Visibility.Collapsed;
-            ChkClsKnnAutoK.IsEnabled = true;
-        }
-
-        private void ClsKSearchCancel_Click(object sender, RoutedEventArgs e)
-        {
-            _clsKCts?.Cancel();
-            ClsKSearchStatus.Text = "Cancelling after the current k…";
-            BtnClsKSearchCancel.IsEnabled = false;
-        }
-
-        // Page reset / new data: stop a running search and hide its card.
-        private void ClearKnnKSearch()
-        {
-            _clsKCts?.Cancel();
-            ShowKnnKSearch(null);
-        }
-
-        // null hides the card.
-        private void ShowKnnKSearch(TuneResult r)
-        {
-            var card = ClsKnnKCard;
-            if (card == null) return;
-            card.Result = r;
-            if (r == null)
-            {
-                card.Visibility = Visibility.Collapsed;
-                card.Grid.ItemsSource = null;
-                card.Caption.Text = "";
-                card.ChartA.Series = Array.Empty<ISeries>();
-                card.ChartB.Series = Array.Empty<ISeries>();
-                return;
-            }
-            card.Visibility = Visibility.Visible;
-            var m = r.Metrics;
+            if (card == null || !IsKOnly(r)) return;
             int bestK = KOf(r.Best);
-            string range = r.Scores.Count == 1 ? $"k = {KOf(r.Scores[0])}" : $"{r.Scores.Count} values of k from {KOf(r.Scores[0])} to {KOf(r.Scores[^1])}";
+            var m = r.Metrics;
             card.Caption.Text =
-                $"{range}: each k was {TuneHowText(r)}. " +
+                $"KNN, k from {KOf(r.Scores[0])} to {KOf(r.Scores[^1])} ({r.Scores.Count} values): each k was {TuneHowText(r)}. " +
                 (r.TestRows > 0 ? $"The {r.TestRows} test rows were not used here; they score only the final model. " : "No test share is set, so the final model has no test score. ") +
-                $"Best k = {bestK}, by {m.CriterionText} (ties go to the smaller k). " +
-                $"k = {bestK} was written into the Neighbors (k) box and used for the final model.";
-
+                $"Best k = {bestK}, by {m.CriterionText} (ties go to the smaller k). It was written into the Neighbors (k) box and used for the final model. " +
+                "Small k: training far above validation (overfitting); very large k: both fall (underfitting).";
             var table = TuneTable(r);
             table.Columns.Remove("#");
             card.Grid.ItemsSource = table.DefaultView;
-
             var ok = r.Scores.Where(s => s.Ok).ToList();
-            card.TitleA.Text = "Accuracy (%) by k";
-            card.TitleB.Text = "Macro-F1 by k";
+            card.TitleA.Text = m.A + " by k";
+            card.TitleB.Text = m.B + " by k";
             if (card.SubtitleA != null) card.SubtitleA.Text = "Train vs validation for each k · brick marker: best k";
             string bestName = $"Best k ({bestK})";
             card.ChartA.Series = TuneSeries(ok, s => s.TrainA, s => s.ValA, r.BestIndex, s => KOf(s), bestName);
             card.ChartB.Series = TuneSeries(ok, s => s.TrainB, s => s.ValB, r.BestIndex, s => KOf(s), bestName);
             card.ChartA.XAxes = KAxis(r); card.ChartB.XAxes = KAxis(r);
-            card.ChartA.YAxes = MakeAxes(m.A); card.ChartB.YAxes = MakeAxes(m.B);
-            card.ChartA.LegendPosition = card.ChartB.LegendPosition = LiveChartsCore.Measure.LegendPosition.Top;
             foreach (var chart in new[] { card.ChartA, card.ChartB })
                 chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
         }
@@ -130,8 +89,5 @@ namespace ArchiAI.Views
             axis.Labeler = v => Math.Abs(v - Math.Round(v)) < 1e-6 ? Math.Round(v).ToString(CultureInfo.InvariantCulture) : "";
             return new[] { axis };
         }
-
-        private static string KSearchText(TuneResult r) => r?.Best == null ? "Off"
-            : $"k = {KOf(r.Best)} of {KOf(r.Scores[0])}..{KOf(r.Scores[^1])} by {r.Metrics.CriterionText}";
     }
 }

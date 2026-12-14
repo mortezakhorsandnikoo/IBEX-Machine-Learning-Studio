@@ -25,7 +25,7 @@ namespace ArchiAI.Views
                 case 0: return new (string, FrameworkElement)[] { ("histogram", HistChart), ("correlation_matrix", CorrCanvas) };
                 case 1: return new (string, FrameworkElement)[] { ("missing", MissingChart), ("anomaly", AnomalyChart), ("normalize", NormChart), ("scree", ScreeChart), ("cumulative_variance", CumVarChart), ("pca_scatter", PcaScatterChart) };
                 case 2: return new (string, FrameworkElement)[] { ("cost", CostChart), ("train_scatter", TrainScatter), ("test_scatter", TestScatter), ("residual", ResidualChart), ("importance", ImportanceChart), ("poly_cost", PolyCostChart), ("poly_scatter", PolyScatterChart), ("poly_residual", PolyResidualChart), ("poly_importance", PolyImportanceChart), ("poly_degree_r2", PolyDegreeR2Chart), ("poly_degree_rmse", PolyDegreeRmseChart), ("lin_tuning_r2", LinTuneCard.ChartA), ("lin_tuning_rmse", LinTuneCard.ChartB), ("adv_tuning_r2", AdvTuneCard.ChartA), ("adv_tuning_rmse", AdvTuneCard.ChartB), ("adv_scatter", AdvScatter), ("adv_residual", AdvResidual), ("adv_learning", AdvLearnChart), ("adv_validation", AdvValChart), ("tree", AdvTreeCanvas) };
-                case 3: return new (string, FrameworkElement)[] { ("f1", ClsF1Chart), ("confusion_matrix", ClsConfCanvas), ("cls_tuning_accuracy", ClsTuneCard.ChartA), ("cls_tuning_f1", ClsTuneCard.ChartB), ("knn_k_accuracy", ClsKnnKCard.ChartA), ("knn_k_f1", ClsKnnKCard.ChartB) };
+                case 3: return new (string, FrameworkElement)[] { ("f1", ClsF1Chart), ("confusion_matrix", ClsConfCanvas), ("cls_tuning_accuracy", ClsTuneCard.ChartA), ("cls_tuning_f1", ClsTuneCard.ChartB) };
                 case 4: return new (string, FrameworkElement)[] { ("cluster_scatter", ClustScatter), ("elbow", ClustElbowChart), ("dendrogram", ClustDendroCanvas) };
                 case 5: return new (string, FrameworkElement)[] { ("compare_r2", CompareRegChart), ("compare_rmse", CompareRmseChart), ("compare_classification", CompareClsChart) };
                 case 6: return new (string, FrameworkElement)[] { ("visualization", VizCartesian), ("pie", VizPie), ("radar", VizPolar) };
@@ -43,7 +43,7 @@ namespace ArchiAI.Views
                     return new (string, DataGrid)[] { ("poly_degree_selection", PolyDegreeGrid), ("lin_tuning", LinTuneCard.Grid), ("adv_tuning", AdvTuneCard.Grid) }
                         .Where(t => t.Item2.IsVisible).ToArray();
                 case 3:
-                    return new (string, DataGrid)[] { ("classification_metrics", ClsMetricsGrid), ("cls_tuning", ClsTuneCard.Grid), ("knn_k_search", ClsKnnKCard.Grid) }
+                    return new (string, DataGrid)[] { ("classification_metrics", ClsMetricsGrid), ("cls_tuning", ClsTuneCard.Grid) }
                         .Where(t => t.Item2 == ClsMetricsGrid || t.Item2.IsVisible).ToArray();
                 case 5: return new (string, DataGrid)[] { ("model_comparison", CompareGrid) };
                 default: return new (string, DataGrid)[0];

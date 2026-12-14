@@ -239,39 +239,19 @@ namespace ArchiAI.ML
 
         // Grid search for this classifier on validation rows only (holdout or K-fold); the test rows
         // (same seed and Ratios as Run / CrossValidate) are never used. This engine is not changed.
+        // kOnly (KNN): search only k over that range (weights, metric and algorithm stay as set) instead of the
+        // small K × weights × metric grid; the result then reads as a validation curve of accuracy against k.
         public TuneResult Tune(MLDataset dataset, int targetCol, string[] featureNames, bool useKFold, int kFolds,
-            bool byMacroF1, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default)
+            bool byMacroF1, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default,
+            KnnKRange kOnly = null)
         {
             Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
             var sp = DataSplitter.Split(X.Length, Ratios, Seed);
             int trainRows = useKFold ? DataSplitter.Folds(sp.Pool, kFolds).Select(f => f.Train.Length).DefaultIfEmpty(0).Min() : sp.Train.Length;
-            var grid = TuneGrids.Classification(Type, trainRows);
-            var result = HyperparameterTuner.Search(X.Length, Ratios, Seed, useKFold, kFolds, grid,
-                TuneMetrics.Classification(byMacroF1),
-                (cfg, tr, va) =>
-                {
-                    var e = (ClassificationEngine)MemberwiseClone();
-                    e.Apply(cfg);
-                    var r = e.BuildResult(X, yIdx, classes, means, stds, tr, va, featureNames);
-                    return new TuneFoldScore(r.TrainAccuracy, r.TestAccuracy, r.TrainMacroF1, r.MacroF1);
-                }, progress, cancel);
-            result.Algorithm = Type.ToString();
-            return result;
-        }
-
-        // KNN "Find the best k": tries k = kMin, kMin + step, ..., kMax on validation rows only (holdout or
-        // K-fold, same folds as the normal run); weights, metric and algorithm stay as set. k values above the
-        // training rows (per fold) are skipped. The test rows are never used. This engine is not changed.
-        public TuneResult SearchK(MLDataset dataset, int targetCol, string[] featureNames, int kMin, int kMax, int kStep,
-            bool useKFold, int kFolds, bool byMacroF1, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default)
-        {
-            if (Type != ClassifierType.KNN) throw new InvalidOperationException("The k search is for KNN only.");
-            Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes, out double[] means, out double[] stds);
-            if (!useKFold && !Ratios.HasValidation) throw new ArgumentException(HyperparameterTuner.NoValidationMessage);
-            var sp = DataSplitter.Split(X.Length, Ratios, Seed);
-            int trainRows = useKFold ? DataSplitter.Folds(sp.Pool, kFolds).Select(f => f.Train.Length).DefaultIfEmpty(0).Min() : sp.Train.Length;
-            var grid = TuneGrids.KnnK(kMin, kMax, kStep, trainRows);
-            if (grid.Count == 0)
+            var grid = Type == ClassifierType.KNN && kOnly != null
+                ? TuneGrids.KnnK(kOnly.From, kOnly.To, kOnly.Step, trainRows)
+                : TuneGrids.Classification(Type, trainRows);
+            if (grid.Count == 0 && kOnly != null)
                 throw new ArgumentException($"No k to try: the range starts above the {trainRows} training rows" + (useKFold ? " per fold." : "."));
             var result = HyperparameterTuner.Search(X.Length, Ratios, Seed, useKFold, kFolds, grid,
                 TuneMetrics.Classification(byMacroF1),
@@ -282,7 +262,7 @@ namespace ArchiAI.ML
                     var r = e.BuildResult(X, yIdx, classes, means, stds, tr, va, featureNames);
                     return new TuneFoldScore(r.TrainAccuracy, r.TestAccuracy, r.TrainMacroF1, r.MacroF1);
                 }, progress, cancel);
-            result.Algorithm = "KNN";
+            result.Algorithm = Type.ToString();
             return result;
         }
 

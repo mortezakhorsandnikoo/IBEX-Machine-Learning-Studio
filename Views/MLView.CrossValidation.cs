@@ -9,7 +9,6 @@ namespace ArchiAI.Views
             // Tuning results belong to the old data too.
             LinTune.CancelRun(); AdvTune.CancelRun(); ClsTune.CancelRun();
             ShowTuning(LinTuneCard, null); ShowTuning(AdvTuneCard, null); ShowTuning(ClsTuneCard, null);
-            ClearKnnKSearch();
             AdvScaleWarning.Visibility = System.Windows.Visibility.Collapsed;
         }
 

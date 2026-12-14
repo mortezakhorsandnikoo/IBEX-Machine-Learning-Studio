@@ -56,6 +56,7 @@ internal static partial class Smoke
         clsSplit.Set(ValidationMethod.KFold, 20);
         var clsTune = Find<TuningOptions>(view, "ClsTune");
         clsTune.EnableBox.IsChecked = true;
+        Find<ComboBox>(view, "CmbClsTuneKnnMode").SelectedIndex = 1;   // k × weights × metric grid
         Click(view, "ClsTrain_Click");
         await Until(() => Find<TuningCard>(view, "ClsTuneCard").Result != null && Find<TextBox>(view, "TxtClsResults").Text.Contains("Test accuracy"));
         var card = Find<TuningCard>(view, "ClsTuneCard");

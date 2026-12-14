@@ -29,7 +29,6 @@ namespace ArchiAI.Views
             LinTune?.SetGrid(TuneGrids.Describe(TuneGrids.LinearLambda()) + " Needs L1 or L2 regularization.");
             UpdateAdvTuneGrid();
             UpdateClsTuneGrid();
-            InitKnnKSearch();
             if (ChkAdvStandardize != null)
             {
                 ChkAdvStandardize.Checked += (_, __) => UpdateAdvTauHint();
@@ -43,6 +42,8 @@ namespace ArchiAI.Views
         {
             if (ClsTune == null || CmbClsAlgo == null) return;
             var t = (ClassifierType)Math.Max(0, CmbClsAlgo.SelectedIndex);
+            RefreshClsTuneKnnPanel();
+            if (ClsTuneKOnly) { ClsTune.SetGrid(ClsKRangeText()); return; }
             string extra = t == ClassifierType.KNN ? " K values larger than the training rows are skipped." :
                            t == ClassifierType.LogisticRegression || t == ClassifierType.SVM ? " Penalty None is tuned as L2." : "";
             ClsTune.SetGrid(TuneGrids.Describe(TuneGrids.Classification(t, int.MaxValue)) + extra);
@@ -78,6 +79,7 @@ namespace ArchiAI.Views
             card.Grid.ItemsSource = TuneTable(r).DefaultView;
             var ok = r.Scores.Where(s => s.Ok).ToList();
             card.TitleA.Text = m.A + " by combination";
+            if (card.SubtitleA != null) card.SubtitleA.Text = TuningCard.DefaultSubtitleA;
             card.TitleB.Text = m.B + " by combination";
             card.ChartA.Series = TuneSeries(ok, s => s.TrainA, s => s.ValA, r.BestIndex);
             card.ChartB.Series = TuneSeries(ok, s => s.TrainB, s => s.ValB, r.BestIndex);
@@ -182,6 +184,8 @@ namespace ArchiAI.Views
             return new[] { axis };
         }
 
-        private static string TunedText(TuneResult r) => r?.Best == null ? "Off" : $"#{r.BestIndex} of {r.Scores.Count} by {r.Metrics.CriterionText}";
+        private static string TunedText(TuneResult r) => r?.Best == null ? "Off"
+            : IsKOnly(r) ? $"k = {KOf(r.Best)} of {KOf(r.Scores[0])}..{KOf(r.Scores[^1])} by {r.Metrics.CriterionText}"
+            : $"#{r.BestIndex} of {r.Scores.Count} by {r.Metrics.CriterionText}";
     }
 }
