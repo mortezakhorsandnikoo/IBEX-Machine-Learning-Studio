@@ -23,7 +23,7 @@ topic('start','Getting started','Welcome to IBEX Machine Learning Studio',
     h('Your first project'),
     steps('Open Dataset and import a CSV with a header row and numeric data.',
           'Inspect the preview, distributions and correlation matrix. Check what each column means and its units.',
-          'Use Prepare data to inspect missing values, scale features or apply PCA when appropriate.',
+          'Use Prepare data to inspect missing values and encode categories. Its Explore cards show outliers and PCA for the whole file and can remove outlier rows when you ask. Feature scaling, anomaly removal and PCA for a model are chosen later, inside each model, so they are fitted on the training rows only.',
           'Choose Regression for a continuous target, Classification for categories, or Clustering to find groups without a target.',
           'Select your settings, train, and inspect held-out results. Use K-fold evaluation when you need to see performance across several splits.',
           'Enter original feature values in Predict. Save the model where that option is available, and export the figures and tables you need.'),
@@ -78,15 +78,14 @@ topic('correlation','Dataset','Read the correlation matrix',
 ],('dataset','pca','anomalies'))
 
 topic('prepare','Prepare data','Prepare data: recommended workflow',
-      'Inspect, clean and transform the current dataset before training.',[
+      'Inspect and clean the current dataset before training.',[
     steps('Run Describe to inspect count, range, mean and spread for every column.',
           'Detect missing values and choose a handling method. Check how many rows remain.',
           'Encode categories if necessary and retain the mapping from original labels to codes.',
-          'Inspect anomalies. Remove rows only when there is a justified reason.',
-          'Choose normalization if feature scales differ substantially. Apply PCA only if reducing feature dimensions helps your task.',
+          'Feature scaling, anomaly removal and PCA are not on this page: choose them on each model page, where they are fitted on the training rows only.',
           'Review the resulting columns before selecting a target and training.'),
     p('Preparation changes the dataset used for subsequent training. Several tools write a derived CSV beside the source file, so use a writable folder and keep the original CSV. A Reset page action clears preparation reports only; it does not undo transformations or change the data and models retained by other pages.'),
-    note('Preparation is fitted to the current dataset before model evaluation. The app does not refit these steps separately inside each train/test split or K-fold training fold. Treat those scores as exploratory when preprocessing learned information from the evaluation rows. For a strict benchmark, fit preprocessing on training data only in a workflow that supports it.')
+    note('Steps that learn from the data (scaling, anomaly removal, PCA) moved into the model pages so they can be fitted on the training rows only and applied unchanged to the validation and test rows. Missing-value filling with a column mean, mode, minimum or maximum still uses the whole file; for a strict benchmark, remove incomplete rows or fill them from training data outside the app.')
 ],('missing','encoding','anomalies','normalization','pca','reset'))
 
 topic('describe','Prepare data','Describe: understand each column',
@@ -118,46 +117,44 @@ topic('encoding','Prepare data','Encode categorical values',
           'Select Encode. The preview table below updates at once. Click an encoded column in the list to see its codes. The encoded data is saved next to the original file; record the mapping so future inputs use exactly the same codes.',
           'Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns.'),
     p('Label codes follow alphabetical order and do not describe an ordered quantity. A distance-based or linear model can treat the difference between codes as a real distance, which is wrong for unordered categories such as cities. Use Ordinal when the categories have a natural order (small < medium < large) and One-hot when they do not.'),
-    note('The prediction preprocessing recipe preserves normalization and PCA, but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing.')
+    note('Each model keeps its own feature scaling and PCA for prediction, but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing.')
 ],('dataset','classification','prediction'))
 
-topic('anomalies','Prepare data','Detect anomalies with Gaussian density',
-      'Inspect unusual combinations of numeric values before deciding whether to remove rows.',[
-    steps('Choose Gaussian (Mahalanobis) in Anomaly Detection.',
-          'Set Threshold; the default is 0.001. Initially leave Remove anomalies from data unchecked.',
-          'Run Detect Anomalies and review flagged observations.',
-          'If justified, enable removal and run again. Check the retained data before training.'),
-    image('anomalies.png','Example anomaly diagnostic. A flagged point needs investigation; it is not automatically an error.'),
-    p('The detector standardizes the numeric columns and evaluates a multivariate Gaussian density using covariance and Mahalanobis distance. A row is flagged when its density falls below the threshold. Increasing the threshold generally flags more rows.'),
-    note('The threshold is a density cutoff, not a p-value or the probability that a row is wrong. All current numeric columns, including a target if present, influence the detector. Constant or dependent columns can cause covariance problems; inspect those columns before running it.'),
-    p('Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it.')
-],('correlation','normalization','prepare'))
+topic('anomalies','Prepare data','Remove anomalies from the training rows',
+      'Drop unusual training rows inside the model, without ever removing validation or test rows.',[
+    steps('On a model page (Linear, Polynomial or Advanced regression, or Classification), find the Anomaly removal section under Feature scaling.',
+          'Tick Remove anomalies (Gaussian, Mahalanobis) and set Threshold; the default is 0.001.',
+          'Train as usual. The results text reports how many training rows were removed.'),
+    p('The detector is fitted on the training rows only: it standardizes them, estimates their mean and covariance, and evaluates a multivariate Gaussian density with the Mahalanobis distance. A training row is dropped when its density falls below the threshold. Increasing the threshold generally removes more rows. For regression the target takes part in the detection together with the features; for classification only the features do.'),
+    note('Validation and test rows are never removed: a real new observation cannot be dropped either, so it is always predicted and scored. Under K-fold each fold detects anomalies again on its own training part. The threshold is a density cutoff, not a p-value or the probability that a row is wrong. Constant or dependent columns can cause covariance problems.'),
+    p('Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it, so compare the scores with and without removal. Clustering does not offer removal, because its results refer to row numbers.'),
+    p('Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which saves a copy of the file without them (and a backup of the original). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead.')
+],('normalization','pca','evaluation','prepare'), 'anomaly anomalies outlier outliers gaussian mahalanobis density threshold remove rows')
 
-topic('normalization','Prepare data','Normalize numeric values',
-      'Make feature scales more comparable while the target keeps its original values.',[
-    steps('Choose ZScore, MinMax or MaxAbs in Prepare data, and pick the target column (the last column by default).', 'Apply normalization and inspect the transformed values.',
-          'Train your model on the resulting dataset. For supported models, Predict accepts original feature values and applies the stored transformation.'),
-    bullets('ZScore subtracts the mean and divides by the standard deviation. It is useful when columns have different units or magnitudes.',
-            'MinMax maps the observed range to a common interval. New inputs outside the original range can produce values outside that interval.',
-            'MaxAbs divides by the largest absolute value, preserving zero and the sign of values.'),
-    note('Normalization scales only the feature columns. The selected target column is never normalized, so targets, predictions and metrics stay in original units. Choose ‘No target’ only for clustering-only data. Models train on the normalized features, while the Dataset page, its data preview, statistics and dataset exports keep showing the original values.'),
-    p('Applying transformations repeatedly changes the data repeatedly. Use the original CSV to start over rather than treating Reset page as undo. Scaling does not remove outliers or make a nonlinear relationship linear.')
-],('prediction','pca','evaluation','reset'))
+topic('normalization','Prepare data','Feature scaling (normalization) inside each model',
+      'Scale features inside the model, with statistics from the training rows only, so no test information leaks into it.',[
+    steps('Open a training page (Linear, Polynomial or Advanced regression, Classification or Clustering) and find Feature scaling under the random seed.',
+          'Choose None (the default), Z-score, Min-Max or Max-Abs, then train as usual.',
+          'In Predict, enter original feature values: the model stores its scaling and applies it for you.'),
+    bullets('Z-score subtracts the training-row mean and divides by the training-row standard deviation. It is useful when columns have different units or magnitudes.',
+            'Min-Max maps the training range of each feature to 0 to 1. Validation, test and new values outside that range fall outside 0 to 1, which is expected.',
+            'Max-Abs divides by the largest absolute training value, preserving zero and the sign of values.'),
+    note('Why inside the model: the mean, standard deviation, minimum or maximum are computed from the training rows only and then applied unchanged to the validation and test rows. Under K-fold every fold computes them again from its own training part. If they were computed from the whole file, information from the test rows would enter the preparation of the model (data leakage) and the test score would look better than it really is. For this reason the old Normalize step on Prepare data was removed. The target column is never scaled.'),
+    p('Clustering has no test rows, so its scaling uses all rows. Tree models (Random Forest, FastTree, LightGBM, XGBoost) give the same splits with or without scaling. Scaling does not remove outliers or make a nonlinear relationship linear.')
+],('prediction','pca','evaluation','reset'),'normalize normalization standardize standardization z-score zscore min-max minmax max-abs maxabs scaling data leakage')
 
-topic('pca','Prepare data','PCA: reduce dimensions and keep original prediction inputs',
-      'Train with principal components while entering familiar original features at prediction time.',[
-    steps('Open Prepare data and locate PCA.',
-          'For supervised training, place the target in the last column and enable Last column is target (Y). This preserves the outcome instead of mixing it into components.',
-          'Choose Variance Threshold, such as 0.95, to retain enough components to explain that fraction of feature variance, or choose Fixed Components and enter a positive count.',
-          'Run PCA. Review the component columns, scree plot, cumulative variance and PCA scatter.',
-          'Train using the preserved target column. When you open Predict, enter the original feature values; the model applies the saved PCA transformation internally.'),
-    image('pca-variance.png','Cumulative explained variance helps decide how many components to retain.'),
+topic('pca','Prepare data','PCA inside the model: reduce dimensions and keep original prediction inputs',
+      'Train on principal components fitted on the training rows, while entering familiar original features at prediction time.',[
+    steps('On a model page, find the PCA section under Feature scaling (below Anomaly removal).',
+          'Choose Keep a share of the variance and type a share such as 0.95, or Fixed number of components and type a count.',
+          'Train as usual. The results text reports how many components were kept and how much of the variance they explain.',
+          'In Predict, enter the original feature values; the model applies its saved PCA transformation internally. Save the model to keep it.'),
     image('pca-prediction.png','Prediction inputs retain original feature names even when training uses PCA components.'),
-    p('PCA standardizes input features and forms new axes ordered by explained variance. PC1 explains the most feature variance, PC2 the next most, and so on. A component combines several original features; it is not a new quantity the user must measure.'),
+    p('PCA standardizes the features and forms new axes ordered by explained variance. PC1 explains the most feature variance, PC2 the next most, and so on. The target is never part of PCA. On the supervised pages the means, scales and components are learned from the training rows only (each training fold under K-fold, after any anomaly removal) and every other row is projected with them unchanged. Clustering has no test rows, so its PCA uses all rows.'),
     note('A 0.95 variance threshold means 95% of feature variance, not 95% predictive accuracy. PCA can discard information useful for a target. Compare performance against a model using the original features.'),
-    p('Do not choose a component as your target when the goal is to predict the original outcome. If the target was included in PCA, reimport the source file and repeat with the target preserved. Loading only a previously exported PC1/PC2 CSV does not recover the original transformation recipe.'),
-    p('Save the newly trained model to retain its preprocessing recipe. Older models saved without that information may require transformed inputs or retraining from the original data.')
-],('prediction','normalization','save','evaluation'), 'principal components explained variance scree PCA1 PCA2 original features')
+    p('Prepare data also has Explore: PCA. It runs PCA on the whole file to show the scree plot, the cumulative variance and a PC1 / PC2 map (outliers found with Explore: outliers are drawn in red). It is for looking only and never changes the data; to train on components, use the PCA section on the model page.'),
+    p('Older models saved with a whole-file PCA from the previous Prepare data page still load and predict with their own recipe.')
+],('prediction','normalization','save','evaluation'), 'principal components explained variance PCA1 PCA2 PC1 PC2 original features reduce dimensions')
 
 topic('regression','Regression','Train a regression model',
       'Predict a continuous target and inspect error on data not used to fit the model.',[
@@ -186,14 +183,14 @@ regressors = [
   ['Degree controls the highest total power of a term; supported degrees are 1 through 8. Start with degree 2, or tick Find the best degree automatically so the degree is chosen on validation rows instead of by comparing test scores.',
    'Find the best degree automatically trains every degree from 1 to Max degree (N, default 5, up to 8) and scores each one on validation rows only: K-fold over the train rows or the Holdout validation share, following the Validation method (with None it asks you to choose one). The test rows are never used for the choice. Choose best by picks the highest validation R² or the lowest validation RMSE; ties go to the lower degree. With K-fold, Prefer the simpler degree (1-SE rule, on by default) takes the lowest degree whose mean score is within one standard error (std / √k) of the top score. The Degree selection card shows R² and RMSE by degree for train and validation, with the chosen degree marked in brick, and a table with the terms, scores (mean ± std under K-fold), time and result of each degree; a degree that diverges is listed with the reason and skipped. The chosen degree is then trained and scored once on the test set, and the usual metrics, equation and charts describe that model. A training score that keeps improving while the validation score gets worse means the higher degrees overfit.',
    'Iterations and Learning rate control optimization. Higher degrees can be numerically difficult, especially for large unscaled inputs.',
-   'Regularization works as in Linear regression: None (default), L1 (LASSO) or L2 (Ridge), with Lambda (λ, default 0.01) as the penalty strength. L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost of the polynomial terms (the intercept is not penalized), which keeps high degrees from fitting noise; L1 can push weak terms to zero. With Standardize features inside the model ticked, the penalty applies to the standardized terms. The automatic degree search uses the same setting for every degree.',
-   'Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you normalize on the Prepare data page or tick Standardize features inside the model (recommended when values are large, since raw powers can make gradient descent diverge). The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges after normalizing, tick Standardize features inside the model: normalizing columns does not scale their powers and products.'],
+   'Regularization works as in Linear regression: None (default), L1 (LASSO) or L2 (Ridge), with Lambda (λ, default 0.01) as the penalty strength. L2 adds λ·Σw² and L1 adds λ·Σ|w| to the cost of the polynomial terms (the intercept is not penalized), which keeps high degrees from fitting noise; L1 can push weak terms to zero. With a Feature scaling chosen, the penalty applies to the scaled terms. The automatic degree search uses the same setting for every degree.',
+   'Like scikit-learn PolynomialFeatures, every term up to the degree is created: powers (a², a³) and products between features (a·b, a²·b). No scaling happens unless you choose a Feature scaling (Z-score is recommended when values are large, since raw powers can make gradient descent diverge); it scales every term with statistics from the training rows only. The number of terms grows quickly with the degree and the number of features (up to 2,000 terms are allowed); the Coefficient magnitude chart lists the largest 40 terms, sorted; Enlarge opens every term in a scrollable, zoomable window, and exported images are widened so each term label has its own slot. If training diverges, choose Z-score under Feature scaling: it scales the powers and products themselves, not only the original columns.'],
   'A high degree can fit noise and behave badly outside the training range. Check held-out error, residuals and the stability of predictions near the range limits.',('linear','normalization')),
  ('normal-equation','Normal Equation','Solve a linear regression problem directly rather than iterating gradient steps.',
   ['ridge adds regularization to stabilize the linear solution. Its default is 0; increasing it penalizes larger coefficients.'],
   'Useful for a compact linear baseline. Highly dependent columns or too many features relative to rows can make an unregularized solution unstable.',('linear','correlation')),
  ('lwr','Locally Weighted Regression','Fit a local relationship around each prediction point.',
-  ['tau (τ) is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits. τ is in the units of the features: the raw prepared units by default, or standard deviations when Standardize features inside the model is on. Turn it on (or normalize on Prepare data) when columns have different units; otherwise the widest column dominates the distance, and a yellow warning appears when the feature spreads differ more than 10×.',
+  ['tau (τ) is the bandwidth. Smaller values emphasize nearby observations; larger values create smoother, less local fits. τ is in the units of the features: the raw prepared units by default, standard deviations with Feature scaling = Z-score, or fractions of the training range with Min-Max or Max-Abs. Choose a scaling when columns have different units; otherwise the widest column dominates the distance, and a yellow warning appears when the feature spreads differ more than 10×.',
    'λ (Ridge / L2) is a ridge penalty added to each local weighted least-squares solve, (XᵀWX + λI)·β = XᵀWy. It keeps the solve stable when few rows are nearby or columns are collinear and keeps local coefficients small; 0 means no regularization. L1 (Lasso) is not offered: it has no closed form and would need an iterative solve for every prediction point.'],
   'Local methods need nearby examples. Inputs far outside the observed region may be unreliable, and prediction can become slower as the dataset grows.',('normalization','prediction')),
  ('reg-forest','Random Forest regression','Average many trees to model nonlinear relationships and interactions.',
@@ -228,7 +225,7 @@ for id,title,summary,settings,advice,related in regressors:
     topic(id,'Regression algorithms',title,summary,[
         steps('Open Regression and select '+title+'.','Choose the target, type the Test % and choose the Validation method: None (default), Holdout % (a fixed validation share) or K-fold (k folds over the train rows). Train % is what is left.','Set the controls described below, then train and inspect the results.'),
         h('Settings'),bullets(*settings),h('Interpret and refine'),p(advice),
-        p('Use Predict with the feature names shown. For a model trained with a stored PCA or normalization recipe, enter original feature values. Save the model to retain that recipe.')],
+        p('Use Predict with the feature names shown. Enter original feature values: the model\'s own PCA and feature scaling are applied for you. Save the model to retain them.')],
         ('regression',)+related+('cross-validation','prediction'))
 
 topic('reg-metrics','Evaluation','Understand regression scores',
@@ -260,12 +257,12 @@ topic('classification','Classification','Train a classification model',
           'Review accuracy, precision, recall, F1 and the confusion matrix. The confusion matrix, per-class F1 chart and per-class table show Train, Validation (only with Holdout %) and Test side by side. With K-fold, inspect the fold table and Combined test accuracy.',
           'Use Predict with the expected feature values. Save the classifier as .aiclf and export results as needed.'),
     image('classification.png','Classification example with fold-by-fold training and test results.'),
-    note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you tick Standardize features inside the model; with it on, avoid interpreting standardized feature weights as raw-unit effects.'),
+    note('Class labels are categories even when represented by numbers. Class 2 is not necessarily twice class 1. Features are used as prepared unless you choose a Feature scaling; with one chosen, avoid interpreting scaled feature weights as raw-unit effects. The scaling is fitted on the training rows only and applied unchanged to the validation and test rows.'),
     p('Random splitting is not stratified or grouped. With few examples in a class, a training fold may not represent that class adequately. Inspect class counts before trusting a high overall accuracy.')
 ],('cls-logistic','cls-metrics','cross-validation','prediction','tuning'))
 
 classifiers = [
- ('cls-logistic','Logistic Regression','A baseline classifier using linear decision scores.','Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models. Regularization (None, L2, L1 or Elastic-Net) and Lambda (λ) set the penalty, with the same meaning as in Linear regression: L2 with λ = 0.01 is the default, a larger λ regularizes more, and L1 can set weak features' weights to exactly zero. L1 ratio appears only for Elastic-Net and sets the share of L1 (0 = pure L2, 1 = pure L1). scikit-learn's C is the inverse of λ.','Use it when a simple, interpretable baseline is valuable. Nonlinear class boundaries may require richer features or a different classifier.'),
+ ('cls-logistic','Logistic Regression','A baseline classifier using linear decision scores.','Iterations and Learning rate control optimization. The multiclass implementation uses one-vs-rest models. Regularization (None, L2, L1 or Elastic-Net) and Lambda (λ) set the penalty, with the same meaning as in Linear regression: L2 with λ = 0.01 is the default, a larger λ regularizes more, and L1 can set weak features\' weights to exactly zero. L1 ratio appears only for Elastic-Net and sets the share of L1 (0 = pure L2, 1 = pure L1). scikit-learn\'s C is the inverse of λ.','Use it when a simple, interpretable baseline is valuable. Nonlinear class boundaries may require richer features or a different classifier.'),
  ('cls-knn','K-Nearest Neighbors','Assign a class using nearby training examples.','K is the number of neighbors. Small K is sensitive to individual observations; larger K smooths the decision but can obscure small classes. Weight mode: Uniform (default) gives each neighbor one vote; Distance weights votes by 1 / distance, and rows at distance 0 decide alone, as in scikit-learn. Distance metric: Euclidean (default), Manhattan (sum of absolute differences) or Chebyshev (largest single difference). Algorithm: Brute force (default), KD Tree or Ball Tree decides how neighbors are found; all three give the same predictions, only the speed differs.','Distances depend on scaling and on which features you include. Training accuracy need not be 100% when K is greater than one.'),
  ('cls-naive','Naive Bayes','Use a Gaussian probability model within each class.','The Gaussian model estimates a mean and variance for features within each class. It does not use a neighbor count or a tree depth.','This is a useful fast baseline. Strongly dependent features or non-Gaussian class distributions can limit its assumptions.'),
  ('cls-svm','SVM (linear)','Separate classes using linear margin-based decision rules.','Regularization chooses None, L2 (default), L1 or Elastic-Net, and Lambda (λ) sets its strength: a larger λ gives a wider margin and smaller weights. L1 ratio appears only for Elastic-Net. The algorithm shown is a linear SVM, not an RBF-kernel SVM.','Scaling matters. A curved class boundary may remain difficult even after changing C.'),
@@ -279,7 +276,7 @@ for id,title,summary,settings,advice in classifiers:
     topic(id,'Classification algorithms',title+' classifier',summary,[
         steps('Select Classification and choose '+title+'.','Choose the numeric class target and evaluation settings.','Train, then review the confusion matrix and per-class results.'),
         h('Settings and behavior'),p(settings),h('What to check'),p(advice),
-        note('If Standardize features inside the model is ticked, the classifier standardizes features using the current data before splitting. This and any prior preparation must be considered when interpreting validation results.')],
+        note('If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way.')],
         ('classification','cls-metrics','evaluation','cross-validation'))
 
 topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion matrix',
@@ -336,7 +333,7 @@ topic('evaluation','Evaluation','Evaluate without misleading yourself',
             'Do not include outcome-derived columns or future information among inputs.',
             'A random row split does not respect time order, subjects or groups. Related observations can make scores look too optimistic.',
             'Preprocessing fitted on all data and repeated tuning against the same test rows reduce evaluation independence.'),
-    p('The studio is useful for exploring data and models, but its current preprocessing steps are performed before the evaluation split, and optional classifier standardization also uses the current dataset before splitting. K-fold does not automatically remove this limitation.'),
+    p('Feature scaling, anomaly removal and PCA are fitted inside each model on the training rows only (each training fold under K-fold), so they do not leak test information into the model. Missing-value filling on the Prepare data page still uses the whole file; keep that in mind for a strict benchmark.'),
     note('For a final benchmark, reserve independent observations and use a pipeline that fits transformations only on training data, applying the fitted transforms unchanged to evaluation data. Report the exact procedure with your scores.'),
     p('Large differences between folds can reflect small samples, unusual observations, imbalanced classes or real variability. Investigate rather than reporting only the best fold.')
 ],('cross-validation','compare','prepare','reg-metrics','cls-metrics'))
@@ -348,7 +345,7 @@ topic('clustering','Clustering','Find groups without a target',
           'Open Clustering, choose an algorithm and set its parameters.',
           'Run clustering and inspect labels, cluster sizes, silhouette and the scatter plot.',
           'Use Assign for an additional observation where available, and export the assignments and chart.'),
-    p('Clustering uses all current numeric columns as prepared; tick Standardize features before clustering to z-score them first. K-Modes is the exception: it uses the categorical columns you tick, including text columns from the file. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters.'),
+    p('Clustering uses all current numeric columns as prepared; choose a Feature scaling (Z-score, Min-Max or Max-Abs) to scale them first. Clustering has no test rows, so this scaling uses all rows. K-Modes is the exception: it uses the categorical columns you tick, including text columns from the file. The two-dimensional scatter uses a PCA projection for display. Groups that overlap in this projection may be better separated in the full feature space, and visually separated points do not prove useful clusters.'),
     p('Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure.'),
     note('Cluster numbers are identifiers, not ordered quality scores or known ground-truth classes. Different settings or runs can change both the grouping and its numbering.')
 ],('kmeans','kmedoids','kmodes','dbscan','hierarchical','fuzzy','save'))
@@ -358,7 +355,7 @@ for id,title,summary,settings,behavior in [
   'Initialization: k-means++ (default, as in scikit-learn) picks spread-out starting centers, each new one drawn with probability proportional to its squared distance from the centers already chosen (greedy variant: the best of 2 + ln k candidates). random starts from k random rows. Restarts (n_init, default 1) runs that many independent starts and keeps the one with the lowest WCSS. Click Show elbow method first: it plots the within-cluster sum of squares (WCSS) for k = 1 up to the largest k you enter and suggests the bend, using the chosen initialization. Click a point (or type k) to choose the number of clusters, then run. Iterations limits optimization; the results list the final WCSS (inertia), sizes and silhouette.',
   'Works best for compact groups under the selected distance representation. It assigns new observations to the nearest center and does not identify noise by itself.'),
  ('dbscan','DBSCAN','Find dense groups and identify noise without fixing the number of clusters.',
-  'Eps sets the neighborhood radius in feature space (standardized only when that option is ticked); MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily.',
+  'Eps sets the neighborhood radius in feature space (scaled only when a Feature scaling is chosen); MinPts sets the required neighborhood density. Increase Eps if almost everything is noise, or reduce it if separate groups merge too readily.',
   'Noise has label −1. Assign uses the nearest non-noise labeled training observation; it does not rerun a density test for the new point. Even a distant input may receive a cluster label. If every training point is noise, assignment remains −1.'),
  ('hierarchical','Hierarchical clustering','Merge nearby groups until the requested number remains.',
   'Choose a linkage rule, then click Show dendrogram to see the full merge tree. Click the tree at a height (or type the number of clusters): every branch crossing the red cut line becomes one cluster. Then run. Single linkage uses the nearest pair and can form chains; Complete uses the farthest pair; Average uses average pairwise distance.',
@@ -378,17 +375,17 @@ topic('kmedoids','Clustering algorithms','K-Medoids','Partition observations aro
     note('All current numeric columns influence clustering. Choose inputs based on meaningful similarity, not merely on which columns are available.')],('clustering', 'kmeans', 'normalization', 'visualize'),'pam k-medoids kmedoids medoid manhattan alternate build swap')
 topic('kmodes','Clustering algorithms','K-Modes','Cluster categorical (text) columns around the most frequent value per column.',[
     steps(*['Open Clustering and select K-Modes.', 'Set the parameters below and run clustering.', 'Inspect the scatter, group sizes and silhouette, then export assignments.']),
-    h('Settings'),p('K-Modes (Huang) clusters categorical data: each center is a mode, the most frequent value of every column in the cluster, and the distance between two rows is the number of columns in which they differ. Tick the categorical columns to use under Categorical columns. Every column of the imported file is listed, text columns included; by default text columns and numeric columns with at most 20 distinct values are ticked. Each distinct value is one category, and empty or missing values form their own (missing) category. Continuous numeric columns are not suitable: almost every value would be its own category. Initialization: Cao (default, as in the Python kmodes package) is deterministic and chooses rows that are both common and different from each other; Huang draws starting values by frequency; random starts from k distinct rows. Restarts apply to Huang and random. Click Show elbow method first: it plots the total number of mismatches for each k. Standardize features does not apply to K-Modes.'),h('Interpretation and new observations'),p('The results list the mode of every cluster. Assign takes one value per selected column and returns the cluster with the fewest mismatching columns. Silhouette uses the same mismatch count, and the scatter is a PCA projection of the one-hot (indicator) encoding, for display only.'),
+    h('Settings'),p('K-Modes (Huang) clusters categorical data: each center is a mode, the most frequent value of every column in the cluster, and the distance between two rows is the number of columns in which they differ. Tick the categorical columns to use under Categorical columns. Every column of the imported file is listed, text columns included; by default text columns and numeric columns with at most 20 distinct values are ticked. Each distinct value is one category, and empty or missing values form their own (missing) category. Continuous numeric columns are not suitable: almost every value would be its own category. Initialization: Cao (default, as in the Python kmodes package) is deterministic and chooses rows that are both common and different from each other; Huang draws starting values by frequency; random starts from k distinct rows. Restarts apply to Huang and random. Click Show elbow method first: it plots the total number of mismatches for each k. Feature scaling does not apply to K-Modes.'),h('Interpretation and new observations'),p('The results list the mode of every cluster. Assign takes one value per selected column and returns the cluster with the fewest mismatching columns. Silhouette uses the same mismatch count, and the scatter is a PCA projection of the one-hot (indicator) encoding, for display only.'),
     note('Only the ticked columns influence K-Modes. Remove identifiers such as names or IDs: each of their values is unique and adds no shared structure.')],('clustering', 'kmeans', 'encoding', 'visualize'),'k-modes kmodes categorical text cao huang mismatch hamming')
 
 topic('prediction','Prediction and saving','Predict with original feature values',
       'Apply the trained model and its saved preparation recipe to new observations.',[
     steps('Train a regression or classification model, or load a compatible saved model in the appropriate algorithm page.',
           'Read the feature names shown in Predict. Enter one finite numeric value for every required field, using the same units and meaning as the source data.',
-          'For a model prepared with the stored normalization/PCA pipeline, enter original feature values rather than inventing PC1 or PC2 values.',
+          'For a model trained with PCA, enter original feature values rather than inventing PC1 or PC2 values.',
           'Run prediction and read the numeric response or class label. For supported normalized targets, the prediction is restored to the original target scale.'),
     image('pca-prediction.png','Original-feature prediction after PCA: the stored transformation is applied internally.'),
-    note('Do not normalize an input manually and then feed it to a model that already stores that normalization; that applies the transformation twice. For encoded categories, use the correct numeric code and keep the mapping.'),
+    note('Do not scale an input manually: a model with a Feature scaling stores it and applies it to the original values you enter, so scaling by hand would apply it twice. For encoded categories, use the correct numeric code and keep the mapping.'),
     p('The recipe is available when preparation and training occur through the supported workflow and is retained by newly saved models. A standalone CSV of principal components or a legacy model without metadata cannot reconstruct the original feature mapping.'),
     p('A numerical prediction is not a guarantee. Inputs far outside the observed ranges can be unreliable. Check whether the new observation resembles the data on which you trained.')
 ],('pca','normalization','encoding','save','troubleshooting'))

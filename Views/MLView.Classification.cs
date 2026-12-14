@@ -111,7 +111,9 @@ namespace ArchiAI.Views
             if (TxtClsAnnHidden != null && int.TryParse(TxtClsAnnHidden.Text, out int ah) && ah > 0) engine.AnnHidden = ah;
             if (TxtClsAnnLayers != null && int.TryParse(TxtClsAnnLayers.Text, out int al) && al > 0) engine.AnnLayers = al;
 
-            engine.StandardizeFeatures = ChkClsStandardize.IsChecked == true;
+            engine.Scaling = FeatureScaling.FromIndex(ClsScaling.SelectedIndex);   // fitted on training rows only
+            if (!ClsPrep.TryRead(out var prep, out string prepError)) { TxtClsResults.Text = prepError; return; }
+            engine.Prep = prep;                                                     // anomalies / PCA: training rows only
             ClsCvTable.Show(null);
             int resetVersion = _pageResetVersions[3];
             var trainingData = _dataset;
@@ -138,7 +140,7 @@ namespace ArchiAI.Views
             TxtClsResults.Text = "Training...";
             try
             {
-                var pipeline = CapturePredictionRecipe(targetCol);
+                CapturePredictionRecipe(targetCol);   // rejects data whose preparation cannot be replayed
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 if (useCv)
                 {
@@ -155,6 +157,7 @@ namespace ArchiAI.Views
                     _clsResult = result;
                 }
                 clock.Stop();
+                var pipeline = PipelineWith(targetCol, _clsResult.Prep);   // the model's own PCA (training rows) joins the recipe
                 _clsResult.Pipeline = pipeline;
                 _clsResult.TargetName = pipeline.TargetName;
                 DisplayClsResults();
@@ -225,6 +228,7 @@ namespace ArchiAI.Views
                 sb.AppendLine($"Test accuracy: {r.TestAccuracy:F2}%   Macro-F1: {r.MacroF1:F3}");
             else
                 sb.AppendLine("No test share: only training (and validation) results are shown below.");
+            if (r.PrepSummary != null) sb.AppendLine(r.PrepSummary);
             TxtClsResults.Text = sb.ToString();
             ShowClsSplits();
         }

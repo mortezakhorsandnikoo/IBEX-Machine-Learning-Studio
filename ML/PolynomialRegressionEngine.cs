@@ -35,6 +35,11 @@ namespace ArchiAI.ML
         public double ValMAE { get; set; } = double.NaN;
         public bool HasTest => TestActual != null && TestActual.Length > 0;
         public string Equation { get; set; }
+        // Anomaly removal / PCA of this fit, fitted on its training rows (PCA goes into the prediction recipe).
+        public FittedTrainPrep Prep { get; set; }
+        public string PrepSummary { get; set; }
+        // Base features the terms are built from: the original columns, or PC1..PCk with PCA.
+        public string[] BaseFeatureNames { get; set; }
 
         // Predict for one raw feature vector (base features in column order, target excluded).
         // Expands to every monomial up to Degree (powers and products) exactly as training did.
@@ -152,12 +157,12 @@ namespace ArchiAI.ML
         // -------- Public: holdout train/test (unchanged signature) --------
         public static PolynomialRegressionResult Train(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, SplitRatios ratios, int seed = 42, bool standardize = false,
-            RegularizationType regularization = RegularizationType.None, double lambda = 0)
+            double learningRate, int iterations, SplitRatios ratios, int seed = 42, ScalingMethod scaling = ScalingMethod.None,
+            RegularizationType regularization = RegularizationType.None, double lambda = 0, TrainPrepOptions prep = null)
         {
-            BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
+            BuildBase(ds, targetCol, degree, out var B, out var y, out var baseNames, out var targetName);
             var sp = DataSplitter.Split(y.Length, ratios, seed);
-            return Fit(X, y, names, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, standardize, regularization, lambda);
+            return FitPrepared(B, y, baseNames, targetName, degree, sp.Train, sp.Test, sp.Validation, learningRate, iterations, scaling, regularization, lambda, prep);
         }
 
         // -------- Public: K-Fold cross-validation --------
@@ -166,10 +171,10 @@ namespace ArchiAI.ML
         // Without a test share the final model is fitted on all rows (no test score).
         public static PolynomialCVResult CrossValidate(
             MLDataset ds, int targetCol, int degree,
-            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, bool standardize = false,
-            RegularizationType regularization = RegularizationType.None, double lambda = 0)
+            double learningRate, int iterations, int kFolds, SplitRatios ratios, int seed = 42, ScalingMethod scaling = ScalingMethod.None,
+            RegularizationType regularization = RegularizationType.None, double lambda = 0, TrainPrepOptions prep = null)
         {
-            BuildFeatures(ds, targetCol, degree, out var X, out var y, out var names, out var targetName);
+            BuildBase(ds, targetCol, degree, out var B, out var y, out var baseNames, out var targetName);
             var sp = DataSplitter.Split(y.Length, ratios, seed);
             int[] pool = sp.Pool;
             var folds = DataSplitter.Folds(pool, kFolds);
@@ -181,7 +186,7 @@ namespace ArchiAI.ML
             var mae = new double[k];
             for (int f = 0; f < k; f++)
             {
-                var res = Fit(X, y, names, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, standardize, regularization, lambda);
+                var res = FitPrepared(B, y, baseNames, targetName, degree, folds[f].Train, folds[f].Validation, Array.Empty<int>(), learningRate, iterations, scaling, regularization, lambda, prep);
                 report.AddRegression(res.TrainActual, res.TrainPredictions, res.TestActual, res.TestPredictions);
                 r2[f] = res.R2;
                 rmse[f] = res.RMSE;
@@ -190,7 +195,7 @@ namespace ArchiAI.ML
             report.Complete();
 
             // Final model on every non-test row; its "test" is the held-out test set (empty if none).
-            var final = Fit(X, y, names, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, standardize, regularization, lambda);
+            var final = FitPrepared(B, y, baseNames, targetName, degree, pool, sp.Test, Array.Empty<int>(), learningRate, iterations, scaling, regularization, lambda, prep);
             if (sp.Test.Length > 0) report.AddFinalTest(pool.Length, sp.Test.Length, final.TrainR2, final.R2);
 
             return new PolynomialCVResult
@@ -211,53 +216,81 @@ namespace ArchiAI.ML
         }
 
         // -------- Shared feature builder --------
-        private static void BuildFeatures(
+        // Base features (target excluded) and target for every row; the terms are built per fit (after PCA).
+        private static void BuildBase(
             MLDataset ds, int targetCol, int degree,
-            out double[][] X, out double[] y, out string[] names, out string targetName)
+            out double[][] B, out double[] y, out string[] baseNames, out string targetName)
         {
             if (ds == null || ds.RowCount < 2)
                 throw new ArgumentException("Polynomial regression needs at least two numeric rows. Load and preprocess data first.");
             if (targetCol < 0 || targetCol >= ds.ColCount)
                 throw new ArgumentException("Invalid target column index.");
-            if (degree < 1) degree = 1;
 
             int cols = ds.ColCount;
             int[] featureCols = Enumerable.Range(0, cols).Where(c => c != targetCol).ToArray();
             if (featureCols.Length == 0)
                 throw new ArgumentException("Need at least one feature column besides the target.");
-
-            long termCount = PolynomialFeatures.Count(featureCols.Length, degree);
-            if (termCount > PolynomialFeatures.MaxTerms)
-                throw new ArgumentException($"Degree {degree} with {featureCols.Length} features creates {termCount:N0} polynomial terms " +
-                    $"(powers and products). The limit is {PolynomialFeatures.MaxTerms:N0}. Lower the degree or remove some feature columns.");
-            var terms = PolynomialFeatures.Terms(featureCols.Length, degree);
-            var baseNames = featureCols.Select(c => ds.Headers[c]).ToArray();
-            var nameList = terms.Select(t => PolynomialFeatures.Name(t, baseNames)).ToList();
+            CheckTermCount(featureCols.Length, Math.Max(1, degree));
 
             int rows = ds.RowCount;
-            X = new double[rows][];
+            B = new double[rows][];
             y = new double[rows];
-            var baseRow = new double[featureCols.Length];
             for (int i = 0; i < rows; i++)
             {
                 var rowData = ds.Rows[i];
                 if (rowData.Any(v => !double.IsFinite(v)))
                     throw new ArgumentException("Data contains missing or non-finite values. Clean the dataset before training.");
-                for (int k = 0; k < featureCols.Length; k++) baseRow[k] = rowData[featureCols[k]];
-                var expanded = PolynomialFeatures.Expand(baseRow, terms);
-                if (expanded.Any(v => !double.IsFinite(v)))
-                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
-                X[i] = expanded;
+                B[i] = featureCols.Select(c => rowData[c]).ToArray();
                 y[i] = rowData[targetCol];
             }
-            names = nameList.ToArray();
+            baseNames = featureCols.Select(c => ds.Headers[c]).ToArray();
             targetName = ds.Headers[targetCol];
         }
 
-        // -------- Shared fit core (standardize on train, GD, evaluate on test) --------
+        private static void CheckTermCount(int features, int degree)
+        {
+            long termCount = PolynomialFeatures.Count(features, degree);
+            if (termCount > PolynomialFeatures.MaxTerms)
+                throw new ArgumentException($"Degree {degree} with {features} features creates {termCount:N0} polynomial terms " +
+                    $"(powers and products). The limit is {PolynomialFeatures.MaxTerms:N0}. Lower the degree or remove some feature columns.");
+        }
+
+        // Every power and product up to the degree, for every row.
+        private static void ExpandAll(double[][] B, string[] baseNames, int degree, out double[][] X, out string[] names)
+        {
+            if (degree < 1) degree = 1;
+            CheckTermCount(baseNames.Length, degree);
+            var terms = PolynomialFeatures.Terms(baseNames.Length, degree);
+            names = terms.Select(t => PolynomialFeatures.Name(t, baseNames)).ToArray();
+            X = new double[B.Length][];
+            for (int i = 0; i < B.Length; i++)
+            {
+                var expanded = PolynomialFeatures.Expand(B[i], terms);
+                if (expanded.Any(v => !double.IsFinite(v)))
+                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
+                X[i] = expanded;
+            }
+        }
+
+        // One fit: anomaly removal / PCA fitted on trainIdx only (when chosen), then the terms, then Fit.
+        private static PolynomialRegressionResult FitPrepared(
+            double[][] B, double[] y, string[] baseNames, string targetName, int degree,
+            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, ScalingMethod scaling,
+            RegularizationType regularization, double lambda, TrainPrepOptions prep)
+        {
+            var fp = FittedTrainPrep.Fit(B, y, trainIdx, baseNames, prep);
+            ExpandAll(fp.ApplyAll(B), fp.FeatureNames, degree, out var X, out var names);
+            var res = Fit(X, y, names, targetName, degree, fp.Train, testIdx, valIdx, learningRate, iterations, scaling, regularization, lambda);
+            res.Prep = fp;
+            res.PrepSummary = fp.Summary(trainIdx.Length);
+            res.BaseFeatureNames = fp.FeatureNames;
+            return res;
+        }
+
+        // -------- Shared fit core (scale with train-row stats, GD, evaluate on test) --------
         private static PolynomialRegressionResult Fit(
             double[][] X, double[] y, string[] names, string targetName, int degree,
-            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, bool standardize,
+            int[] trainIdx, int[] testIdx, int[] valIdx, double learningRate, int iterations, ScalingMethod scaling,
             RegularizationType regularization = RegularizationType.None, double lambda = 0)
         {
             if (!double.IsFinite(lambda) || lambda < 0) lambda = 0;
@@ -266,21 +299,15 @@ namespace ArchiAI.ML
             if (iterations < 1) iterations = 1000;
             int nf = names.Length;
 
-            // Optional z-scoring of the expanded terms with TRAIN stats (only when the user asks for it).
-            // Off: gradient descent runs on the raw terms (mean 0, std 1 leaves them unchanged).
-            double[] mean = new double[nf], std = Enumerable.Repeat(1.0, nf).ToArray();
-            for (int f = 0; standardize && f < nf; f++)
-            {
-                double s = 0;
-                foreach (int i in trainIdx) s += X[i][f];
-                mean[f] = s / trainIdx.Length;
-                double sq = 0;
-                foreach (int i in trainIdx) { double d = X[i][f] - mean[f]; sq += d * d; }
-                std[f] = Math.Sqrt(sq / trainIdx.Length);
-                if (!double.IsFinite(mean[f]) || !double.IsFinite(std[f]))
-                    throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
-                if (std[f] < 1e-12) std[f] = 1.0;
-            }
+            // Optional scaling of the expanded terms with TRAIN-row statistics only (when the user asks for it);
+            // validation / test rows reuse them unchanged. None: gradient descent runs on the raw terms.
+            for (int f = 0; scaling != ScalingMethod.None && f < nf; f++)
+                foreach (int i in trainIdx)
+                    if (!double.IsFinite(X[i][f]))
+                        throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
+            FeatureScaling.Fit(nf, trainIdx, (i, f) => X[i][f], scaling, out double[] mean, out double[] std);
+            if (mean.Any(v => !double.IsFinite(v)) || std.Any(v => !double.IsFinite(v)))
+                throw new PolynomialTrainingException("The polynomial terms are too large to compute (overflow).", false);
 
             double Sx(int i, int f) => (X[i][f] - mean[f]) / std[f];
 
@@ -303,7 +330,7 @@ namespace ArchiAI.ML
                 }
                 b -= learningRate * (gB / m);
                 // Same penalty as Linear regression: L2 adds λ·Σw² (gradient 2λw), L1 adds λ·Σ|w| (gradient λ·sign(w)).
-                // The bias is not penalized. With "Standardize" on, the penalty applies to the standardized weights.
+                // The bias is not penalized. With feature scaling on, the penalty applies to the scaled weights.
                 for (int f = 0; f < nf; f++)
                 {
                     double pen = regularization == RegularizationType.L2 ? 2.0 * lambda * w[f]

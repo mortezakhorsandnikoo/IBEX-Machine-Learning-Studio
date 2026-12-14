@@ -20,23 +20,23 @@ internal static partial class Smoke
             return FormattableString.Invariant($"{x},{1 + 2 * x - 1.5 * x * x * x + rnd.NextDouble() * 0.6}");
         })));
         var ds = MLDataset.LoadCsv(cubic);
-        var search = PolynomialRegressionEngine.SelectDegree(ds, 1, 5, 0.01, 4000, SplitRatios.Default, 42, true, true, 5, DegreeCriterion.ValidationR2, null, true);
+        var search = PolynomialRegressionEngine.SelectDegree(ds, 1, 5, 0.01, 4000, SplitRatios.Default, 42, ScalingMethod.ZScore, true, 5, DegreeCriterion.ValidationR2, null, true);
         Assert(search.BestDegree == 3 && search.Scores.Count == 5, "Degree search finds the cubic signal (best " + search.BestDegree + ")");
         Assert(search.TestRows == 40 && search.ValidationRows == 160, "Degree search uses only the 160 non-test rows");
-        var holdout = PolynomialRegressionEngine.SelectDegree(ds, 1, 4, 0.01, 4000, new SplitRatios(0.6, 0.2, 0.2), 42, true, false, 5, DegreeCriterion.ValidationRmse);
+        var holdout = PolynomialRegressionEngine.SelectDegree(ds, 1, 4, 0.01, 4000, new SplitRatios(0.6, 0.2, 0.2), 42, ScalingMethod.ZScore, false, 5, DegreeCriterion.ValidationRmse);
         Assert(!holdout.UsedKFold && holdout.ValidationRows == 40 && holdout.BestDegree >= 3, "Validation split scores each degree");
-        var raw = PolynomialRegressionEngine.SelectDegree(ds, 1, 8, 0.05, 2000, SplitRatios.Default, 42, false, true, 5, DegreeCriterion.ValidationR2);
+        var raw = PolynomialRegressionEngine.SelectDegree(ds, 1, 8, 0.05, 2000, SplitRatios.Default, 42, ScalingMethod.None, true, 5, DegreeCriterion.ValidationR2);
         Assert(raw.Scores.Any(s => !s.Ok && s.Error != null) && raw.Scores.First(s => s.Degree == raw.BestDegree).Ok, "Diverging degrees are reported and skipped");
         bool noValidation = false;
-        try { PolynomialRegressionEngine.SelectDegree(ds, 1, 3, 0.01, 100, SplitRatios.Default, 42, false, false, 5, DegreeCriterion.ValidationR2); }
+        try { PolynomialRegressionEngine.SelectDegree(ds, 1, 3, 0.01, 100, SplitRatios.Default, 42, ScalingMethod.None, false, 5, DegreeCriterion.ValidationR2); }
         catch (ArgumentException) { noValidation = true; }
         Assert(noValidation, "Degree search without K-fold needs a validation share");
 
         // Regularization: L2 / L1 shrink the polynomial weights; None leaves them unchanged.
         double SumW(PolynomialRegressionResult r) => r.Weights.Sum(Math.Abs);
-        var plain = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, true);
-        var ridge = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, true, RegularizationType.L2, 0.1);
-        var lasso = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, true, RegularizationType.L1, 0.1);
+        var plain = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, ScalingMethod.ZScore);
+        var ridge = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, ScalingMethod.ZScore, RegularizationType.L2, 0.1);
+        var lasso = PolynomialRegressionEngine.Train(ds, 1, 3, 0.01, 4000, SplitRatios.Default, 42, ScalingMethod.ZScore, RegularizationType.L1, 0.1);
         Assert(SumW(ridge) < SumW(plain) && SumW(lasso) < SumW(plain), "Polynomial L2 and L1 shrink the weights");
 
         // UI: the sample curve, K-fold search (None is the default validation method).
@@ -47,7 +47,7 @@ internal static partial class Smoke
         var split = Find<ValidationSplitPanel>(view, "PolySplit");
         Assert(split.Method == ValidationMethod.None, "None is the default validation method");
         split.Set(ValidationMethod.KFold, 20);
-        Find<CheckBox>(view, "PolyStandardize").IsChecked = true;
+        Find<ComboBox>(view, "PolyScaling").SelectedIndex = (int)ScalingMethod.ZScore;
         Find<CheckBox>(view, "PolyAutoDegree").IsChecked = true;
         Assert(!Find<TextBox>(view, "PolyDegreeBox").IsEnabled && Find<StackPanel>(view, "PolyAutoPanel").Visibility == Visibility.Visible, "Auto mode replaces the fixed degree box");
         Find<TextBox>(view, "PolyMaxDegreeBox").Text = "4";
@@ -86,6 +86,6 @@ internal static partial class Smoke
         Find<TextBox>(view, "PolyDegreeBox").Text = "2";
         await Train(view);
         Assert(Field<PolynomialRegressionResult>(view, "_polyResult").Degree == 2 && !Find<Border>(view, "PolyDegreeCard").IsVisible, "Manual degree mode is unchanged");
-        Find<CheckBox>(view, "PolyStandardize").IsChecked = false;
+        Find<ComboBox>(view, "PolyScaling").SelectedIndex = (int)ScalingMethod.None;
     }
 }

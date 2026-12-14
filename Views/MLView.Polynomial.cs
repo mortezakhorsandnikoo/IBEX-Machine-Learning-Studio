@@ -119,7 +119,9 @@ namespace ArchiAI.Views
                 return;
             }
             int seed = ParseSeed(PolySeedBox?.Text);
-            bool standardize = PolyStandardize?.IsChecked == true;
+            var scaling = FeatureScaling.FromIndex(PolyScaling?.SelectedIndex ?? 0);   // fitted on training rows only
+            bool standardize = scaling != ScalingMethod.None;
+            if (!PolyPrep.TryRead(out var prep, out string prepError)) { SetPolyStatus(prepError, warning: true); return; }
             var polyReg = PolyRegCombo == null ? RegularizationType.None : (RegularizationType)PolyRegCombo.SelectedIndex;
             double polyLambda = 0;
             if (polyReg != RegularizationType.None &&
@@ -136,28 +138,30 @@ namespace ArchiAI.Views
             if (autoDegree) degree = 1;   // advice on failure refers to the simplest model
             try
             {
-                var pipeline = CapturePredictionRecipe(target);
+                CapturePredictionRecipe(target);   // rejects data whose preparation cannot be replayed
                 PolynomialCVResult cv = null;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 var result = await Task.Run(() =>
                 {
                     if (autoDegree)
                     {
-                        search = PolynomialRegressionEngine.SelectDegree(dataset, target, maxDegree, lr, iters, ratios, seed, standardize,
-                            searchKFold, folds, criterion, searchProgress, oneSE, polyReg, polyLambda);
+                        search = PolynomialRegressionEngine.SelectDegree(dataset, target, maxDegree, lr, iters, ratios, seed, scaling,
+                            searchKFold, folds, criterion, searchProgress, oneSE, polyReg, polyLambda, prep);
                         degree = search.BestDegree;
                     }
                     if (useCV)
                     {
-                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, ratios, seed, standardize, polyReg, polyLambda);
+                        cv = PolynomialRegressionEngine.CrossValidate(dataset, target, degree, lr, iters, folds, ratios, seed, scaling, polyReg, polyLambda, prep);
                         return cv.FinalModel;
                     }
-                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, ratios, seed, standardize, polyReg, polyLambda);
+                    return PolynomialRegressionEngine.Train(dataset, target, degree, lr, iters, ratios, seed, scaling, polyReg, polyLambda, prep);
                 });
                 clock.Stop();
+                var pipeline = PipelineWith(target, result.Prep);   // the model's own PCA (training rows) joins the recipe
                 _polyResult = result;
                 _polyCrossValidated = useCV;
                 PolyDisplayResults(cv);
+                if (result.PrepSummary != null) PolyMetricsText.Text += "\n" + result.PrepSummary;
                 if (search != null)
                     PolyMetricsText.Text = $"Best degree (automatic): {search.BestDegree} of 1–{search.Scores.Count}, by {PolyCriterionText(search.Criterion)}\n" + PolyMetricsText.Text;
                 // LiveCharts must measure a visible surface before accepting its first series.
@@ -190,7 +194,8 @@ namespace ArchiAI.Views
                     clock.Elapsed,
                     MLRunHistory.Settings(("Degree", search != null ? $"{degree} (auto, best of 1–{search.Scores.Count} by {PolyCriterionText(search.Criterion)})" : (object)degree), ("Learning rate", lr), ("Iterations", iters),
                         ("Regularization", polyReg == RegularizationType.None ? "None" : $"{polyReg} (λ = {polyLambda:G4})"),
-                        ("Standardize inside model", standardize ? "On" : "Off"), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
+                        ("Feature scaling", FeatureScaling.Label(scaling)),
+                        ("Anomalies (training rows)", prep.AnomalyLabel), ("PCA (training rows)", prep.PcaLabel), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
             }
             catch (PolynomialTrainingException ex)
             {
@@ -221,24 +226,13 @@ namespace ArchiAI.Views
             PolyChartStatus.Foreground = warning ? PolyStatusWarning : PolyStatusNormal;
         }
 
-        // Feature columns (target excluded) that no Normalize step has scaled. PCA outputs count as scaled.
-        private List<string> UnscaledFeatures(int target)
-        {
-            var scaled = new HashSet<string>(_preprocessingSteps
-                .SelectMany(s => s.Normalization?.Columns ?? (s.Outputs ?? Array.Empty<string>())), StringComparer.Ordinal);
-            return _dataset.Headers.Where((h, i) => i != target && !scaled.Contains(h)).ToList();
-        }
-
-        // Advice that fits the situation: "normalize first" only when the data is not normalized yet.
+        // Advice that fits the situation: "choose a feature scaling" only when none is chosen.
         private string PolyFailureAdvice(PolynomialTrainingException ex, int target, int degree, double lr, bool standardize)
         {
             var sb = new System.Text.StringBuilder("Could not train: " + ex.Message);
-            var unscaled = _dataset == null ? new List<string>() : UnscaledFeatures(target);
-            if (!standardize && unscaled.Count > 0)
-            {
-                string cols = unscaled.Count <= 4 ? string.Join(", ", unscaled) : $"{string.Join(", ", unscaled.Take(4))} and {unscaled.Count - 4} more";
-                sb.Append($"\n• The data is not normalized ({cols}). If you haven't done it yet, go to Prepare data → Normalize and do it first, then train again.");
-            }
+            if (!standardize)
+                sb.Append("\n• Feature scaling is None. Choose Z-score (or Min-Max) under Feature scaling above: each polynomial term is then " +
+                          "scaled with statistics from the training rows only, and the current learning rate then usually works.");
             if (ex.Diverged)
             {
                 double max = ex.MaxStableLearningRate;
@@ -246,16 +240,12 @@ namespace ArchiAI.Views
                     sb.Append($"\n• Lower the learning rate. With degree {degree} the largest stable value is about {max:G2}; try {NiceBelow(max / 2):G2} (you used {lr:G4}).");
                 else
                     sb.Append($"\n• Lower the learning rate (you used {lr:G4}), for example by a factor of 10.");
-                if (!standardize)
-                    sb.Append("\n• Normalizing the columns does not scale their powers and products (a z-score of 5 becomes 125 as x³), " +
-                              "so the terms stay very uneven. Tick \"Standardize features inside the model\" to scale each polynomial term; " +
-                              "the current learning rate then usually works." +
-                              (double.IsFinite(ex.MaxStableLearningRate) && ex.MaxStableLearningRate < 1e-4
-                                  ? " (A learning rate this small would need a very large number of iterations.)" : ""));
+                if (!standardize && double.IsFinite(ex.MaxStableLearningRate) && ex.MaxStableLearningRate < 1e-4)
+                    sb.Append(" (A learning rate this small would need a very large number of iterations, so scaling is the better fix.)");
                 sb.Append("\n• Or lower the degree: higher powers make the terms much larger and more alike, so gradient descent needs a smaller step.");
             }
             else
-                sb.Append("\n• Lower the degree, or normalize the data so powers of large values stay finite.");
+                sb.Append("\n• Lower the degree, or choose a Feature scaling so powers of large values stay finite.");
             return sb.ToString();
         }
 

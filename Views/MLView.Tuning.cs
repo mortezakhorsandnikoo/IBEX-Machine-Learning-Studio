@@ -29,11 +29,7 @@ namespace ArchiAI.Views
             LinTune?.SetGrid(TuneGrids.Describe(TuneGrids.LinearLambda()) + " Needs L1 or L2 regularization.");
             UpdateAdvTuneGrid();
             UpdateClsTuneGrid();
-            if (ChkAdvStandardize != null)
-            {
-                ChkAdvStandardize.Checked += (_, __) => UpdateAdvTauHint();
-                ChkAdvStandardize.Unchecked += (_, __) => UpdateAdvTauHint();
-            }
+            if (AdvScaling != null) AdvScaling.SelectionChanged += (_, __) => UpdateAdvTauHint();
         }
 
         private void UpdateAdvTuneGrid() => AdvTune?.SetGrid(TuneGrids.Describe(TuneGrids.Regression(AdvType())));

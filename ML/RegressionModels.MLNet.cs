@@ -121,7 +121,8 @@ namespace ArchiAI.ML
     // ═══════════════ ONLINE GRADIENT DESCENT ═══════════════
     public class OgdModel : IRegressionModel, IStandardizable
     {
-        public bool StandardizeFeatures { get; set; }
+        public ScalingMethod Scaling { get; set; }
+        private double[] _off, _scale;   // scaling fitted on the training rows (null = none)
         private readonly MLContext _ml = new MLContext(seed: 42);
         private readonly MLNetAdapter _adapter;
         private ITransformer _model;
@@ -139,9 +140,17 @@ namespace ArchiAI.ML
             if (p.ContainsKey("learningRate")) _lr = Math.Max(1e-4, p["learningRate"]);
             if (p.ContainsKey("l2")) _l2 = Math.Max(0, p["l2"]);
         }
+        private float[][] Scale(float[][] X)
+        {
+            if (_off == null) return X;
+            return X.Select(r => { var o = new float[r.Length]; for (int j = 0; j < r.Length; j++) o[j] = (float)((r[j] - _off[j]) / _scale[j]); return o; }).ToArray();
+        }
         public void Train(Dataset data)
         {
-            var dv = _adapter.ToDataView(data);
+            _off = _scale = null;
+            if (Scaling != ScalingMethod.None && data.X.Length > 0)
+                Std.Fit(data.X, out _off, out _scale, Scaling);   // training rows only
+            var dv = _adapter.ToDataView(new Dataset { X = Scale(data.X), y = data.y });
             _schema = dv.Schema;
             var ogd = _ml.Regression.Trainers.OnlineGradientDescent(new OnlineGradientDescentTrainer.Options
             {
@@ -151,17 +160,31 @@ namespace ArchiAI.ML
                 LabelColumnName = "Label",
                 FeatureColumnName = "Features"
             });
-            _model = StandardizeFeatures
-                ? _ml.Transforms.NormalizeMeanVariance("Features").Append(ogd).Fit(dv)
-                : ogd.Fit(dv);
+            _model = ogd.Fit(dv);
         }
         public float[] Predict(float[][] X)
         {
-            var dv = _adapter.ToDataView(new Dataset { X = X, y = new float[X.Length] });
+            var dv = _adapter.ToDataView(new Dataset { X = Scale(X), y = new float[X.Length] });
             return _ml.Data.CreateEnumerable<MLNetAdapter.ModelOutput>(_model.Transform(dv), false).Select(o => o.Score).ToArray();
         }
-        public string SaveState() { using var ms = new MemoryStream(); _ml.Model.Save(_model, _schema, ms); return Convert.ToBase64String(ms.ToArray()); }
-        public void LoadState(string s) { using var ms = new MemoryStream(Convert.FromBase64String(s)); _model = _ml.Model.Load(ms, out _schema); }
+        private class OgdState { public string Model; public double[] Offset; public double[] Scale; }
+        // Unscaled: plain base64 model bytes (the old format). Scaled: JSON with the model and the training-row scaling.
+        public string SaveState()
+        {
+            using var ms = new MemoryStream(); _ml.Model.Save(_model, _schema, ms);
+            string b64 = Convert.ToBase64String(ms.ToArray());
+            return _off == null ? b64 : System.Text.Json.JsonSerializer.Serialize(new OgdState { Model = b64, Offset = _off, Scale = _scale }, RegModelIO.J);
+        }
+        public void LoadState(string s)
+        {
+            _off = _scale = null;
+            if (s.TrimStart().StartsWith("{"))
+            {
+                var st = System.Text.Json.JsonSerializer.Deserialize<OgdState>(s, RegModelIO.J);
+                _off = st.Offset; _scale = st.Scale; s = st.Model;
+            }
+            using var ms = new MemoryStream(Convert.FromBase64String(s)); _model = _ml.Model.Load(ms, out _schema);
+        }
         public void Dispose() { }
     }
 }
