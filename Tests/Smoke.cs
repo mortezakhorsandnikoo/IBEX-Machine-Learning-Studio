@@ -206,6 +206,31 @@ internal static partial class Smoke
                 Assert(sameVote, $"KNN {metric}: KD Tree and Ball Tree predict the same as brute force");
             }
             Assert(KnnSearch.NormAlgorithm("KD Tree") == "kd_tree" && KnnSearch.NormAlgorithm("ball_tree") == "ball_tree" && KnnSearch.NormAlgorithm(null) == "brute", "KNN algorithm names");
+
+            // leaf_size changes only the tree's shape (speed / memory), never the neighbors or the vote.
+            foreach (var algo in new[] { "kd_tree", "ball_tree" })
+            {
+                var reference = KnnSearch.Build(tx, "euclidean", "brute");
+                bool sameLeaf = true, sameLeafVote = true;
+                int prevNodes = int.MaxValue; bool fewerNodes = true;
+                foreach (int leaf in new[] { 1, 2, 5, 30, 1000 })
+                {
+                    var s = KnnSearch.Build(tx, "euclidean", algo, leaf);
+                    fewerNodes &= s.LeafSize == leaf && s.NodeCount <= prevNodes; prevNodes = s.NodeCount;
+                    for (int q = 0; q < 30; q++)
+                    {
+                        var x = q < 10 ? tx[q] : new[] { Math.Round(rnd.NextDouble() * 10), Math.Round(rnd.NextDouble() * 10, 1), rnd.NextDouble() };
+                        foreach (int k in new[] { 1, 7 })
+                        {
+                            sameLeaf &= reference.Query(x, k).SequenceEqual(s.Query(x, k));
+                            sameLeafVote &= Knn.Predict(tx, ty, 3, x, k, "distance", "euclidean", "brute") == Knn.Predict(tx, ty, 3, x, k, "distance", "euclidean", algo, leaf);
+                        }
+                    }
+                }
+                Assert(sameLeaf && sameLeafVote, $"KNN {algo}: every leaf size finds the same neighbors and predictions");
+                Assert(fewerNodes, $"KNN {algo}: a larger leaf size builds a smaller tree");
+            }
+            Assert(KnnSearch.NormLeafSize(0) == 30 && KnnSearch.NormLeafSize(-3) == 30 && KnnSearch.NormLeafSize(12) == 12, "KNN leaf size: 0 (older saved models) means 30");
         }
 
         string path = Path.Combine(output, "cv-classification.csv");

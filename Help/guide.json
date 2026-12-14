@@ -1220,6 +1220,10 @@
         "Text": "Algorithm decides how the nearest neighbors are found, as scikit-learn's algorithm option. Brute force (default) measures the distance to every training row. KD Tree splits the training rows into nested boxes, one feature at a time; Ball Tree groups them into nested balls (a center and a radius). Both trees skip whole groups that cannot contain one of the K nearest rows. All three work with every weight mode and distance metric and give exactly the same neighbors and predictions; only the speed differs. Trees help most with many training rows and few features; with many features, Brute force is often just as fast."
       },
       {
+        "Kind": "paragraph",
+        "Text": "Leaf size is used only by KD Tree and Ball Tree (the box is greyed out for Brute force), as scikit-learn's leaf_size, default 30. The tree keeps splitting the training rows until a group holds at most this many rows; inside such a leaf every row is compared one by one. Leaf size has no effect on the neighbors found, the predictions or the accuracy; it only changes speed and memory. A smaller value makes a deeper tree that takes longer to build and uses more memory; a larger value makes a shallower tree but more one-by-one comparisons in each leaf. Saved models and Compare models keep the leaf size of tree runs."
+      },
+      {
         "Kind": "heading",
         "Text": "What to check"
       },

@@ -39,6 +39,7 @@ namespace ArchiAI.ML
         public string KnnWeights { get; set; }      // "uniform" (default, also for older files) or "distance"
         public string KnnMetric { get; set; }       // "euclidean" (default), "manhattan" or "chebyshev"
         public string KnnAlgorithm { get; set; }    // neighbor search: "brute" (default, also for older files), "kd_tree" or "ball_tree"
+        public int KnnLeafSize { get; set; }        // tree leaf_size for kd_tree / ball_tree; 0 (older files) = 30
         public ClsTreeDTO[] Forest { get; set; }    // random forest
         public double[][][] AnnW { get; set; }      // neural net
         public double[][] AnnB { get; set; }
@@ -111,20 +112,21 @@ namespace ArchiAI.ML
         public static int Predict(double[][] X, int[] y, int nClasses, double[] x, int k, string weights, string metric) =>
             Predict(X, y, nClasses, x, k, weights, metric, "brute");
 
-        // algorithm: "brute" (default), "kd_tree" or "ball_tree". The answer is the same for all three.
-        public static int Predict(double[][] X, int[] y, int nClasses, double[] x, int k, string weights, string metric, string algorithm)
+        // algorithm: "brute" (default), "kd_tree" or "ball_tree"; leafSize is the trees' leaf_size.
+        // The answer is the same for every algorithm and leaf size.
+        public static int Predict(double[][] X, int[] y, int nClasses, double[] x, int k, string weights, string metric, string algorithm, int leafSize = KnnSearch.DefaultLeafSize)
         {
             if (X.Length == 0) return 0;
-            return Classifier(X, y, nClasses, k, weights, metric, algorithm)(x);
+            return Classifier(X, y, nClasses, k, weights, metric, algorithm, leafSize)(x);
         }
 
         // Builds the search structure once and returns a reusable classifier.
-        public static Func<double[], int> Classifier(double[][] X, int[] y, int nClasses, int k, string weights, string metric, string algorithm)
+        public static Func<double[], int> Classifier(double[][] X, int[] y, int nClasses, int k, string weights, string metric, string algorithm, int leafSize = KnnSearch.DefaultLeafSize)
         {
             if (X == null || X.Length == 0) return _ => 0;
             int nc = Math.Max(nClasses, y.Max() + 1);
             string w = NormWeights(weights);
-            var search = KnnSearch.Build(X, metric, algorithm);
+            var search = KnnSearch.Build(X, metric, algorithm, leafSize);
             return x => Vote(search.Query(x, k), y, nc, w);
         }
     }
@@ -141,7 +143,7 @@ namespace ArchiAI.ML
                 case ClassifierType.LogisticRegression:
                     return x => { double best = double.NegativeInfinity; int bi = 0; for (int c = 0; c < nClasses; c++) { var w = st.LogW[c]; double z = w[nFeat]; for (int j = 0; j < nFeat; j++) z += w[j] * x[j]; double p = 1.0 / (1.0 + Math.Exp(-z)); if (p > best) { best = p; bi = c; } } return bi; };
                 case ClassifierType.KNN:
-                    return Knn.Classifier(st.KnnX, st.KnnY, nClasses, st.K, st.KnnWeights, st.KnnMetric, st.KnnAlgorithm);
+                    return Knn.Classifier(st.KnnX, st.KnnY, nClasses, st.K, st.KnnWeights, st.KnnMetric, st.KnnAlgorithm, st.KnnLeafSize);
                 case ClassifierType.NaiveBayes:
                     return x => { double best = double.NegativeInfinity; int bi = 0; for (int c = 0; c < nClasses; c++) { double lp = Math.Log(st.NbPrior[c] + 1e-12); for (int j = 0; j < nFeat; j++) { double v = st.NbVar[c][j], dd = x[j] - st.NbMean[c][j]; lp += -0.5 * Math.Log(2 * Math.PI * v) - (dd * dd) / (2 * v); } if (lp > best) { best = lp; bi = c; } } return bi; };
                 case ClassifierType.SVM:
