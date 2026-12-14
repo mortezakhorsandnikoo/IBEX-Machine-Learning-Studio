@@ -20,7 +20,7 @@
         "Items": [
           "Open Dataset and import a CSV with a header row and numeric data.",
           "Inspect the preview, distributions and correlation matrix. Check what each column means and its units.",
-          "Use Prepare data to inspect missing values and encode categories. Feature scaling, anomaly removal and PCA are chosen later, inside each model, so they are fitted on the training rows only.",
+          "Use Prepare data to inspect missing values and encode categories. Its Explore cards show outliers and PCA for the whole file and can remove outlier rows when you ask. Feature scaling, anomaly removal and PCA for a model are chosen later, inside each model, so they are fitted on the training rows only.",
           "Choose Regression for a continuous target, Classification for categories, or Clustering to find groups without a target.",
           "Select your settings, train, and inspect held-out results. Use K-fold evaluation when you need to see performance across several splits.",
           "Enter original feature values in Predict. Save the model where that option is available, and export the figures and tables you need."
@@ -338,7 +338,7 @@
       {
         "Kind": "steps",
         "Items": [
-          "On a model page (Linear, Polynomial or Advanced regression, or Classification), find Anomalies and PCA under Feature scaling.",
+          "On a model page (Linear, Polynomial or Advanced regression, or Classification), find the Anomaly removal section under Feature scaling.",
           "Tick Remove anomalies (Gaussian, Mahalanobis) and set Threshold; the default is 0.001.",
           "Train as usual. The results text reports how many training rows were removed."
         ]
@@ -354,6 +354,10 @@
       {
         "Kind": "paragraph",
         "Text": "Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it, so compare the scores with and without removal. Clustering does not offer removal, because its results refer to row numbers."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which saves a copy of the file without them (and a backup of the original). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead."
       }
     ],
     "Related": [
@@ -412,7 +416,7 @@
       {
         "Kind": "steps",
         "Items": [
-          "On a model page, find Anomalies and PCA under Feature scaling.",
+          "On a model page, find the PCA section under Feature scaling (below Anomaly removal).",
           "Choose Keep a share of the variance and type a share such as 0.95, or Fixed number of components and type a count.",
           "Train as usual. The results text reports how many components were kept and how much of the variance they explain.",
           "In Predict, enter the original feature values; the model applies its saved PCA transformation internally. Save the model to keep it."
@@ -430,6 +434,10 @@
       {
         "Kind": "note",
         "Text": "A 0.95 variance threshold means 95% of feature variance, not 95% predictive accuracy. PCA can discard information useful for a target. Compare performance against a model using the original features."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Prepare data also has Explore: PCA. It runs PCA on the whole file to show the scree plot, the cumulative variance and a PC1 / PC2 map (outliers found with Explore: outliers are drawn in red). It is for looking only and never changes the data; to train on components, use the PCA section on the model page."
       },
       {
         "Kind": "paragraph",

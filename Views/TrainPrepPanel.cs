@@ -6,8 +6,8 @@ using System.Windows.Media;
 
 namespace ArchiAI.Views
 {
-    // Anomaly removal and PCA on a model page (they replaced the Prepare data steps). On the supervised
-    // pages both are fitted on the training rows only; on Clustering (AllRows = true) on all rows.
+    // Anomaly removal and PCA on a model page, shown as two separate sections one under the other. On the
+    // supervised pages both are fitted on the training rows only; on Clustering (AllRows = true) on all rows.
     public sealed class TrainPrepPanel : StackPanel
     {
         private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(0x17, 0x2B, 0x45));
@@ -20,31 +20,41 @@ namespace ArchiAI.Views
         public ComboBox PcaCombo { get; }
         public TextBox PcaValueBox { get; }
         private readonly Grid thresholdRow, pcaValueRow;
-        private readonly TextBlock pcaValueLabel, note;
+        private readonly TextBlock pcaValueLabel, anomalyNote, pcaNote;
+        private readonly StackPanel anomalySection, pcaSection;
         private bool _allRows;
 
         public TrainPrepPanel()
         {
             Margin = new Thickness(0, 0, 0, 10);
-            Children.Add(new TextBlock { Text = "Anomalies and PCA", Foreground = Ink, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
 
+            // Section 1: anomaly removal
+            anomalySection = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+            anomalySection.Children.Add(Heading("Anomaly removal"));
             AnomalyCheck = new CheckBox { Content = "Remove anomalies (Gaussian, Mahalanobis)", Foreground = Ink, FontSize = 13, Margin = new Thickness(0, 0, 0, 6) };
-            Children.Add(AnomalyCheck);
+            anomalySection.Children.Add(AnomalyCheck);
             ThresholdBox = Box("0.001");
             thresholdRow = Row(new TextBlock { Text = "Threshold", Foreground = Ink, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, ThresholdBox);
-            Children.Add(thresholdRow);
+            anomalySection.Children.Add(thresholdRow);
+            anomalyNote = new TextBlock { Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+            anomalySection.Children.Add(anomalyNote);
+            Children.Add(anomalySection);
+
+            // Section 2: PCA
+            pcaSection = new StackPanel();
+            pcaSection.Children.Add(Heading("PCA"));
 
             PcaCombo = new ComboBox { Background = Field, Foreground = Ink, FontSize = 13, Padding = new Thickness(8, 5, 8, 5) };
             foreach (string s in new[] { "Off", "Keep a share of the variance", "Fixed number of components" }) PcaCombo.Items.Add(new ComboBoxItem { Content = s });
             PcaCombo.SelectedIndex = 0;
-            Children.Add(Row(new TextBlock { Text = "PCA", Foreground = Ink, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, PcaCombo));
+            pcaSection.Children.Add(Row(new TextBlock { Text = "Mode", Foreground = Ink, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, PcaCombo));
             PcaValueBox = Box("0.95");
             pcaValueLabel = new TextBlock { Text = "Variance (0-1)", Foreground = Ink, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
             pcaValueRow = Row(pcaValueLabel, PcaValueBox);
-            Children.Add(pcaValueRow);
-
-            note = new TextBlock { Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap };
-            Children.Add(note);
+            pcaSection.Children.Add(pcaValueRow);
+            pcaNote = new TextBlock { Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+            pcaSection.Children.Add(pcaNote);
+            Children.Add(pcaSection);
 
             AnomalyCheck.Checked += (_, __) => Refresh();
             AnomalyCheck.Unchecked += (_, __) => Refresh();
@@ -64,8 +74,8 @@ namespace ArchiAI.Views
         // Clustering offers PCA only: removing rows would change the row numbers the results refer to.
         public bool ShowAnomalies
         {
-            get => AnomalyCheck.Visibility == Visibility.Visible;
-            set { AnomalyCheck.Visibility = value ? Visibility.Visible : Visibility.Collapsed; if (!value) AnomalyCheck.IsChecked = false; Refresh(); }
+            get => anomalySection.Visibility == Visibility.Visible;
+            set { anomalySection.Visibility = value ? Visibility.Visible : Visibility.Collapsed; if (!value) AnomalyCheck.IsChecked = false; Refresh(); }
         }
 
         public void Set(bool removeAnomalies, PcaChoice pca, double pcaValue = 0.95, double threshold = 0.001)
@@ -82,9 +92,10 @@ namespace ArchiAI.Views
             thresholdRow.Visibility = AnomalyCheck.IsChecked == true && ShowAnomalies ? Visibility.Visible : Visibility.Collapsed;
             pcaValueRow.Visibility = PcaCombo.SelectedIndex > 0 ? Visibility.Visible : Visibility.Collapsed;
             pcaValueLabel.Text = PcaCombo.SelectedIndex == 2 ? "Components" : "Variance (0-1)";
-            note.Text = _allRows
+            anomalyNote.Text = "Looks for unusual rows among the training rows only (each training fold under K-fold) and leaves them out of training. Validation and test rows are never removed.";
+            pcaNote.Text = _allRows
                 ? "Clustering has no test rows, so PCA is fitted on all rows. It standardizes the columns itself."
-                : "Both are fitted on the training rows only (each training fold under K-fold). Anomalies are removed from the training rows only; validation and test rows are never removed. PCA learns its components from the training rows and projects every other row with them unchanged. In Predict you still enter the original features.";
+                : "Learns its components from the training rows only (after anomaly removal) and projects the validation, test and new rows with them unchanged. In Predict you still enter the original features.";
         }
 
         public bool TryRead(out TrainPrepOptions options, out string error)
@@ -111,6 +122,11 @@ namespace ArchiAI.Views
             }
             return true;
         }
+
+        private static TextBlock Heading(string text) => new TextBlock
+        {
+            Text = text, Foreground = Ink, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4)
+        };
 
         private static TextBox Box(string text) => new TextBox
         {

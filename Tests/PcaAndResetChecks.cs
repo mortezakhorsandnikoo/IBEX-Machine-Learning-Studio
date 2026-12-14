@@ -61,6 +61,24 @@ internal static partial class Smoke
                 "Prepare data has no whole-file " + gone.Replace("_Click", "") + " step (it moved into the model pages)");
         Assert(Field<List<PreprocessingStep>>(view, "_preprocessingSteps").Count == 0 && Field<MLDataset>(view, "_dataset").Headers[0] == "Area",
             "The prepared data keeps its original columns");
+        // Prepare data → Explore: PCA only shows; Explore: outliers changes nothing until "Remove these rows".
+        string outlierPath = Path.Combine(output, "explore-outliers.csv");
+        File.WriteAllText(outlierPath, "Name,A,B\n" + string.Join("\n", Enumerable.Range(0, 30).Select(i => $"r{i},{i},{(i * 7) % 11}")) + "\nbad,1000,-500\n");
+        view.LoadDataset(outlierPath); window.ShowSection(1); await Settle(window);
+        var exploreData = Field<MLDataset>(view, "_dataset");
+        Click(view, "ExplorePca_Click");
+        await Until(() => Find<Border>(view, "PcaBorder").Visibility == Visibility.Visible, "Explore: PCA shows its report");
+        Assert(ReferenceEquals(exploreData, Field<MLDataset>(view, "_dataset")), "Explore: PCA does not change the data");
+        Find<TextBox>(view, "TxtAnomalyThreshold").Text = "0.001";
+        Click(view, "ExploreOutliers_Click");
+        await Until(() => Find<Button>(view, "BtnRemoveOutliers").Visibility == Visibility.Visible, "Explore: outliers offers to remove what it found");
+        Assert(ReferenceEquals(exploreData, Field<MLDataset>(view, "_dataset")) && exploreData.RowCount == 31, "Finding outliers does not change the data");
+        Click(view, "RemoveOutliers_Click");
+        var cleaned = Field<MLDataset>(view, "_dataset");
+        Assert(cleaned.RowCount < 31 && cleaned.Rows.All(r => r[0] < 1000) && cleaned.AllHeaders.Contains("Name"),
+            "Remove these rows drops the outlier rows and keeps the text column");
+
+        view.LoadDataset(path); window.ShowSection(1); await Settle(window);
         // PCA inside each model: one component, fitted on that model's training rows.
         foreach (string panel in new[] { "LinPrep", "PolyPrep", "AdvPrep", "ClsPrep", "ClustPrep" })
             Find<TrainPrepPanel>(view, panel).Set(false, PcaChoice.FixedComponents, 1);

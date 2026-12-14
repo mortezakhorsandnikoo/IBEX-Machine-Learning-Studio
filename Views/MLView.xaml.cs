@@ -1206,6 +1206,7 @@ namespace ArchiAI.Views
             TxtMissingReport.Text = "";
             MissingChartBorder.Visibility = Visibility.Collapsed;
             MissingChart.Series = Array.Empty<ISeries>();
+            ResetExplore();
 
 
 

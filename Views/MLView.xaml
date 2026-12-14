@@ -302,6 +302,55 @@
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
+                        <!-- EXPLORE: OUTLIERS (whole file) -->
+                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text=" Explore: outliers" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Finds unusual rows in the whole file with a Gaussian (Mahalanobis) density over all numeric columns. Finding them changes nothing; you decide whether to remove them."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="Threshold (density below this = outlier):" Foreground="#172B45" FontSize="12"/>
+                                <TextBox x:Name="TxtAnomalyThreshold" Text="0.001" FontSize="12"
+                                 Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
+                                 BorderBrush="#E2E7EF" Margin="0,3,0,8"/>
+                                <Button Content="▶ Find outliers" Click="ExploreOutliers_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand"/>
+                                <Button x:Name="BtnRemoveOutliers" Content="Remove these rows from the data" Click="RemoveOutliers_Click"
+                                Background="#22345A" Foreground="#F4F6FA" Padding="10,8" Margin="0,6,0,0"
+                                BorderThickness="0" Cursor="Hand" Visibility="Collapsed"/>
+                                <Border Background="#FFF7E0" CornerRadius="6" Padding="8,6" Margin="0,8,0,0">
+                                    <TextBlock Text="Removing rows here cleans the whole file before it is split, so rows that would have been test rows are removed too and test scores can look better than they really are. Removing rows that are clearly wrong (typing errors, impossible values) is fine. For a leak-free model, use the Anomaly removal section on the model page instead: it uses the training rows only."
+                                       Foreground="#7A5A00" FontSize="11" TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <!-- EXPLORE: PCA (whole file, data not changed) -->
+                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text=" Explore: PCA" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Shows how much variance each principal component explains and a PC1 / PC2 map of the rows (outliers found above are drawn in red). For looking only: the data is not changed. To train on principal components, choose PCA on the model page (fitted on the training rows only)."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="Mode:" Foreground="#172B45" FontSize="12"/>
+                                <ComboBox x:Name="CmbPcaMode" Background="#F1F5F9" Foreground="#172B45"
+                                  FontSize="12" Padding="8,5" Margin="0,3,0,5" SelectedIndex="0">
+                                    <ComboBoxItem Content="Variance Threshold"/>
+                                    <ComboBoxItem Content="Fixed Components"/>
+                                </ComboBox>
+                                <TextBlock Text="Value (0-1 for variance, integer for components):"
+                                   Foreground="#172B45" FontSize="11" TextWrapping="Wrap"/>
+                                <TextBox x:Name="TxtPcaValue" Text="0.95" FontSize="12"
+                                 Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
+                                 BorderBrush="#E2E7EF" Margin="0,3,0,5"/>
+                                <CheckBox x:Name="ChkPcaHasTarget" Content="Leave out the last column (target)"
+                                  IsChecked="True"
+                                  Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
+                                <Button Content="▶ Show PCA" Click="ExplorePca_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand"/>
+                            </StackPanel>
+                        </Border>
                         <!-- Status -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15">
                             <TextBlock x:Name="TxtPrepStatus" Foreground="#22345A" FontSize="12"
@@ -358,6 +407,25 @@
                                 <lvc:CartesianChart x:Name="MissingChart" Height="200"/>
                             </StackPanel>
                         </Border>
+                        <!-- Outlier Report -->
+                        <Border x:Name="AnomalyBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Outliers (whole file)" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock x:Name="TxtAnomalyReport" Foreground="#172B45"
+                                   FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- Outlier Distance Chart -->
+                        <Border x:Name="AnomalyChartBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Mahalanobis Distance (red = outlier)" Foreground="#22345A"
+                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                <lvc:CartesianChart x:Name="AnomalyChart" Height="220"/>
+                            </StackPanel>
+                        </Border>
                         <!-- Label Encoder Results -->
                         <Border x:Name="EncoderBorder" Background="#FFFFFF" CornerRadius="8"
         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
@@ -393,6 +461,43 @@
                                         </Style>
                                     </DataGrid.ColumnHeaderStyle>
                                 </DataGrid>
+                            </StackPanel>
+                        </Border>
+                        <!-- PCA Results (exploration only) -->
+                        <Border x:Name="PcaBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="PCA (whole file, data not changed)" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock x:Name="TxtPcaReport" Foreground="#172B45"
+                                   FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- PCA Scree Plot -->
+                        <Border x:Name="PcaScreeBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Scree Plot (Explained Variance)" Foreground="#22345A"
+                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                <lvc:CartesianChart x:Name="ScreeChart" Height="220"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- PCA Cumulative Variance -->
+                        <Border x:Name="PcaCumBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Cumulative Variance" Foreground="#22345A"
+                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                <lvc:CartesianChart x:Name="CumVarChart" Height="220"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- PCA 2D Projection -->
+                        <Border x:Name="PcaScatterBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="2D PCA Projection" Foreground="#22345A"
+                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
+                                <lvc:CartesianChart x:Name="PcaScatterChart" Height="280"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

@@ -23,7 +23,7 @@ topic('start','Getting started','Welcome to IBEX Machine Learning Studio',
     h('Your first project'),
     steps('Open Dataset and import a CSV with a header row and numeric data.',
           'Inspect the preview, distributions and correlation matrix. Check what each column means and its units.',
-          'Use Prepare data to inspect missing values and encode categories. Feature scaling, anomaly removal and PCA are chosen later, inside each model, so they are fitted on the training rows only.',
+          'Use Prepare data to inspect missing values and encode categories. Its Explore cards show outliers and PCA for the whole file and can remove outlier rows when you ask. Feature scaling, anomaly removal and PCA for a model are chosen later, inside each model, so they are fitted on the training rows only.',
           'Choose Regression for a continuous target, Classification for categories, or Clustering to find groups without a target.',
           'Select your settings, train, and inspect held-out results. Use K-fold evaluation when you need to see performance across several splits.',
           'Enter original feature values in Predict. Save the model where that option is available, and export the figures and tables you need.'),
@@ -122,12 +122,13 @@ topic('encoding','Prepare data','Encode categorical values',
 
 topic('anomalies','Prepare data','Remove anomalies from the training rows',
       'Drop unusual training rows inside the model, without ever removing validation or test rows.',[
-    steps('On a model page (Linear, Polynomial or Advanced regression, or Classification), find Anomalies and PCA under Feature scaling.',
+    steps('On a model page (Linear, Polynomial or Advanced regression, or Classification), find the Anomaly removal section under Feature scaling.',
           'Tick Remove anomalies (Gaussian, Mahalanobis) and set Threshold; the default is 0.001.',
           'Train as usual. The results text reports how many training rows were removed.'),
     p('The detector is fitted on the training rows only: it standardizes them, estimates their mean and covariance, and evaluates a multivariate Gaussian density with the Mahalanobis distance. A training row is dropped when its density falls below the threshold. Increasing the threshold generally removes more rows. For regression the target takes part in the detection together with the features; for classification only the features do.'),
     note('Validation and test rows are never removed: a real new observation cannot be dropped either, so it is always predicted and scored. Under K-fold each fold detects anomalies again on its own training part. The threshold is a density cutoff, not a p-value or the probability that a row is wrong. Constant or dependent columns can cause covariance problems.'),
-    p('Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it, so compare the scores with and without removal. Clustering does not offer removal, because its results refer to row numbers.')
+    p('Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it, so compare the scores with and without removal. Clustering does not offer removal, because its results refer to row numbers.'),
+    p('Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which saves a copy of the file without them (and a backup of the original). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead.')
 ],('normalization','pca','evaluation','prepare'), 'anomaly anomalies outlier outliers gaussian mahalanobis density threshold remove rows')
 
 topic('normalization','Prepare data','Feature scaling (normalization) inside each model',
@@ -144,13 +145,14 @@ topic('normalization','Prepare data','Feature scaling (normalization) inside eac
 
 topic('pca','Prepare data','PCA inside the model: reduce dimensions and keep original prediction inputs',
       'Train on principal components fitted on the training rows, while entering familiar original features at prediction time.',[
-    steps('On a model page, find Anomalies and PCA under Feature scaling.',
+    steps('On a model page, find the PCA section under Feature scaling (below Anomaly removal).',
           'Choose Keep a share of the variance and type a share such as 0.95, or Fixed number of components and type a count.',
           'Train as usual. The results text reports how many components were kept and how much of the variance they explain.',
           'In Predict, enter the original feature values; the model applies its saved PCA transformation internally. Save the model to keep it.'),
     image('pca-prediction.png','Prediction inputs retain original feature names even when training uses PCA components.'),
     p('PCA standardizes the features and forms new axes ordered by explained variance. PC1 explains the most feature variance, PC2 the next most, and so on. The target is never part of PCA. On the supervised pages the means, scales and components are learned from the training rows only (each training fold under K-fold, after any anomaly removal) and every other row is projected with them unchanged. Clustering has no test rows, so its PCA uses all rows.'),
     note('A 0.95 variance threshold means 95% of feature variance, not 95% predictive accuracy. PCA can discard information useful for a target. Compare performance against a model using the original features.'),
+    p('Prepare data also has Explore: PCA. It runs PCA on the whole file to show the scree plot, the cumulative variance and a PC1 / PC2 map (outliers found with Explore: outliers are drawn in red). It is for looking only and never changes the data; to train on components, use the PCA section on the model page.'),
     p('Older models saved with a whole-file PCA from the previous Prepare data page still load and predict with their own recipe.')
 ],('prediction','normalization','save','evaluation'), 'principal components explained variance PCA1 PCA2 PC1 PC2 original features reduce dimensions')
 

@@ -6,7 +6,7 @@ namespace ArchiAI.Views
 {
     public partial class MLView
     {
-        // Clustering PCA (from the page's "Anomalies and PCA" panel). Clustering has no test rows, so PCA is
+        // Clustering PCA (from the PCA section of the page's TrainPrepPanel). Clustering has no test rows, so PCA is
         // fitted on all rows; the projected copy is cached so the elbow curve, dendrogram and run share it.
         private MLDataset _clustPcaSource, _clustPcaData;
         private FittedTrainPrep _clustPcaFit;

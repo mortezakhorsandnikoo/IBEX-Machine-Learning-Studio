@@ -33,6 +33,7 @@ namespace ArchiAI.Views
                 case 1:
                     foreach (var border in new[] { DescribeBorder, MissingBorder, MissingChartBorder, EncoderBorder, EncoderPreviewBorder }) border.Visibility = Visibility.Collapsed;
                     TxtMissingReport.Text = TxtEncoderReport.Text = "";
+                    ResetExplore();
                     TxtPrepStatus.Text = "";
                     break;
                 case 2:

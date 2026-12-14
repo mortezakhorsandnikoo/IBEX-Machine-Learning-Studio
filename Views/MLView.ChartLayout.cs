@@ -19,7 +19,7 @@ namespace ArchiAI.Views
 
         private static readonly HashSet<string> ScatterCharts = new()
         {
-            "TrainScatter", "TestScatter", "PolyScatterChart", "AdvScatter", "ClustScatter"
+            "TrainScatter", "TestScatter", "PcaScatterChart", "PolyScatterChart", "AdvScatter", "ClustScatter"
         };
 
         private void ApplyChartAspectRatios()
