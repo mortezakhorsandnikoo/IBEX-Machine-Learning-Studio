@@ -83,11 +83,11 @@ namespace ArchiAI.Views
             BtnClustRun.IsEnabled = false; ClustProgress.Visibility = Visibility.Visible; ClustProgress.IsIndeterminate = true;
             TxtClustResults.Text = "Clustering...";
             int resetVersion = _pageResetVersions[4];
-            var trainingData = _dataset;
             try
             {
+                if (!TryClustData(out var trainingData, out var pcaFit, out string prepError)) throw new ArgumentException(prepError);
                 // K-Modes reads the file's own values (text included), so no numeric preparation recipe applies.
-                var pipeline = type == ClustererType.KModes ? null : CapturePredictionRecipe(-1);
+                var pipeline = type == ClustererType.KModes ? null : PipelineWith(-1, pcaFit);
                 var result = await Task.Run(() => engine.Run(trainingData));
                 if (resetVersion != _pageResetVersions[4]) return;
                 _clustResult = result;

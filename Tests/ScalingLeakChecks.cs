@@ -66,5 +66,44 @@ internal static partial class Smoke
             ne2.LoadState(ne.SaveState());
             Assert(Math.Abs(ne2.Predict(new[] { X[sp.Test[0]] })[0] - before) < 1e-4, $"Advanced model keeps its {method} training-row scaling after save/load");
         }
+
+        // Anomaly removal and PCA inside the models: fitted on the training rows only.
+        var withOutliers = rows.Select(r => (double[])r.Clone()).ToArray();
+        withOutliers[sp.Train[0]][0] = 90; withOutliers[sp.Train[1]][1] = -9000;   // two obvious training outliers
+        var shiftedOutliers = withOutliers.Select((r, i) => sp.Test.Contains(i) ? shifted[i] : (double[])r.Clone()).ToArray();
+        var dsO = MLDataset.FromRows(headers, withOutliers);
+        var dsOShifted = MLDataset.FromRows(headers, shiftedOutliers);
+        var prep = new TrainPrepOptions { RemoveAnomalies = true, AnomalyThreshold = 1e-6, Pca = PcaChoice.FixedComponents, PcaValue = 1 };
+
+        var clsP = new ClassificationEngine { Type = ClassifierType.KNN, Neighbors = 3, Ratios = ratios, Seed = 42, Prep = prep };
+        var c1 = clsP.Run(dsO, 2, new[] { "A", "B" });
+        var c2 = clsP.Run(dsOShifted, 2, new[] { "A", "B" });
+        Assert(c1.Prep.RemovedRows >= 2 && c1.TestActual.Length == sp.Test.Length, "Anomalies are removed from the training rows only, never from the test rows");
+        Assert(c1.FeatureNames.SequenceEqual(new[] { "PC1" }) && Same(c1.Prep.Pca.Means, c2.Prep.Pca.Means)
+            && Same(c1.Prep.Pca.Loadings.Select(l => l[0]).ToArray(), c2.Prep.Pca.Loadings.Select(l => l[0]).ToArray())
+            && c1.Prep.RemovedRows == c2.Prep.RemovedRows && c1.TrainAccuracy == c2.TrainAccuracy,
+            "Classification anomaly removal and PCA ignore the test rows");
+        var cvP1 = clsP.CrossValidate(dsO, 2, new[] { "A", "B" }, 4);
+        var cvP2 = clsP.CrossValidate(dsOShifted, 2, new[] { "A", "B" }, 4);
+        Assert(cvP1.MeanAccuracy == cvP2.MeanAccuracy && Same(cvP1.FinalModel.Prep.Pca.Means, cvP2.FinalModel.Prep.Pca.Means),
+            "Classification K-fold refits anomaly removal and PCA on each fold's training rows");
+
+        var linP = new LinearRegressionEngine { Ratios = ratios, Seed = 42, Iterations = 20, Prep = prep };
+        var lp1 = linP.Run(dsO, 2, new[] { "A", "B" });
+        var lp2 = linP.Run(dsOShifted, 2, new[] { "A", "B" });
+        Assert(Same(lp1.Weights, lp2.Weights) && lp1.Prep.RemovedRows >= 2 && lp1.TestActual.Length == sp.Test.Length,
+            "Linear regression anomaly removal and PCA ignore the test rows");
+
+        var pp1 = PolynomialRegressionEngine.Train(dsO, 2, 2, 0.01, 200, ratios, 42, ScalingMethod.ZScore, prep: prep);
+        var pp2 = PolynomialRegressionEngine.Train(dsOShifted, 2, 2, 0.01, 200, ratios, 42, ScalingMethod.ZScore, prep: prep);
+        Assert(Same(pp1.Weights, pp2.Weights) && pp1.BaseFeatureNames.SequenceEqual(new[] { "PC1" }) && pp1.TestActual.Length == sp.Test.Length,
+            "Polynomial anomaly removal and PCA ignore the test rows");
+
+        DatasetBuilder.Build(dsO, 2, out float[][] XO, out float[] yO, out var namesO);
+        using var wrapped = RegModelFactory.CreatePrepared(RegModelType.NormalEquation, prep, namesO);
+        wrapped.Train(DatasetBuilder.Subset(XO, yO, sp.Train));
+        var pw = (PreparedRegressionModel)wrapped;
+        Assert(pw.Fitted.RemovedRows >= 2 && pw.Fitted.Components == 1 && wrapped.Predict(DatasetBuilder.Subset(XO, yO, sp.Test).X).Length == sp.Test.Length,
+            "Advanced regression fits anomaly removal and PCA inside Train (training rows) and predicts every test row");
     }
 }

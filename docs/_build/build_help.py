@@ -23,7 +23,7 @@ topic('start','Getting started','Welcome to IBEX Machine Learning Studio',
     h('Your first project'),
     steps('Open Dataset and import a CSV with a header row and numeric data.',
           'Inspect the preview, distributions and correlation matrix. Check what each column means and its units.',
-          'Use Prepare data to inspect missing values or apply PCA when appropriate. Feature scaling is chosen later, inside each model, so it is fitted on the training rows only.',
+          'Use Prepare data to inspect missing values and encode categories. Feature scaling, anomaly removal and PCA are chosen later, inside each model, so they are fitted on the training rows only.',
           'Choose Regression for a continuous target, Classification for categories, or Clustering to find groups without a target.',
           'Select your settings, train, and inspect held-out results. Use K-fold evaluation when you need to see performance across several splits.',
           'Enter original feature values in Predict. Save the model where that option is available, and export the figures and tables you need.'),
@@ -78,15 +78,14 @@ topic('correlation','Dataset','Read the correlation matrix',
 ],('dataset','pca','anomalies'))
 
 topic('prepare','Prepare data','Prepare data: recommended workflow',
-      'Inspect, clean and transform the current dataset before training.',[
+      'Inspect and clean the current dataset before training.',[
     steps('Run Describe to inspect count, range, mean and spread for every column.',
           'Detect missing values and choose a handling method. Check how many rows remain.',
           'Encode categories if necessary and retain the mapping from original labels to codes.',
-          'Inspect anomalies. Remove rows only when there is a justified reason.',
-          'Feature scales are handled inside each model (Feature scaling), not on this page. Apply PCA only if reducing feature dimensions helps your task.',
+          'Feature scaling, anomaly removal and PCA are not on this page: choose them on each model page, where they are fitted on the training rows only.',
           'Review the resulting columns before selecting a target and training.'),
     p('Preparation changes the dataset used for subsequent training. Several tools write a derived CSV beside the source file, so use a writable folder and keep the original CSV. A Reset page action clears preparation reports only; it does not undo transformations or change the data and models retained by other pages.'),
-    note('Preparation is fitted to the current dataset before model evaluation. The app does not refit these steps separately inside each train/test split or K-fold training fold. Treat those scores as exploratory when preprocessing learned information from the evaluation rows. For a strict benchmark, fit preprocessing on training data only in a workflow that supports it.')
+    note('Steps that learn from the data (scaling, anomaly removal, PCA) moved into the model pages so they can be fitted on the training rows only and applied unchanged to the validation and test rows. Missing-value filling with a column mean, mode, minimum or maximum still uses the whole file; for a strict benchmark, remove incomplete rows or fill them from training data outside the app.')
 ],('missing','encoding','anomalies','normalization','pca','reset'))
 
 topic('describe','Prepare data','Describe: understand each column',
@@ -118,20 +117,18 @@ topic('encoding','Prepare data','Encode categorical values',
           'Select Encode. The preview table below updates at once. Click an encoded column in the list to see its codes. The encoded data is saved next to the original file; record the mapping so future inputs use exactly the same codes.',
           'Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns.'),
     p('Label codes follow alphabetical order and do not describe an ordered quantity. A distance-based or linear model can treat the difference between codes as a real distance, which is wrong for unordered categories such as cities. Use Ordinal when the categories have a natural order (small < medium < large) and One-hot when they do not.'),
-    note('The prediction preprocessing recipe preserves PCA (and each model keeps its own feature scaling), but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing.')
+    note('Each model keeps its own feature scaling and PCA for prediction, but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing.')
 ],('dataset','classification','prediction'))
 
-topic('anomalies','Prepare data','Detect anomalies with Gaussian density',
-      'Inspect unusual combinations of numeric values before deciding whether to remove rows.',[
-    steps('Choose Gaussian (Mahalanobis) in Anomaly Detection.',
-          'Set Threshold; the default is 0.001. Initially leave Remove anomalies from data unchecked.',
-          'Run Detect Anomalies and review flagged observations.',
-          'If justified, enable removal and run again. Check the retained data before training.'),
-    image('anomalies.png','Example anomaly diagnostic. A flagged point needs investigation; it is not automatically an error.'),
-    p('The detector standardizes the numeric columns and evaluates a multivariate Gaussian density using covariance and Mahalanobis distance. A row is flagged when its density falls below the threshold. Increasing the threshold generally flags more rows.'),
-    note('The threshold is a density cutoff, not a p-value or the probability that a row is wrong. All current numeric columns, including a target if present, influence the detector. Constant or dependent columns can cause covariance problems; inspect those columns before running it.'),
-    p('Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it.')
-],('correlation','normalization','prepare'))
+topic('anomalies','Prepare data','Remove anomalies from the training rows',
+      'Drop unusual training rows inside the model, without ever removing validation or test rows.',[
+    steps('On a model page (Linear, Polynomial or Advanced regression, or Classification), find Anomalies and PCA under Feature scaling.',
+          'Tick Remove anomalies (Gaussian, Mahalanobis) and set Threshold; the default is 0.001.',
+          'Train as usual. The results text reports how many training rows were removed.'),
+    p('The detector is fitted on the training rows only: it standardizes them, estimates their mean and covariance, and evaluates a multivariate Gaussian density with the Mahalanobis distance. A training row is dropped when its density falls below the threshold. Increasing the threshold generally removes more rows. For regression the target takes part in the detection together with the features; for classification only the features do.'),
+    note('Validation and test rows are never removed: a real new observation cannot be dropped either, so it is always predicted and scored. Under K-fold each fold detects anomalies again on its own training part. The threshold is a density cutoff, not a p-value or the probability that a row is wrong. Constant or dependent columns can cause covariance problems.'),
+    p('Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it, so compare the scores with and without removal. Clustering does not offer removal, because its results refer to row numbers.')
+],('normalization','pca','evaluation','prepare'), 'anomaly anomalies outlier outliers gaussian mahalanobis density threshold remove rows')
 
 topic('normalization','Prepare data','Feature scaling (normalization) inside each model',
       'Scale features inside the model, with statistics from the training rows only, so no test information leaks into it.',[
@@ -145,20 +142,17 @@ topic('normalization','Prepare data','Feature scaling (normalization) inside eac
     p('Clustering has no test rows, so its scaling uses all rows. Tree models (Random Forest, FastTree, LightGBM, XGBoost) give the same splits with or without scaling. Scaling does not remove outliers or make a nonlinear relationship linear.')
 ],('prediction','pca','evaluation','reset'),'normalize normalization standardize standardization z-score zscore min-max minmax max-abs maxabs scaling data leakage')
 
-topic('pca','Prepare data','PCA: reduce dimensions and keep original prediction inputs',
-      'Train with principal components while entering familiar original features at prediction time.',[
-    steps('Open Prepare data and locate PCA.',
-          'For supervised training, place the target in the last column and enable Last column is target (Y). This preserves the outcome instead of mixing it into components.',
-          'Choose Variance Threshold, such as 0.95, to retain enough components to explain that fraction of feature variance, or choose Fixed Components and enter a positive count.',
-          'Run PCA. Review the component columns, scree plot, cumulative variance and PCA scatter.',
-          'Train using the preserved target column. When you open Predict, enter the original feature values; the model applies the saved PCA transformation internally.'),
-    image('pca-variance.png','Cumulative explained variance helps decide how many components to retain.'),
+topic('pca','Prepare data','PCA inside the model: reduce dimensions and keep original prediction inputs',
+      'Train on principal components fitted on the training rows, while entering familiar original features at prediction time.',[
+    steps('On a model page, find Anomalies and PCA under Feature scaling.',
+          'Choose Keep a share of the variance and type a share such as 0.95, or Fixed number of components and type a count.',
+          'Train as usual. The results text reports how many components were kept and how much of the variance they explain.',
+          'In Predict, enter the original feature values; the model applies its saved PCA transformation internally. Save the model to keep it.'),
     image('pca-prediction.png','Prediction inputs retain original feature names even when training uses PCA components.'),
-    p('PCA standardizes input features and forms new axes ordered by explained variance. PC1 explains the most feature variance, PC2 the next most, and so on. A component combines several original features; it is not a new quantity the user must measure.'),
+    p('PCA standardizes the features and forms new axes ordered by explained variance. PC1 explains the most feature variance, PC2 the next most, and so on. The target is never part of PCA. On the supervised pages the means, scales and components are learned from the training rows only (each training fold under K-fold, after any anomaly removal) and every other row is projected with them unchanged. Clustering has no test rows, so its PCA uses all rows.'),
     note('A 0.95 variance threshold means 95% of feature variance, not 95% predictive accuracy. PCA can discard information useful for a target. Compare performance against a model using the original features.'),
-    p('Do not choose a component as your target when the goal is to predict the original outcome. If the target was included in PCA, reimport the source file and repeat with the target preserved. Loading only a previously exported PC1/PC2 CSV does not recover the original transformation recipe.'),
-    p('Save the newly trained model to retain its preprocessing recipe. Older models saved without that information may require transformed inputs or retraining from the original data.')
-],('prediction','normalization','save','evaluation'), 'principal components explained variance scree PCA1 PCA2 original features')
+    p('Older models saved with a whole-file PCA from the previous Prepare data page still load and predict with their own recipe.')
+],('prediction','normalization','save','evaluation'), 'principal components explained variance PCA1 PCA2 PC1 PC2 original features reduce dimensions')
 
 topic('regression','Regression','Train a regression model',
       'Predict a continuous target and inspect error on data not used to fit the model.',[
@@ -229,7 +223,7 @@ for id,title,summary,settings,advice,related in regressors:
     topic(id,'Regression algorithms',title,summary,[
         steps('Open Regression and select '+title+'.','Choose the target, type the Test % and choose the Validation method: None (default), Holdout % (a fixed validation share) or K-fold (k folds over the train rows). Train % is what is left.','Set the controls described below, then train and inspect the results.'),
         h('Settings'),bullets(*settings),h('Interpret and refine'),p(advice),
-        p('Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model\'s own feature scaling are applied for you. Save the model to retain them.')],
+        p('Use Predict with the feature names shown. Enter original feature values: the model\'s own PCA and feature scaling are applied for you. Save the model to retain them.')],
         ('regression',)+related+('cross-validation','prediction'))
 
 topic('reg-metrics','Evaluation','Understand regression scores',
@@ -280,7 +274,7 @@ for id,title,summary,settings,advice in classifiers:
     topic(id,'Classification algorithms',title+' classifier',summary,[
         steps('Select Classification and choose '+title+'.','Choose the numeric class target and evaluation settings.','Train, then review the confusion matrix and per-class results.'),
         h('Settings and behavior'),p(settings),h('What to check'),p(advice),
-        note('If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results.')],
+        note('If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way.')],
         ('classification','cls-metrics','evaluation','cross-validation'))
 
 topic('cls-metrics','Evaluation','Accuracy, precision, recall, F1 and confusion matrix',
@@ -337,7 +331,7 @@ topic('evaluation','Evaluation','Evaluate without misleading yourself',
             'Do not include outcome-derived columns or future information among inputs.',
             'A random row split does not respect time order, subjects or groups. Related observations can make scores look too optimistic.',
             'Preprocessing fitted on all data and repeated tuning against the same test rows reduce evaluation independence.'),
-    p('The studio is useful for exploring data and models, Feature scaling is fitted inside each model on the training rows only, so it does not leak test information into the model. Steps on the Prepare data page (missing values, anomaly removal, PCA) are still performed on the whole dataset before the evaluation split; K-fold does not remove that limitation.'),
+    p('Feature scaling, anomaly removal and PCA are fitted inside each model on the training rows only (each training fold under K-fold), so they do not leak test information into the model. Missing-value filling on the Prepare data page still uses the whole file; keep that in mind for a strict benchmark.'),
     note('For a final benchmark, reserve independent observations and use a pipeline that fits transformations only on training data, applying the fitted transforms unchanged to evaluation data. Report the exact procedure with your scores.'),
     p('Large differences between folds can reflect small samples, unusual observations, imbalanced classes or real variability. Investigate rather than reporting only the best fold.')
 ],('cross-validation','compare','prepare','reg-metrics','cls-metrics'))
@@ -386,7 +380,7 @@ topic('prediction','Prediction and saving','Predict with original feature values
       'Apply the trained model and its saved preparation recipe to new observations.',[
     steps('Train a regression or classification model, or load a compatible saved model in the appropriate algorithm page.',
           'Read the feature names shown in Predict. Enter one finite numeric value for every required field, using the same units and meaning as the source data.',
-          'For a model prepared with a stored PCA pipeline, enter original feature values rather than inventing PC1 or PC2 values.',
+          'For a model trained with PCA, enter original feature values rather than inventing PC1 or PC2 values.',
           'Run prediction and read the numeric response or class label. For supported normalized targets, the prediction is restored to the original target scale.'),
     image('pca-prediction.png','Original-feature prediction after PCA: the stored transformation is applied internally.'),
     note('Do not scale an input manually: a model with a Feature scaling stores it and applies it to the original values you enter, so scaling by hand would apply it twice. For encoded categories, use the correct numeric code and keep the mapping.'),

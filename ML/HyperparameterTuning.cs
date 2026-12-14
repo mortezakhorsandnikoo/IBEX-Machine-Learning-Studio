@@ -329,7 +329,7 @@ namespace ArchiAI.ML
     {
         public static TuneResult Tune(RegModelType type, MLDataset ds, int targetCol, IReadOnlyDictionary<string, double> typed,
             ScalingMethod scaling, SplitRatios ratios, int seed, bool useKFold, int kFolds, bool byRmse,
-            IProgress<int> progress = null, System.Threading.CancellationToken cancel = default)
+            IProgress<int> progress = null, System.Threading.CancellationToken cancel = default, TrainPrepOptions prep = null)
         {
             DatasetBuilder.Build(ds, targetCol, out float[][] X, out float[] y, out string[] names);
             int nf = names.Length;
@@ -339,7 +339,7 @@ namespace ArchiAI.ML
                 {
                     var hp = new Dictionary<string, double>(typed);
                     foreach (var p in cfg.Params) hp[p.Name] = p.Value;
-                    using var m = RegModelFactory.Create(type);
+                    using var m = RegModelFactory.CreatePrepared(type, prep, names);
                     m.SetHyperparameters(hp);
                     if (m is IStandardizable s) s.Scaling = scaling;   // fitted on the tr rows only (inside Train)
                     var trDs = DatasetBuilder.Subset(X, y, tr);

@@ -20,7 +20,7 @@
         "Items": [
           "Open Dataset and import a CSV with a header row and numeric data.",
           "Inspect the preview, distributions and correlation matrix. Check what each column means and its units.",
-          "Use Prepare data to inspect missing values or apply PCA when appropriate. Feature scaling is chosen later, inside each model, so it is fitted on the training rows only.",
+          "Use Prepare data to inspect missing values and encode categories. Feature scaling, anomaly removal and PCA are chosen later, inside each model, so they are fitted on the training rows only.",
           "Choose Regression for a continuous target, Classification for categories, or Clustering to find groups without a target.",
           "Select your settings, train, and inspect held-out results. Use K-fold evaluation when you need to see performance across several splits.",
           "Enter original feature values in Predict. Save the model where that option is available, and export the figures and tables you need."
@@ -196,7 +196,7 @@
     "Id": "prepare",
     "Category": "Prepare data",
     "Title": "Prepare data: recommended workflow",
-    "Summary": "Inspect, clean and transform the current dataset before training.",
+    "Summary": "Inspect and clean the current dataset before training.",
     "Keywords": "",
     "Blocks": [
       {
@@ -205,8 +205,7 @@
           "Run Describe to inspect count, range, mean and spread for every column.",
           "Detect missing values and choose a handling method. Check how many rows remain.",
           "Encode categories if necessary and retain the mapping from original labels to codes.",
-          "Inspect anomalies. Remove rows only when there is a justified reason.",
-          "Feature scales are handled inside each model (Feature scaling), not on this page. Apply PCA only if reducing feature dimensions helps your task.",
+          "Feature scaling, anomaly removal and PCA are not on this page: choose them on each model page, where they are fitted on the training rows only.",
           "Review the resulting columns before selecting a target and training."
         ]
       },
@@ -216,7 +215,7 @@
       },
       {
         "Kind": "note",
-        "Text": "Preparation is fitted to the current dataset before model evaluation. The app does not refit these steps separately inside each train/test split or K-fold training fold. Treat those scores as exploratory when preprocessing learned information from the evaluation rows. For a strict benchmark, fit preprocessing on training data only in a workflow that supports it."
+        "Text": "Steps that learn from the data (scaling, anomaly removal, PCA) moved into the model pages so they can be fitted on the training rows only and applied unchanged to the validation and test rows. Missing-value filling with a column mean, mode, minimum or maximum still uses the whole file; for a strict benchmark, remove incomplete rows or fill them from training data outside the app."
       }
     ],
     "Related": [
@@ -320,7 +319,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The prediction preprocessing recipe preserves PCA (and each model keeps its own feature scaling), but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing."
+        "Text": "Each model keeps its own feature scaling and PCA for prediction, but it is not a general text-category encoder. Enter the expected numeric category codes when predicting. If your CSV is entirely categorical, encode it before importing."
       }
     ],
     "Related": [
@@ -332,40 +331,35 @@
   {
     "Id": "anomalies",
     "Category": "Prepare data",
-    "Title": "Detect anomalies with Gaussian density",
-    "Summary": "Inspect unusual combinations of numeric values before deciding whether to remove rows.",
-    "Keywords": "",
+    "Title": "Remove anomalies from the training rows",
+    "Summary": "Drop unusual training rows inside the model, without ever removing validation or test rows.",
+    "Keywords": "anomaly anomalies outlier outliers gaussian mahalanobis density threshold remove rows",
     "Blocks": [
       {
         "Kind": "steps",
         "Items": [
-          "Choose Gaussian (Mahalanobis) in Anomaly Detection.",
-          "Set Threshold; the default is 0.001. Initially leave Remove anomalies from data unchecked.",
-          "Run Detect Anomalies and review flagged observations.",
-          "If justified, enable removal and run again. Check the retained data before training."
+          "On a model page (Linear, Polynomial or Advanced regression, or Classification), find Anomalies and PCA under Feature scaling.",
+          "Tick Remove anomalies (Gaussian, Mahalanobis) and set Threshold; the default is 0.001.",
+          "Train as usual. The results text reports how many training rows were removed."
         ]
       },
       {
-        "Kind": "image",
-        "Image": "anomalies.png",
-        "Caption": "Example anomaly diagnostic. A flagged point needs investigation; it is not automatically an error."
-      },
-      {
         "Kind": "paragraph",
-        "Text": "The detector standardizes the numeric columns and evaluates a multivariate Gaussian density using covariance and Mahalanobis distance. A row is flagged when its density falls below the threshold. Increasing the threshold generally flags more rows."
+        "Text": "The detector is fitted on the training rows only: it standardizes them, estimates their mean and covariance, and evaluates a multivariate Gaussian density with the Mahalanobis distance. A training row is dropped when its density falls below the threshold. Increasing the threshold generally removes more rows. For regression the target takes part in the detection together with the features; for classification only the features do."
       },
       {
         "Kind": "note",
-        "Text": "The threshold is a density cutoff, not a p-value or the probability that a row is wrong. All current numeric columns, including a target if present, influence the detector. Constant or dependent columns can cause covariance problems; inspect those columns before running it."
+        "Text": "Validation and test rows are never removed: a real new observation cannot be dropped either, so it is always predicted and scored. Under K-fold each fold detects anomalies again on its own training part. The threshold is a density cutoff, not a p-value or the probability that a row is wrong. Constant or dependent columns can cause covariance problems."
       },
       {
         "Kind": "paragraph",
-        "Text": "Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it."
+        "Text": "Rare but valid operating conditions may be essential examples. Removing them can make prediction less reliable exactly where you most need it, so compare the scores with and without removal. Clustering does not offer removal, because its results refer to row numbers."
       }
     ],
     "Related": [
-      "correlation",
       "normalization",
+      "pca",
+      "evaluation",
       "prepare"
     ]
   },
@@ -411,24 +405,18 @@
   {
     "Id": "pca",
     "Category": "Prepare data",
-    "Title": "PCA: reduce dimensions and keep original prediction inputs",
-    "Summary": "Train with principal components while entering familiar original features at prediction time.",
-    "Keywords": "principal components explained variance scree PCA1 PCA2 original features",
+    "Title": "PCA inside the model: reduce dimensions and keep original prediction inputs",
+    "Summary": "Train on principal components fitted on the training rows, while entering familiar original features at prediction time.",
+    "Keywords": "principal components explained variance PCA1 PCA2 PC1 PC2 original features reduce dimensions",
     "Blocks": [
       {
         "Kind": "steps",
         "Items": [
-          "Open Prepare data and locate PCA.",
-          "For supervised training, place the target in the last column and enable Last column is target (Y). This preserves the outcome instead of mixing it into components.",
-          "Choose Variance Threshold, such as 0.95, to retain enough components to explain that fraction of feature variance, or choose Fixed Components and enter a positive count.",
-          "Run PCA. Review the component columns, scree plot, cumulative variance and PCA scatter.",
-          "Train using the preserved target column. When you open Predict, enter the original feature values; the model applies the saved PCA transformation internally."
+          "On a model page, find Anomalies and PCA under Feature scaling.",
+          "Choose Keep a share of the variance and type a share such as 0.95, or Fixed number of components and type a count.",
+          "Train as usual. The results text reports how many components were kept and how much of the variance they explain.",
+          "In Predict, enter the original feature values; the model applies its saved PCA transformation internally. Save the model to keep it."
         ]
-      },
-      {
-        "Kind": "image",
-        "Image": "pca-variance.png",
-        "Caption": "Cumulative explained variance helps decide how many components to retain."
       },
       {
         "Kind": "image",
@@ -437,7 +425,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "PCA standardizes input features and forms new axes ordered by explained variance. PC1 explains the most feature variance, PC2 the next most, and so on. A component combines several original features; it is not a new quantity the user must measure."
+        "Text": "PCA standardizes the features and forms new axes ordered by explained variance. PC1 explains the most feature variance, PC2 the next most, and so on. The target is never part of PCA. On the supervised pages the means, scales and components are learned from the training rows only (each training fold under K-fold, after any anomaly removal) and every other row is projected with them unchanged. Clustering has no test rows, so its PCA uses all rows."
       },
       {
         "Kind": "note",
@@ -445,11 +433,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Do not choose a component as your target when the goal is to predict the original outcome. If the target was included in PCA, reimport the source file and repeat with the target preserved. Loading only a previously exported PC1/PC2 CSV does not recover the original transformation recipe."
-      },
-      {
-        "Kind": "paragraph",
-        "Text": "Save the newly trained model to retain its preprocessing recipe. Older models saved without that information may require transformed inputs or retraining from the original data."
+        "Text": "Older models saved with a whole-file PCA from the previous Prepare data page still load and predict with their own recipe."
       }
     ],
     "Related": [
@@ -546,7 +530,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -596,7 +580,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -642,7 +626,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -689,7 +673,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -736,7 +720,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -784,7 +768,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -831,7 +815,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -878,7 +862,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -926,7 +910,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -972,7 +956,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -1020,7 +1004,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Use Predict with the feature names shown. Enter original feature values: a stored PCA recipe and the model's own feature scaling are applied for you. Save the model to retain them."
+        "Text": "Use Predict with the feature names shown. Enter original feature values: the model's own PCA and feature scaling are applied for you. Save the model to retain them."
       }
     ],
     "Related": [
@@ -1174,7 +1158,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1229,7 +1213,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1272,7 +1256,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1315,7 +1299,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1358,7 +1342,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1401,7 +1385,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1444,7 +1428,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1487,7 +1471,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1530,7 +1514,7 @@
       },
       {
         "Kind": "note",
-        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Steps done on Prepare data (for example PCA or anomaly removal) still use all rows and must be considered when interpreting validation results."
+        "Text": "If you choose a Feature scaling, its statistics come from the training rows only (each training fold under K-fold) and are applied unchanged to the validation and test rows, so the test score stays honest. Anomaly removal and PCA, chosen under Anomalies and PCA, are fitted on the training rows in the same way."
       }
     ],
     "Related": [
@@ -1709,7 +1693,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "The studio is useful for exploring data and models, Feature scaling is fitted inside each model on the training rows only, so it does not leak test information into the model. Steps on the Prepare data page (missing values, anomaly removal, PCA) are still performed on the whole dataset before the evaluation split; K-fold does not remove that limitation."
+        "Text": "Feature scaling, anomaly removal and PCA are fitted inside each model on the training rows only (each training fold under K-fold), so they do not leak test information into the model. Missing-value filling on the Prepare data page still uses the whole file; keep that in mind for a strict benchmark."
       },
       {
         "Kind": "note",
@@ -2038,7 +2022,7 @@
         "Items": [
           "Train a regression or classification model, or load a compatible saved model in the appropriate algorithm page.",
           "Read the feature names shown in Predict. Enter one finite numeric value for every required field, using the same units and meaning as the source data.",
-          "For a model prepared with a stored PCA pipeline, enter original feature values rather than inventing PC1 or PC2 values.",
+          "For a model trained with PCA, enter original feature values rather than inventing PC1 or PC2 values.",
           "Run prediction and read the numeric response or class label. For supported normalized targets, the prediction is restored to the original target scale."
         ]
       },

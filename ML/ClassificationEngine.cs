@@ -54,6 +54,9 @@ namespace ArchiAI.ML
         public double PredictRaw(double[] raw) => Pipeline == null ? Predict(raw) : Pipeline.RestoreTarget(Predict(Pipeline.Transform(raw)));
         public ClassifierType Type { get; set; }
         public string[] FeatureNames { get; set; }
+        // Anomaly removal / PCA of this fit (PCA becomes a step of the prediction recipe). Not saved itself.
+        public FittedTrainPrep Prep { get; set; }
+        public string PrepSummary { get; set; }
         public double[] Classes { get; set; }          // distinct class labels (sorted)
 
         public double TrainAccuracy { get; set; }
@@ -157,6 +160,8 @@ namespace ArchiAI.ML
         // Feature scaling inside the model (None by default: the model sees the data exactly as prepared).
         // Fitted on the training rows of each fit only (each fold under K-fold), applied unchanged to the rest.
         public ScalingMethod Scaling { get; set; } = ScalingMethod.None;
+        // Anomaly removal / PCA, fitted on the training rows of each fit only (see TrainingPrep).
+        public TrainPrepOptions Prep { get; set; } = TrainPrepOptions.None;
         // Penalty for Logistic regression and SVM: "none", "l2" (default), "l1" or "elasticnet".
         public string Penalty { get; set; } = "l2";
         // λ (lambda): penalty strength, same meaning as in Linear regression. The objective is
@@ -267,6 +272,11 @@ namespace ArchiAI.ML
             int[] trainIdx, int[] testIdx, string[] featureNames, int[] valIdx = null)
         {
             valIdx ??= Array.Empty<int>();
+            int trainBefore = trainIdx.Length;
+            var prep = FittedTrainPrep.Fit(rawX, null, trainIdx, featureNames, Prep);   // training rows only
+            trainIdx = prep.Train;
+            rawX = prep.ApplyAll(rawX);
+            featureNames = prep.FeatureNames;
             int nFeat = rawX[0].Length;
             FeatureScaling.Fit(nFeat, trainIdx, (i, j) => rawX[i][j], Scaling, out double[] means, out double[] stds);
             var X = Scaling == ScalingMethod.None ? rawX : FeatureScaling.ApplyAll(rawX, means, stds);
@@ -283,7 +293,9 @@ namespace ArchiAI.ML
                 Classes = classes,
                 FeatureMeans = means,
                 FeatureStds = stds,
-                K = Neighbors
+                K = Neighbors,
+                Prep = prep,
+                PrepSummary = prep.Summary(trainBefore)
             };
 
             var st = new ClassifierState
@@ -396,6 +408,8 @@ namespace ArchiAI.ML
                 case ClassifierType.ANN: s.Add(("Hidden layers", AnnLayers)); s.Add(("Neurons per layer", AnnHidden)); s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); s.Add(("L2 alpha", AnnAlpha)); break;
             }
             s.Add(("Feature scaling", FeatureScaling.Label(Scaling)));
+            s.Add(("Anomalies (training rows)", Prep.AnomalyLabel));
+            s.Add(("PCA (training rows)", Prep.PcaLabel));
             s.Add(("Seed", Seed));
             s.Add(("Validation", MLRunHistory.ValidationText(ratios, folds)));
             return MLRunHistory.Settings(s.ToArray());

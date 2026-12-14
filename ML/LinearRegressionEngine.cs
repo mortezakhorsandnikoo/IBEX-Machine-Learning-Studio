@@ -9,6 +9,8 @@ namespace ArchiAI.ML
 
     public class LinearRegressionResult
     {
+        public FittedTrainPrep Prep { get; set; }       // anomaly removal / PCA of this fit (PCA goes into the prediction recipe)
+        public string PrepSummary { get; set; }
         public double[] Weights { get; set; }
         public double Bias { get; set; }
         public List<double> CostHistory { get; set; }
@@ -84,6 +86,8 @@ namespace ArchiAI.ML
         public double RegularizationLambda { get; set; } = 0.01;
         // Feature scaling inside the model, fitted on the training rows of each fit only (each fold under K-fold).
         public ScalingMethod Scaling { get; set; } = ScalingMethod.None;
+        // Anomaly removal / PCA, fitted on the training rows of each fit only (see TrainingPrep).
+        public TrainPrepOptions Prep { get; set; } = TrainPrepOptions.None;
         public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         public int Seed { get; set; } = 42;   // row shuffle for the split and the K folds
@@ -110,8 +114,23 @@ namespace ArchiAI.ML
 
         // Train on trainIdx; "test" metrics on testIdx (NaN when empty); validation metrics on valIdx.
         // With feature scaling on, the statistics come from trainIdx only and are applied unchanged to the other rows.
-        private LinearRegressionResult FitAndScore(double[,] rawX, double[] y, int[] trainIdx, int[] testIdx, int[] valIdx, string[] featureNames)
+        // Anomaly removal / PCA (Prep) are fitted on trainIdx too, before the scaling.
+        private LinearRegressionResult FitAndScore(double[,] inputX, double[] y, int[] trainIdx, int[] testIdx, int[] valIdx, string[] featureNames)
         {
+            int trainBefore = trainIdx.Length;
+            var prep = FittedTrainPrep.Identity(trainIdx, featureNames);
+            var rawX = inputX;
+            if (Prep != null && Prep.Active)
+            {
+                int n = inputX.GetLength(0), m = inputX.GetLength(1);
+                var rows = new double[n][];
+                for (int i = 0; i < n; i++) { rows[i] = new double[m]; for (int j = 0; j < m; j++) rows[i][j] = inputX[i, j]; }
+                prep = FittedTrainPrep.Fit(rows, y, trainIdx, featureNames, Prep);
+                rows = prep.ApplyAll(rows);
+                trainIdx = prep.Train; featureNames = prep.FeatureNames;
+                rawX = new double[n, rows[0].Length];
+                for (int i = 0; i < n; i++) for (int j = 0; j < rows[i].Length; j++) rawX[i, j] = rows[i][j];
+            }
             int features = rawX.GetLength(1);
             var X = rawX;
             _normMeans = _normStds = null;
@@ -125,6 +144,7 @@ namespace ArchiAI.ML
             bool hasTest = testIdx.Length > 0;
             SetSplit(X, y, trainIdx, hasTest ? testIdx : trainIdx, features);   // MathNet needs non-empty matrices
             var res = Train(featureNames);
+            res.Prep = prep; res.PrepSummary = prep.Summary(trainBefore);
             if (!hasTest)
             {
                 res.TestR2 = res.TestMAE = res.TestRMSE = double.NaN;

@@ -56,25 +56,22 @@ internal static partial class Smoke
         view.LoadDataset(path); window.ShowSection(1); await Settle(window);
         Assert(view.FindName("CmbNormMethod") == null && typeof(MLView).GetMethod("Normalize_Click", BindingFlags.Instance | BindingFlags.NonPublic) == null,
             "Prepare data has no whole-file Normalize step (scaling lives inside each model, fitted on training rows)");
-        Find<ComboBox>(view, "CmbPcaMode").SelectedIndex = 1;
-        Find<TextBox>(view, "TxtPcaValue").Text = "1";
-        Find<CheckBox>(view, "ChkPcaHasTarget").IsChecked = true;
-        Click(view, "Pca_Click");
-        await Until(() => Field<MLDataset>(view, "_dataset").Headers[0] == "PC1", "UI applies PCA with target preserved");
-        var prepared = Field<MLDataset>(view, "_dataset");
-        var steps = Field<List<PreprocessingStep>>(view, "_preprocessingSteps");
-        var pipeline = PredictionRecipe.Create(new[] { "PC1" }, "Response", steps);
+        foreach (string gone in new[] { "Anomaly_Click", "Pca_Click" })
+            Assert(typeof(MLView).GetMethod(gone, BindingFlags.Instance | BindingFlags.NonPublic) == null,
+                "Prepare data has no whole-file " + gone.Replace("_Click", "") + " step (it moved into the model pages)");
+        Assert(Field<List<PreprocessingStep>>(view, "_preprocessingSteps").Count == 0 && Field<MLDataset>(view, "_dataset").Headers[0] == "Area",
+            "The prepared data keeps its original columns");
+        // PCA inside each model: one component, fitted on that model's training rows.
+        foreach (string panel in new[] { "LinPrep", "PolyPrep", "AdvPrep", "ClsPrep", "ClustPrep" })
+            Find<TrainPrepPanel>(view, panel).Set(false, PcaChoice.FixedComponents, 1);
         double[] raw = rawRows[8].Take(2).ToArray();
-        Assert(Math.Abs(pipeline.Transform(raw)[0] - prepared.Rows[8][0]) < 1e-8,
-            "Raw features reproduce the PCA training inputs");
-        Assert(Math.Abs(pipeline.RestoreTarget(prepared.Rows[8][1]) - rawRows[8][2]) < 1e-7,
-            "Predicted target converts back to its original units");
 
         window.ShowSection(2); Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 0;
         Find<ValidationSplitPanel>(view, "LinSplit").Method = ValidationMethod.None;
         Click(view, "Train_Click");
         await Until(() => Field<SavedModel>(view, "_linModel")?.Pipeline != null, "Linear model captures its preprocessing recipe");
         var linear = Field<SavedModel>(view, "_linModel");
+        Assert(linear.FeatureNames.SequenceEqual(new[] { "PC1" }) && linear.Pipeline.Steps.Count == 1, "Linear model trains on its own PC1 and keeps the PCA step");
         Assert(linear.InputNames.SequenceEqual(new[] { "Area", "Height" }) && Field<List<TextBox>>(view, "_linInputs").Count == 2,
             "Linear prediction form uses two original features despite one PCA component");
         TestSavedModel(linear, "linear-pca.aimodel", raw);

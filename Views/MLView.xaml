@@ -302,55 +302,13 @@
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
-                        <!-- ANOMALY DETECTION -->
+                        <!-- SCALING, ANOMALIES, PCA (moved into the model pages) -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Anomaly Detection" Foreground="#22345A"
+                                <TextBlock Text=" Scaling, anomalies and PCA" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock Text="Gaussian (Mahalanobis)" Foreground="#64748B" FontSize="11"
-                                   Margin="0,0,0,5"/>
-                                <TextBlock Text="Threshold:" Foreground="#172B45" FontSize="12"/>
-                                <TextBox x:Name="TxtAnomalyThreshold" Text="0.001" FontSize="12"
-                                 Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                 BorderBrush="#E2E7EF" Margin="0,3,0,8"/>
-                                <CheckBox x:Name="ChkRemoveAnomalies" Content="Remove anomalies from data"
-                                  Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
-                                <Button Content="▶ Detect Anomalies" Click="Anomaly_Click"
-                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
-                                BorderThickness="0" Cursor="Hand"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- SCALING (moved into the models) -->
-                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text=" Normalization / scaling" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock Text="Scaling is chosen inside each model (Feature scaling: Z-score, Min-Max or Max-Abs). There its statistics are computed from the training rows only and applied unchanged to the validation and test rows, so no test information leaks into the model. Scaling the whole file here would use the test rows too."
+                                <TextBlock Text="Feature scaling, anomaly removal and PCA are chosen on each model page. There they are fitted on the training rows only and applied unchanged to the validation and test rows, so no test information leaks into the model. Doing them here, on the whole file, would use the test rows too."
                                    Foreground="#64748B" FontSize="11" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- PCA -->
-                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text=" PCA" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock Text="Mode:" Foreground="#172B45" FontSize="12"/>
-                                <ComboBox x:Name="CmbPcaMode" Background="#F1F5F9" Foreground="#172B45"
-                                  FontSize="12" Padding="8,5" Margin="0,3,0,5" SelectedIndex="0">
-                                    <ComboBoxItem Content="Variance Threshold"/>
-                                    <ComboBoxItem Content="Fixed Components"/>
-                                </ComboBox>
-                                <TextBlock Text="Value (0-1 for variance, integer for components):"
-                                   Foreground="#172B45" FontSize="11" TextWrapping="Wrap"/>
-                                <TextBox x:Name="TxtPcaValue" Text="0.95" FontSize="12"
-                                 Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
-                                 BorderBrush="#E2E7EF" Margin="0,3,0,5"/>
-                                <CheckBox x:Name="ChkPcaHasTarget" Content="Last column is target (Y)"
-                                  IsChecked="True"
-                                  Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
-                                <Button Content="▶ Run PCA" Click="Pca_Click"
-                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
-                                BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
                         <!-- Status -->
@@ -409,25 +367,6 @@
                                 <lvc:CartesianChart x:Name="MissingChart" Height="200"/>
                             </StackPanel>
                         </Border>
-                        <!-- Anomaly Report -->
-                        <Border x:Name="AnomalyBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="Anomaly Detection Results" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock x:Name="TxtAnomalyReport" Foreground="#172B45"
-                                   FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- Anomaly Score Distribution -->
-                        <Border x:Name="AnomalyChartBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="Mahalanobis Distance Distribution" Foreground="#22345A"
-                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                <lvc:CartesianChart x:Name="AnomalyChart" Height="220"/>
-                            </StackPanel>
-                        </Border>
                         <!-- Label Encoder Results -->
                         <Border x:Name="EncoderBorder" Background="#FFFFFF" CornerRadius="8"
         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
@@ -463,43 +402,6 @@
                                         </Style>
                                     </DataGrid.ColumnHeaderStyle>
                                 </DataGrid>
-                            </StackPanel>
-                        </Border>
-                        <!-- PCA Results -->
-                        <Border x:Name="PcaBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="PCA Results" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock x:Name="TxtPcaReport" Foreground="#172B45"
-                                   FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- PCA Scree Plot -->
-                        <Border x:Name="PcaScreeBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="Scree Plot (Explained Variance)" Foreground="#22345A"
-                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                <lvc:CartesianChart x:Name="ScreeChart" Height="220"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- PCA Cumulative Variance -->
-                        <Border x:Name="PcaCumBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="Cumulative Variance" Foreground="#22345A"
-                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                <lvc:CartesianChart x:Name="CumVarChart" Height="220"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- PCA 2D Projection -->
-                        <Border x:Name="PcaScatterBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="2D PCA Projection" Foreground="#22345A"
-                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                <lvc:CartesianChart x:Name="PcaScatterChart" Height="280"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -587,6 +489,7 @@
                                             <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                         </ComboBox>
                                         <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <local:TrainPrepPanel x:Name="LinPrep"/>
                                         <local:TuningOptions x:Name="LinTune"/>
                                         <Button Content="Train model" Click="Train_Click"
                                                 Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
@@ -773,6 +676,7 @@
                                         <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                     </ComboBox>
                                     <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <local:TrainPrepPanel x:Name="PolyPrep"/>
                                     <Button Content="Train model" Click="PolyTrain_Click"
                                             Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                             FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -917,6 +821,7 @@
                                             <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                         </ComboBox>
                                         <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <local:TrainPrepPanel x:Name="AdvPrep"/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
                                         <local:TuningOptions x:Name="AdvTune"/>
                                         <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -1128,6 +1033,7 @@
                                     <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                 </ComboBox>
                                 <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <local:TrainPrepPanel x:Name="ClsPrep"/>
                                 <local:TuningOptions x:Name="ClsTune"/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
@@ -1243,6 +1149,7 @@
                                         <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                     </ComboBox>
                                     <TextBlock Text="Clustering has no test rows, so the scaling is fitted on all rows. Applies to the elbow curve and dendrogram too." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <local:TrainPrepPanel x:Name="ClustPrep" AllRows="True" ShowAnomalies="False"/>
                                 </StackPanel>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
                                     <TextBlock Text="Linkage" Foreground="#172B45" FontSize="13"/>

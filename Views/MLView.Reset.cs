@@ -31,10 +31,8 @@ namespace ArchiAI.Views
                     CmbStatCol.Items.Clear();
                     break;
                 case 1:
-                    foreach (var border in new[] { DescribeBorder, MissingBorder, MissingChartBorder, AnomalyBorder,
-                        AnomalyChartBorder, EncoderBorder, EncoderPreviewBorder,
-                        PcaBorder, PcaScreeBorder, PcaCumBorder, PcaScatterBorder }) border.Visibility = Visibility.Collapsed;
-                    TxtMissingReport.Text = TxtAnomalyReport.Text = TxtEncoderReport.Text = TxtPcaReport.Text = "";
+                    foreach (var border in new[] { DescribeBorder, MissingBorder, MissingChartBorder, EncoderBorder, EncoderPreviewBorder }) border.Visibility = Visibility.Collapsed;
+                    TxtMissingReport.Text = TxtEncoderReport.Text = "";
                     TxtPrepStatus.Text = "";
                     break;
                 case 2:

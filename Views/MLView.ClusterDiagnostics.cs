@@ -33,7 +33,7 @@ namespace ArchiAI.Views
         private ScalingMethod _elbowStandardized, _dendroStandardized;   // scaling the diagnostics were computed with
         private ScalingMethod ClustStandardizeOn => FeatureScaling.FromIndex(ClustScaling?.SelectedIndex ?? 0);
         private string _elbowKey;                 // algorithm + settings the elbow curve was computed with
-        private bool ElbowReady => _elbowCurve != null && ReferenceEquals(_elbowDataset, _dataset) && _elbowStandardized == ClustStandardizeOn
+        private bool ElbowReady => _elbowCurve != null && ReferenceEquals(_elbowDataset, CurrentClustData) && _elbowStandardized == ClustStandardizeOn
             && _elbowKey == ClustElbowKey();
 
         private string ClustElbowKey()
@@ -48,7 +48,7 @@ namespace ArchiAI.Views
                 _ => $"other|{algo}"
             };
         }
-        private bool DendrogramReady => _dendrogram != null && ReferenceEquals(_dendroDataset, _dataset)
+        private bool DendrogramReady => _dendrogram != null && ReferenceEquals(_dendroDataset, CurrentClustData)
             && _dendrogram.Linkage == SelectedLinkage() && _dendroStandardized == ClustStandardizeOn;
 
         // Changing the scaling invalidates the elbow curve / dendrogram, so step 1 must be redone.
@@ -64,7 +64,7 @@ namespace ArchiAI.Views
             if (_dataset == null) { TxtClustResults.Text = "Load data first!"; return; }
             if (!int.TryParse(TxtElbowMaxK.Text, out int kMax) || kMax < 2) { TxtClustResults.Text = "Enter a largest k of 2 or more for the elbow method."; return; }
             kMax = Math.Min(kMax, _dataset.RowCount);
-            var data = _dataset;
+            if (!TryClustData(out var data, out _, out string prepError)) { TxtClustResults.Text = prepError; return; }
             int resetVersion = _pageResetVersions[4];
             var type = (ClustererType)CmbClustAlgo.SelectedIndex;
             if (!UsesElbow((int)type)) type = ClustererType.KMeans;
@@ -77,7 +77,7 @@ namespace ArchiAI.Views
             try
             {
                 var curve = await Task.Run(() => engine.ElbowCurve(data, kMax));
-                if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, _dataset)) return;
+                if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, CurrentClustData)) return;
                 _elbowCurve = curve; _elbowDataset = data; _elbowStandardized = engine.Scaling; _elbowKey = key;
                 int suggested = ClusteringEngine.SuggestElbow(curve);
                 TxtClustK.Text = suggested.ToString(CultureInfo.InvariantCulture); // also redraws the selection
@@ -160,14 +160,14 @@ namespace ArchiAI.Views
             if (_dataset == null) { TxtClustResults.Text = "Load data first!"; return; }
             if (_dataset.RowCount > ClusteringEngine.MaxHierarchicalRows)
             { TxtClustResults.Text = $"Hierarchical clustering supports up to {ClusteringEngine.MaxHierarchicalRows} rows; this dataset has {_dataset.RowCount}."; return; }
-            var data = _dataset;
+            if (!TryClustData(out var data, out _, out string prepError)) { TxtClustResults.Text = prepError; return; }
             int resetVersion = _pageResetVersions[4];
             var engine = new ClusteringEngine { Type = ClustererType.Hierarchical, Linkage = SelectedLinkage(), Scaling = ClustStandardizeOn };
             SetClustBusy(true, "Building the dendrogram...");
             try
             {
                 var tree = await Task.Run(() => engine.BuildDendrogram(data));
-                if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, _dataset)) return;
+                if (resetVersion != _pageResetVersions[4] || !ReferenceEquals(data, CurrentClustData)) return;
                 _dendrogram = tree; _dendroDataset = data; _dendroStandardized = engine.Scaling;
                 ClustDendroBorder.Visibility = Visibility.Visible;
                 TxtDendroInfo.Text = $"{tree.N} rows · {tree.Linkage} linkage. Click at a height to cut the tree; each branch crossing the red line becomes a cluster.";
