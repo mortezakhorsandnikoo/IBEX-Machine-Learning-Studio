@@ -42,6 +42,8 @@ namespace ArchiAI.Views
         {
             if (ClsTune == null || CmbClsAlgo == null) return;
             var t = (ClassifierType)Math.Max(0, CmbClsAlgo.SelectedIndex);
+            RefreshClsTuneKnnPanel();
+            if (ClsTuneKOnly) { ClsTune.SetGrid(ClsKRangeText()); return; }
             string extra = t == ClassifierType.KNN ? " K values larger than the training rows are skipped." :
                            t == ClassifierType.LogisticRegression || t == ClassifierType.SVM ? " Penalty None is tuned as L2." : "";
             ClsTune.SetGrid(TuneGrids.Describe(TuneGrids.Classification(t, int.MaxValue)) + extra);
@@ -66,6 +68,8 @@ namespace ArchiAI.Views
                 return;
             }
             card.Visibility = Visibility.Visible;
+            card.UpdateLayout();
+            card.FreshCharts();   // new chart controls now that the card is visible (charts laid out while collapsed stay blank)
             var m = r.Metrics;
             var best = r.Best;
             card.Caption.Text =
@@ -77,14 +81,13 @@ namespace ArchiAI.Views
             card.Grid.ItemsSource = TuneTable(r).DefaultView;
             var ok = r.Scores.Where(s => s.Ok).ToList();
             card.TitleA.Text = m.A + " by combination";
+            if (card.SubtitleA != null) card.SubtitleA.Text = TuningCard.DefaultSubtitleA;
             card.TitleB.Text = m.B + " by combination";
             card.ChartA.Series = TuneSeries(ok, s => s.TrainA, s => s.ValA, r.BestIndex);
             card.ChartB.Series = TuneSeries(ok, s => s.TrainB, s => s.ValB, r.BestIndex);
             card.ChartA.XAxes = TuneAxis(r); card.ChartB.XAxes = TuneAxis(r);
             card.ChartA.YAxes = MakeAxes(m.A); card.ChartB.YAxes = MakeAxes(m.B);
             card.ChartA.LegendPosition = card.ChartB.LegendPosition = LiveChartsCore.Measure.LegendPosition.Top;
-            foreach (var chart in new[] { card.ChartA, card.ChartB })
-                chart.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { Throttling = false });
         }
 
         private static DataTable TuneTable(TuneResult r)
@@ -114,22 +117,26 @@ namespace ArchiAI.Views
 
         // Train (light steel) and validation (navy) lines over the combination number,
         // the chosen combination as a brick marker and a dashed brick vertical line.
-        private static ISeries[] TuneSeries(List<TuneScore> ok, Func<TuneScore, double> train, Func<TuneScore, double> val, int best)
+        // x: position on the x axis (default: the combination number; the k search uses k itself).
+        private static ISeries[] TuneSeries(List<TuneScore> ok, Func<TuneScore, double> train, Func<TuneScore, double> val, int best,
+            Func<TuneScore, double> x = null, string bestName = null)
         {
+            x ??= s => s.Index;
             ObservablePoint[] Pts(Func<TuneScore, double> f) =>
-                ok.Where(s => double.IsFinite(f(s))).Select(s => new ObservablePoint(s.Index, f(s))).ToArray();
+                ok.Where(s => double.IsFinite(f(s))).Select(s => new ObservablePoint(x(s), f(s))).ToArray();
             var trainPts = Pts(train);
             var valPts = Pts(val);
             var all = trainPts.Concat(valPts).Select(p => p.Y ?? 0).ToArray();
             double lo = all.Length > 0 ? all.Min() : 0, hi = all.Length > 0 ? all.Max() : 1;
             if (hi - lo < 1e-12) { lo -= 0.5; hi += 0.5; }
             var bestRow = ok.FirstOrDefault(s => s.Index == best);
+            double bx = bestRow != null ? x(bestRow) : best;
             var series = new List<ISeries>
             {
                 new LineSeries<ObservablePoint>
                 {
-                    Values = new[] { new ObservablePoint(best, lo), new ObservablePoint(best, hi) },
-                    Name = $"Chosen (#{best})",
+                    Values = new[] { new ObservablePoint(bx, lo), new ObservablePoint(bx, hi) },
+                    Name = bestName ?? $"Chosen (#{best})",
                     Stroke = new SolidColorPaint(ChartTheme.Accent.WithAlpha(150), 1.5f) { PathEffect = new DashEffect(new float[] { 5, 4 }) },
                     Fill = null, GeometrySize = 0, LineSmoothness = 0
                 },
@@ -151,7 +158,7 @@ namespace ArchiAI.Views
             if (bestRow != null && double.IsFinite(val(bestRow)))
                 series.Add(new ScatterSeries<ObservablePoint>
                 {
-                    Values = new[] { new ObservablePoint(best, val(bestRow)) }, Name = "Best",
+                    Values = new[] { new ObservablePoint(bx, val(bestRow)) }, Name = "Best",
                     Fill = new SolidColorPaint(ChartTheme.Accent), Stroke = new SolidColorPaint(SKColors.White, 2),
                     GeometrySize = 15
                 });
@@ -177,6 +184,8 @@ namespace ArchiAI.Views
             return new[] { axis };
         }
 
-        private static string TunedText(TuneResult r) => r?.Best == null ? "Off" : $"#{r.BestIndex} of {r.Scores.Count} by {r.Metrics.CriterionText}";
+        private static string TunedText(TuneResult r) => r?.Best == null ? "Off"
+            : IsKOnly(r) ? $"k = {KOf(r.Best)} of {KOf(r.Scores[0])}..{KOf(r.Scores[^1])} by {r.Metrics.CriterionText}"
+            : $"#{r.BestIndex} of {r.Scores.Count} by {r.Metrics.CriterionText}";
     }
 }

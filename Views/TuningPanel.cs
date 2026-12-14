@@ -138,8 +138,28 @@ namespace ArchiAI.Views
         public TextBlock Caption { get; }
         public TextBlock TitleA { get; }
         public TextBlock TitleB { get; }
-        public CartesianChart ChartA { get; }
-        public CartesianChart ChartB { get; }
+        public TextBlock SubtitleA { get; }
+        public const string DefaultSubtitleA = "Train vs validation per combination (# in the table) · brick marker: chosen";
+        public CartesianChart ChartA { get; private set; }
+        public CartesianChart ChartB { get; private set; }
+
+        // A LiveCharts chart first laid out while this card was collapsed can stay blank when the card is shown.
+        // Call after the card is made visible: both charts are replaced by new controls, which always draw.
+        public void FreshCharts()
+        {
+            ChartA = Replace(ChartA);
+            ChartB = Replace(ChartB);
+        }
+
+        private static CartesianChart Replace(CartesianChart old)
+        {
+            if (old?.Parent is not Panel parent) return old;
+            int index = parent.Children.IndexOf(old);
+            parent.Children.RemoveAt(index);
+            var chart = new CartesianChart { Height = old.Height, Margin = old.Margin, MaxWidth = old.MaxWidth };
+            parent.Children.Insert(index, chart);
+            return chart;
+        }
         public DataGrid Grid { get; }
         public TuneResult Result { get; set; }
 
@@ -155,6 +175,7 @@ namespace ArchiAI.Views
             Caption = new TextBlock { Foreground = muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) };
             panel.Children.Add(Caption);
 
+            TextBlock firstSub = null;
             var charts = new System.Windows.Controls.Grid();
             charts.ColumnDefinitions.Add(new ColumnDefinition());
             charts.ColumnDefinitions.Add(new ColumnDefinition());
@@ -163,15 +184,17 @@ namespace ArchiAI.Views
                 var sp = new StackPanel { Margin = c == 0 ? new Thickness(0, 0, 8, 0) : new Thickness(8, 0, 0, 0) };
                 title = new TextBlock { Foreground = ink, FontSize = 14, FontWeight = FontWeights.SemiBold };
                 sp.Children.Add(title);
-                sp.Children.Add(new TextBlock { Text = sub, Foreground = muted, FontSize = 11, Margin = new Thickness(0, 4, 0, 8), TextWrapping = TextWrapping.Wrap });
+                var subText = new TextBlock { Text = sub, Foreground = muted, FontSize = 11, Margin = new Thickness(0, 4, 0, 8), TextWrapping = TextWrapping.Wrap };
+                sp.Children.Add(subText);
+                if (c == 0) firstSub = subText;
                 chart = new CartesianChart { Height = 240 };
                 sp.Children.Add(chart);
                 System.Windows.Controls.Grid.SetColumn(sp, c);
                 return sp;
             }
-            charts.Children.Add(Col(0, out var ta, out var ca, "Train vs validation per combination (# in the table) · brick marker: chosen"));
+            charts.Children.Add(Col(0, out var ta, out var ca, DefaultSubtitleA));
             charts.Children.Add(Col(1, out var tb, out var cb, "A wide train–validation gap means overfitting"));
-            TitleA = ta; TitleB = tb; ChartA = ca; ChartB = cb;
+            TitleA = ta; TitleB = tb; ChartA = ca; ChartB = cb; SubtitleA = firstSub;
             panel.Children.Add(charts);
 
             Grid = new DataGrid

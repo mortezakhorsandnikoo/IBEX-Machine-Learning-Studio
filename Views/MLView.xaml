@@ -1147,6 +1147,32 @@
                                 <TextBox x:Name="TxtClsSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
                                 <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
                                 <local:TuningOptions x:Name="ClsTune"/>
+                                <!-- KNN tuning: k alone over a range (accuracy-by-k chart) or the small k × weights × metric grid. -->
+                                <StackPanel x:Name="ClsTuneKnnPanel" Visibility="Collapsed" Margin="14,-4,0,8">
+                                    <TextBlock Text="KNN: what to tune" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClsTuneKnnMode" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,6"
+                                              SelectionChanged="ClsTuneKnnMode_Changed">
+                                        <ComboBoxItem Content="Only k, over a range (accuracy by k chart)"/>
+                                        <ComboBoxItem Content="k, weight mode and metric (small grid)"/>
+                                    </ComboBox>
+                                    <Grid x:Name="ClsTuneKRange" Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="k from" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtClsKMin" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0" TextChanged="ClsTuneKRange_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="k to" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtClsKMax" Text="30" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0" TextChanged="ClsTuneKRange_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Step" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtClsKStep" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0" TextChanged="ClsTuneKRange_Changed"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                         FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>

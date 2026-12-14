@@ -1189,13 +1189,13 @@
     "Category": "Classification algorithms",
     "Title": "K-Nearest Neighbors classifier",
     "Summary": "Assign a class using nearby training examples.",
-    "Keywords": "",
+    "Keywords": "best k search neighbors validation curve accuracy by k",
     "Blocks": [
       {
         "Kind": "steps",
         "Items": [
           "Select Classification and choose K-Nearest Neighbors.",
-          "Choose the numeric class target and evaluation settings.",
+          "Choose the numeric class target and evaluation settings. To let the studio choose k, tick Tune hyperparameters automatically and set Validation to Holdout % or K-fold.",
           "Train, then review the confusion matrix and per-class results."
         ]
       },
@@ -1206,6 +1206,18 @@
       {
         "Kind": "paragraph",
         "Text": "K is the number of neighbors. Small K is sensitive to individual observations; larger K smooths the decision but can obscure small classes."
+      },
+      {
+        "Kind": "heading",
+        "Text": "Choosing k automatically"
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "To let the studio choose K, tick Tune hyperparameters automatically (set Validation to Holdout % or K-fold). For KNN, KNN: what to tune offers two choices. Only k, over a range (default) tries k from (default 1) to k to (default 30) in steps of Step (default 1); weight mode, metric and algorithm keep the values you chose, and k above the number of training rows is skipped. k, weight mode and metric (small grid) tries K = 1, 3, 5, 7, 9, 15, 21 with both weight modes and all three metrics. Each value is trained on the train rows and scored on validation rows only (the Holdout % share, or the mean over the folds with K-fold); the test rows score only the final model."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "With Only k, the Hyperparameter tuning card plots accuracy (%) and macro-F1 against k for the training and validation rows, with the best k marked in brick (a validation curve), and a table with the scores of every k (mean ± std under K-fold). The best k (highest validation accuracy or macro-F1; when several k tie, the better other metric and then the larger, smoother k wins, so k = 1 is not picked just because it ties) is written into the Neighbors (k) box and the final model is trained with it. Small k usually gives near-perfect training accuracy but a lower validation score (overfitting); very large k smooths too much and both scores fall (underfitting). With only a few validation rows (for example Iris with Holdout), many k score exactly the same; K-fold averages over more rows and separates them better."
       },
       {
         "Kind": "paragraph",
@@ -1236,7 +1248,8 @@
       "classification",
       "cls-metrics",
       "evaluation",
-      "cross-validation"
+      "cross-validation",
+      "tuning"
     ]
   },
   {
@@ -1660,7 +1673,7 @@
         "Items": [
           "Linear regression (L1 or L2): λ = 0, 0.0001, 0.001, 0.01, 0.1, 1.",
           "Logistic regression and SVM: λ (penalty strength) = 0.0001 to 1. Penalty None is tuned as L2.",
-          "KNN: K = 1, 3, 5, 7, 9, 15, 21 (values above the training rows are skipped) × uniform / distance weighting × Euclidean / Manhattan / Chebyshev.",
+          "KNN: by default only k, from k from to k to in steps of Step (default 1 to 30), shown as accuracy and macro-F1 against k; or, with KNN: what to tune = small grid, K = 1, 3, 5, 7, 9, 15, 21 (values above the training rows are skipped) × uniform / distance weighting × Euclidean / Manhattan / Chebyshev.",
           "Random Forest (classification and regression): trees 25, 50, 100 × max depth 4, 8, 16 × min leaf 1, 5.",
           "FastTree, LightGBM and XGBoost, Neural nets, Normal Equation (ridge), LWR (tau), RBF, OGD: a few values of their main settings, including the L2 penalty for MLP, LightGBM and XGBoost regression. Naive Bayes has nothing to tune."
         ]

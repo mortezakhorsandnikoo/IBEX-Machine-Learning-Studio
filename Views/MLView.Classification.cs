@@ -126,7 +126,8 @@ namespace ArchiAI.Views
                 var progress = new Progress<int>(ClsTune.Report);
                 bool byF1 = ClsTune.UseB;
                 var names = featureNames.ToArray();
-                try { tune = await Task.Run(() => engine.Tune(trainingData, targetCol, names, useCv, folds, byF1, progress, ct)); }
+                var kOnly = ClsTuneKOnly ? ClsKRange() : null;   // KNN: k alone over a range (accuracy by k)
+                try { tune = await Task.Run(() => engine.Tune(trainingData, targetCol, names, useCv, folds, byF1, progress, ct, kOnly)); }
                 catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Tuning cancelled. Nothing was trained."; return; }
                 catch (Exception ex) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Tuning failed:\n" + ex.Message; return; }
                 finally { ClsTune.End(); }
@@ -134,7 +135,8 @@ namespace ArchiAI.Views
                 engine.Apply(tune.Best.Config);
                 ClsWriteTuned(engine, tune.Best.Config);
             }
-            ShowTuning(ClsTuneCard, tune);
+            try { ShowTuning(ClsTuneCard, tune); ShowKCurve(ClsTuneCard, tune); }
+            catch (Exception ex) { App.Log(ex); TxtClsResults.Text = "Showing the tuning chart failed (details in " + App.ErrorLogPath + "):\n" + ex.Message; }
             TxtClsResults.Text = "Training...";
             try
             {
