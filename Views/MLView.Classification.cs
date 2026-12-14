@@ -135,8 +135,8 @@ namespace ArchiAI.Views
                 engine.Apply(tune.Best.Config);
                 ClsWriteTuned(engine, tune.Best.Config);
             }
-            ShowTuning(ClsTuneCard, tune);
-            ShowKCurve(ClsTuneCard, tune);
+            try { ShowTuning(ClsTuneCard, tune); ShowKCurve(ClsTuneCard, tune); }
+            catch (Exception ex) { App.Log(ex); TxtClsResults.Text = "Showing the tuning chart failed (details in " + App.ErrorLogPath + "):\n" + ex.Message; }
             TxtClsResults.Text = "Training...";
             try
             {
