@@ -362,7 +362,7 @@
         "Items": [
           "Open Prepare data and select Find Duplicates. Every column of the imported file is compared, text columns included.",
           "Read the Duplicate Rows Report: how many rows repeat an earlier row, and a table with Row in file (the copy) and Same as row (the first copy it repeats).",
-          "Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved as <name>_no_duplicates.csv beside the file, with a <name>_backup.csv of the original, and becomes the current dataset."
+          "Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved into the working copy <name>_edited.csv beside the imported file (the imported file itself is never changed) and becomes the current dataset."
         ]
       },
       {

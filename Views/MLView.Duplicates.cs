@@ -15,11 +15,6 @@ namespace ArchiAI.Views
     {
         private const int DuplicateGridLimit = 500;
 
-        // Called after duplicate rows were removed from the file; keptDataLines are the data lines
-        // (0 = first line after the header) that remain, in order. Lets features that keep values per
-        // data line (for example columns kept aside for clustering purity) follow the rows.
-        partial void AfterDuplicateRowsRemoved(int[] keptDataLines);
-
         // Reads the current file the same way Detect Missing does: blank lines skipped,
         // short rows padded with empty cells. Returns null (with a status message) when there is no file.
         private (string[] lines, string[] headers, List<string[]> rows, bool[] textCols)? ReadForDuplicates()
@@ -71,26 +66,22 @@ namespace ArchiAI.Views
                 var drop = new HashSet<int>(found.Duplicates);
                 var kept = Enumerable.Range(0, rows.Count).Where(r => !drop.Contains(r)).ToArray();
 
-                string dir = Path.GetDirectoryName(_loadedCsvPath);
-                string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string backupPath = Path.Combine(dir, name + "_backup.csv");
-                if (!File.Exists(backupPath)) File.Copy(_loadedCsvPath, backupPath, false);
-                string cleanPath = Path.Combine(dir, name + "_no_duplicates.csv");
+                string cleanPath = WorkingCopyPath();   // the one working copy, like every other Prepare data step
                 // The kept lines are written exactly as they were in the file (same formatting and quotes).
                 File.WriteAllLines(cleanPath, new[] { lines[0] }.Concat(kept.Select(r => lines[r + 1])));
 
                 _dataset = MLDataset.LoadCsv(cleanPath);
                 _loadedCsvPath = cleanPath;
-                AfterDuplicateRowsRemoved(kept);
+                AfterRowsRemoved(kept);
                 RefreshDataPreview();
 
                 DuplicateGrid.ItemsSource = null;
                 DuplicateGrid.Visibility = Visibility.Collapsed;
                 TxtDuplicateReport.Text =
                     $"✅ Removed {found.Duplicates.Length} duplicate rows (the first copy of each was kept).\n" +
-                    $"{kept.Length} rows remain.\nSaved:  {cleanPath}\nBackup: {backupPath}";
+                    $"{kept.Length} rows remain.\nSaved: {cleanPath}";
                 DuplicateBorder.Visibility = Visibility.Visible;
-                PrepStatus($"✅ Removed {found.Duplicates.Length} duplicate rows. {kept.Length} rows remain.\nSaved: {cleanPath}\nBackup: {backupPath}");
+                PrepStatus($"✅ Removed {found.Duplicates.Length} duplicate rows. {kept.Length} rows remain.\nSaved: {cleanPath}");
             }
             catch (Exception ex) { PrepStatus("Remove duplicates error: " + ex.Message); }
         }

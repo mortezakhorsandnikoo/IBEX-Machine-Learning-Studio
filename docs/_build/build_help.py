@@ -132,7 +132,7 @@ topic('duplicates','Prepare data','Find and remove duplicate rows',
       'Find rows that repeat an earlier row and remove the copies, keeping the first one.',[
     steps('Open Prepare data and select Find Duplicates. Every column of the imported file is compared, text columns included.',
           'Read the Duplicate Rows Report: how many rows repeat an earlier row, and a table with Row in file (the copy) and Same as row (the first copy it repeats).',
-          'Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved as <name>_no_duplicates.csv beside the file, with a <name>_backup.csv of the original, and becomes the current dataset.'),
+          'Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved into the working copy <name>_edited.csv beside the imported file (the imported file itself is never changed) and becomes the current dataset.'),
     bullets('Values are compared, not typed text: in number columns 1, 1.0 and 1e0 are the same value.',
             'Every missing marker (empty, NA, NaN, null, ? or -) counts as the same missing value, so two rows with a missing cell in the same place can be duplicates.',
             'Text is compared after removing leading and trailing spaces. Tick Ignore upper/lower case in text columns to treat Graz and graz as equal.',

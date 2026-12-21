@@ -43,7 +43,7 @@ internal static partial class Smoke
             "Find Duplicates lists row 3 as a copy of row 1");
         Assert(Find<TextBlock>(view, "TxtDuplicateReport").Text.Contains("Duplicate Rows:  2"), "Duplicate report counts two rows");
         Click(view, "RemoveDuplicates_Click");
-        string clean = System.IO.Path.Combine(output, "duplicates_no_duplicates.csv");
+        string clean = System.IO.Path.Combine(output, "duplicates_edited.csv");
         var lines = System.IO.File.ReadAllLines(clean);
         Assert(lines.Length == 5 && lines[2] == "2,\"Wien, Innere Stadt\",3" && lines[4] == "4,Graz,5", "Remove Duplicates writes the kept lines unchanged");
         Click(view, "FindDuplicates_Click");

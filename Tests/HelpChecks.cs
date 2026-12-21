@@ -13,7 +13,7 @@ internal static partial class Smoke
     private static async Task CheckHelp(MainWindow window)
     {
         var catalog = HelpCatalog.Load();
-        Assert(catalog.Count == 55, "All 55 help topics load from embedded resources");
+        Assert(catalog.Count == 56, "All 56 help topics load from embedded resources");
         var pdfBytes = HelpDownloads.ReadCheatSheet();
         Assert(System.Text.Encoding.ASCII.GetString(pdfBytes, 0, 5) == "%PDF-", "Cheat sheet loads as a PDF from the embedded resource");
         var pdfPath = System.IO.Path.Combine(output, HelpDownloads.CheatSheetFileName);
