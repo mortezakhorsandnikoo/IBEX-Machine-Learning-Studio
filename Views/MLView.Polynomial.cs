@@ -270,9 +270,10 @@ namespace ArchiAI.Views
                     sb.AppendLine($"R²:     {cv.MeanR2:0.####} ± {cv.StdR2:0.####}");
                     sb.AppendLine($"RMSE:   {cv.MeanRMSE:0.####} ± {cv.StdRMSE:0.####}");
                     sb.AppendLine($"MAE:    {cv.MeanMAE:0.####} ± {cv.StdMAE:0.####}");
+                    sb.AppendLine(CrossValidationReport.JudgeNote);
                     sb.AppendLine();
                 }
-                AppendRegBlock(sb, cv == null ? "TRAIN SET" : (r.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)"),
+                AppendRegBlock(sb, cv == null ? "TRAIN SET" : CrossValidationReport.FinalFitTitle(r.HasTest),
                     r.TrainR2, r.TrainMAE, r.TrainRMSE, false, r.TrainMSE);
                 AppendRegBlock(sb, "VALIDATION SET", r.ValR2, r.ValMAE, r.ValRMSE, false, r.ValMSE);
                 AppendRegBlock(sb, "TEST SET", r.R2, r.MAE, r.RMSE, false, r.MSE);

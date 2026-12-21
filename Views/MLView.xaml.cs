@@ -563,6 +563,7 @@ namespace ArchiAI.Views
                 cvsb.AppendLine($"R²:   {_linCv.MeanR2:F2}% ± {_linCv.StdR2:F2}");
                 cvsb.AppendLine($"RMSE: {_linCv.MeanRMSE:G4} ± {_linCv.StdRMSE:G4}");
                 cvsb.AppendLine($"MAE:  {_linCv.MeanMAE:G4} ± {_linCv.StdMAE:G4}");
+                cvsb.AppendLine(CrossValidationReport.JudgeNote);
                 cvsb.AppendLine();
                 TxtResults.Text = cvsb.ToString();   // CV summary shown first; full-data metrics appended below
             }
@@ -572,7 +573,7 @@ namespace ArchiAI.Views
             if (_linCv != null) sb.Append(TxtResults.Text);
             sb.AppendLine($"Status: {_result.ConvergenceMessage}");
             sb.AppendLine();
-            AppendRegBlock(sb, _linCv == null ? "TRAIN SET" : (_result.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)"),
+            AppendRegBlock(sb, _linCv == null ? "TRAIN SET" : CrossValidationReport.FinalFitTitle(_result.HasTest),
                 _result.TrainR2, _result.TrainMAE, _result.TrainRMSE, true);
             AppendRegBlock(sb, "VALIDATION SET", _result.ValR2, _result.ValMAE, _result.ValRMSE, true);
             AppendRegBlock(sb, "TEST SET", _result.TestR2, _result.TestMAE, _result.TestRMSE, true);

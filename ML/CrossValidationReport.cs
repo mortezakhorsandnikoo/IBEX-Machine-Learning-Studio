@@ -38,6 +38,11 @@ namespace ArchiAI.ML
         }
 
         public const string FinalTestLabel = "Final model → test";
+        // Text-report heading for the final model scored on its own training rows (K-fold only).
+        // Under K-fold there is no separate validation set: the folds' validation rows are all non-test rows.
+        public static string FinalFitTitle(bool hasTest) =>
+            "TRAINING SCORE OF FINAL MODEL (fitted on " + (hasTest ? "all non-test rows" : "all rows") + ")";
+        public const string JudgeNote = "Judge the model by the CV score above and the TEST score. The training score below is measured on the rows the model was fitted on, so it is optimistic.";
 
         // After Complete(): the model refitted on all non-test rows, scored on the held-out test set.
         // TrainRows/TrainScore = all non-test rows; TestRows/TestScore = the test set.

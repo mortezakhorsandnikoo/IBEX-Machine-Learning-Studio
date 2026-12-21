@@ -1603,7 +1603,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The confusion matrices, Per-Class F1 Score and Per-Class Metrics show the Train, Validation and Test rows side by side. Compare Train with Test: if a class has F1 near 1 on Train but much lower on Test, the model has memorized the training rows (overfitting), which is common with deep decision trees or a Random Forest with few trees. Exports include a confusion matrix and per-class table for every split. In K-fold mode the fold table is the place to read held-out fold accuracy; the matrices and per-class results show the final model on its fit rows (Final fit = train + validation) and on the test rows, and should not be treated as a pooled out-of-fold confusion matrix."
+        "Text": "The confusion matrices, Per-Class F1 Score and Per-Class Metrics show the Train, Validation and Test rows side by side. Compare Train with Test: if a class has F1 near 1 on Train but much lower on Test, the model has memorized the training rows (overfitting), which is common with deep decision trees or a Random Forest with few trees. Exports include a confusion matrix and per-class table for every split. In K-fold mode the fold table is the place to read held-out fold accuracy; the matrices and per-class results show the final model on its fit rows (Train (final model) = all non-test rows, the rows it was fitted on) and on the test rows, and should not be treated as a pooled out-of-fold confusion matrix."
       },
       {
         "Kind": "paragraph",
