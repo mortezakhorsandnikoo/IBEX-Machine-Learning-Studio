@@ -280,6 +280,23 @@
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
+                        <!-- SKEWNESS -->
+                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text=" Skewness &amp; Transforms" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="The Skewness check table (right) is computed again after every change on this page, so it always describes the current columns. Red = highly skewed (|skewness| ≥ 1), amber = moderate (0.5 – 1). Each skewed column gets a suggested transform such as log or square root."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <Button Content="▶ Show skewness check" Click="SkewCheck_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand" Margin="0,0,0,6"/>
+                                <Button Content="▶ Apply selected transforms" Click="ApplySkewTransforms_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand"/>
+                                <TextBlock Text="Log, square root, cube root, 1/x and x² are written into the data the models use (the working copy; the column becomes e.g. log_price). Box-Cox and Yeo-Johnson learn λ from the data, so they are not written here: every model fits λ on its own training rows, so nothing leaks from the test rows. The imported file is not changed."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
                         <!-- MISSING VALUES -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
@@ -319,50 +336,36 @@
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
-                        <!-- ANOMALY DETECTION -->
+                        <!-- EXPLORE: OUTLIERS (whole file) -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Anomaly Detection" Foreground="#22345A"
+                                <TextBlock Text=" Explore: outliers" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <TextBlock Text="Gaussian (Mahalanobis)" Foreground="#64748B" FontSize="11"
-                                   Margin="0,0,0,5"/>
-                                <TextBlock Text="Threshold:" Foreground="#172B45" FontSize="12"/>
+                                <TextBlock Text="Finds unusual rows in the whole file with a Gaussian (Mahalanobis) density over all numeric columns. Finding them changes nothing; you decide whether to remove them."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="Threshold (density below this = outlier):" Foreground="#172B45" FontSize="12"/>
                                 <TextBox x:Name="TxtAnomalyThreshold" Text="0.001" FontSize="12"
                                  Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                  BorderBrush="#E2E7EF" Margin="0,3,0,8"/>
-                                <CheckBox x:Name="ChkRemoveAnomalies" Content="Remove anomalies from data"
-                                  Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
-                                <Button Content="▶ Detect Anomalies" Click="Anomaly_Click"
+                                <Button Content="▶ Find outliers" Click="ExploreOutliers_Click"
                                 Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
                                 BorderThickness="0" Cursor="Hand"/>
+                                <Button x:Name="BtnRemoveOutliers" Content="Remove these rows from the data" Click="RemoveOutliers_Click"
+                                Background="#22345A" Foreground="#F4F6FA" Padding="10,8" Margin="0,6,0,0"
+                                BorderThickness="0" Cursor="Hand" Visibility="Collapsed"/>
+                                <Border Background="#FFF7E0" CornerRadius="6" Padding="8,6" Margin="0,8,0,0">
+                                    <TextBlock Text="Removing rows here cleans the whole file before it is split, so rows that would have been test rows are removed too and test scores can look better than they really are. Removing rows that are clearly wrong (typing errors, impossible values) is fine. For a leak-free model, use the Anomaly removal section on the model page instead: it uses the training rows only."
+                                       Foreground="#7A5A00" FontSize="11" TextWrapping="Wrap"/>
+                                </Border>
                             </StackPanel>
                         </Border>
-                        <!-- NORMALIZE -->
+                        <!-- EXPLORE: PCA (whole file, data not changed) -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text=" Normalize" Foreground="#22345A"
+                                <TextBlock Text=" Explore: PCA" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <ComboBox x:Name="CmbNormMethod" Background="#F1F5F9" Foreground="#172B45"
-                                  FontSize="12" Padding="8,5" Margin="0,3,0,8" SelectedIndex="0">
-                                    <ComboBoxItem Content="Z-Score Standardization"/>
-                                    <ComboBoxItem Content="Min-Max Normalization"/>
-                                    <ComboBoxItem Content="Max-Absolute Scaling"/>
-                                </ComboBox>
-                                <TextBlock Text="Target column (never normalized):" Foreground="#172B45" FontSize="12"/>
-                                <ComboBox x:Name="CmbNormTarget" Background="#F1F5F9" Foreground="#172B45"
-                                  FontSize="12" Padding="8,5" Margin="0,3,0,4"/>
-                                <TextBlock Text="Only feature columns are scaled. The target keeps its original values. Choose ‘No target’ for clustering-only data."
-                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                                <Button Content="▶ Normalize" Click="Normalize_Click"
-                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
-                                BorderThickness="0" Cursor="Hand"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- PCA -->
-                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text=" PCA" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Shows how much variance each principal component explains and a PC1 / PC2 map of the rows (outliers found above are drawn in red). For looking only: the data is not changed. To train on principal components, choose PCA on the model page (fitted on the training rows only)."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 <TextBlock Text="Mode:" Foreground="#172B45" FontSize="12"/>
                                 <ComboBox x:Name="CmbPcaMode" Background="#F1F5F9" Foreground="#172B45"
                                   FontSize="12" Padding="8,5" Margin="0,3,0,5" SelectedIndex="0">
@@ -374,10 +377,10 @@
                                 <TextBox x:Name="TxtPcaValue" Text="0.95" FontSize="12"
                                  Background="#F1F5F9" Foreground="#172B45" Padding="8,5"
                                  BorderBrush="#E2E7EF" Margin="0,3,0,5"/>
-                                <CheckBox x:Name="ChkPcaHasTarget" Content="Last column is target (Y)"
+                                <CheckBox x:Name="ChkPcaHasTarget" Content="Leave out the last column (target)"
                                   IsChecked="True"
                                   Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
-                                <Button Content="▶ Run PCA" Click="Pca_Click"
+                                <Button Content="▶ Show PCA" Click="ExplorePca_Click"
                                 Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
@@ -392,6 +395,44 @@
                 <!-- RIGHT: Results -->
                 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="PrepResultsPanel" Margin="10">
+                        <!-- Skewness check (current data, refreshed after every change) -->
+                        <Border x:Name="SkewBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="12" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="TxtSkewTitle" Text="Skewness check" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="2,0,0,4"/>
+                                <TextBlock x:Name="TxtSkewSummary" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="SkewTable"/>
+                                </ScrollViewer>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="▶ Apply selected transforms" Click="ApplySkewTransforms_Click"
+                                    Background="#22345A" Foreground="White" FontWeight="SemiBold" Padding="12,7"
+                                    BorderThickness="0" Cursor="Hand"/>
+                                    <TextBlock Text="Click a row to see its histogram before and after the transform."
+                                       Foreground="#64748B" FontSize="11" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtSkewApplied" Foreground="#22345A" FontSize="12" FontFamily="Consolas"
+                                   TextWrapping="Wrap" Margin="2,8,0,0" Visibility="Collapsed"/>
+                                <Button x:Name="BtnSkewClearPower" Content="Remove Box-Cox / Yeo-Johnson transforms" Click="ClearPowerTransforms_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,5" HorizontalAlignment="Left"
+                                BorderThickness="0" Cursor="Hand" Margin="2,6,0,0" Visibility="Collapsed"/>
+                                <Grid x:Name="SkewHistPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock x:Name="TxtSkewHistBefore" Foreground="#22345A" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <ContentControl x:Name="SkewHistBefore"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="SkewHistAfterPanel" Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock x:Name="TxtSkewHistAfter" Foreground="#22345A" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <ContentControl x:Name="SkewHistAfter"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                         <!-- Describe Table -->
                         <Border x:Name="DescribeBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
@@ -467,58 +508,23 @@
                                 </DataGrid>
                             </StackPanel>
                         </Border>
-                        <!-- Anomaly Report -->
+                        <!-- Outlier Report -->
                         <Border x:Name="AnomalyBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Anomaly Detection Results" Foreground="#22345A"
+                                <TextBlock Text="Outliers (whole file)" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtAnomalyReport" Foreground="#172B45"
                                    FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <!-- Anomaly Score Distribution -->
+                        <!-- Outlier Distance Chart -->
                         <Border x:Name="AnomalyChartBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Mahalanobis Distance Distribution" Foreground="#22345A"
+                                <TextBlock Text="Mahalanobis Distance (red = outlier)" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="AnomalyChart" Height="220"/>
-                            </StackPanel>
-                        </Border>
-                        <!-- Normalize Preview -->
-                        <Border x:Name="NormalizeBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock x:Name="TxtNormTitle" Text="Normalized Data" Foreground="#22345A"
-                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <DataGrid x:Name="NormalizeGrid"
-                                  Background="#FFFFFF" Foreground="#172B45"
-                                  RowBackground="#FFFFFF" AlternatingRowBackground="#F1F5F9"
-                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
-                                  BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True"
-                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11"
-                                  MaxHeight="300">
-                                    <DataGrid.ColumnHeaderStyle>
-                                        <Style TargetType="DataGridColumnHeader">
-                                            <Setter Property="Background" Value="#E2E7EF"/>
-                                            <Setter Property="Foreground" Value="#22345A"/>
-                                            <Setter Property="Padding" Value="8,4"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="BorderBrush" Value="#F4F6FA"/>
-                                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                                        </Style>
-                                    </DataGrid.ColumnHeaderStyle>
-                                </DataGrid>
-                            </StackPanel>
-                        </Border>
-                        <!-- Normalize Before/After Chart -->
-                        <Border x:Name="NormChartBorder" Background="#FFFFFF" CornerRadius="8"
-                        Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock Text="Before vs After (Column Ranges)" Foreground="#22345A"
-                                   FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
-                                <lvc:CartesianChart x:Name="NormChart" Height="220"/>
                             </StackPanel>
                         </Border>
                         <!-- Label Encoder Results -->
@@ -558,11 +564,11 @@
                                 </DataGrid>
                             </StackPanel>
                         </Border>
-                        <!-- PCA Results -->
+                        <!-- PCA Results (exploration only) -->
                         <Border x:Name="PcaBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="15" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="PCA Results" Foreground="#22345A"
+                                <TextBlock Text="PCA (whole file, data not changed)" Foreground="#22345A"
                                    FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtPcaReport" Foreground="#172B45"
                                    FontSize="12" FontFamily="Consolas" TextWrapping="Wrap"/>
@@ -672,6 +678,15 @@
                                         <local:ValidationSplitPanel x:Name="LinSplit"/>
                                         <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
+                                        <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                        <ComboBox x:Name="LinScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                            <ComboBoxItem Content="None (use the data as prepared)"/>
+                                            <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                            <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                            <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <local:TrainPrepPanel x:Name="LinPrep"/>
                                         <local:TuningOptions x:Name="LinTune"/>
                                         <Button Content="Train model" Click="Train_Click"
                                                 Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
@@ -850,7 +865,15 @@
                                     <local:ValidationSplitPanel x:Name="PolySplit"/>
                                     <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                     <TextBox x:Name="PolySeedBox" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
-                                    <CheckBox x:Name="PolyStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,4,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
+                                    <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="PolyScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                        <ComboBoxItem Content="None (use the data as prepared)"/>
+                                        <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                        <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                        <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <local:TrainPrepPanel x:Name="PolyPrep"/>
                                     <Button Content="Train model" Click="PolyTrain_Click"
                                             Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                             FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -987,7 +1010,15 @@
                                         <local:ValidationSplitPanel x:Name="AdvSplit"/>
                                         <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                         <TextBox x:Name="TxtAdvSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
-                                        <CheckBox x:Name="ChkAdvStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
+                                        <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                        <ComboBox x:Name="AdvScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                            <ComboBoxItem Content="None (use the data as prepared)"/>
+                                            <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                            <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                            <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <local:TrainPrepPanel x:Name="AdvPrep"/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
                                         <local:TuningOptions x:Name="AdvTune"/>
                                         <Button x:Name="BtnAdvTrain" Content="Train model" Click="AdvTrain_Click" Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold" FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -1191,7 +1222,15 @@
                                 <local:ValidationSplitPanel x:Name="ClsSplit"/>
                                 <TextBlock Text="Random seed" Foreground="#172B45" FontSize="13"/>
                                 <TextBox x:Name="TxtClsSeed" Text="42" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,10" ToolTip="Seed for shuffling rows before the train/test split and the K-fold folds. Same seed = same split."/>
-                                <CheckBox x:Name="ChkClsStandardize" Content="Standardize features inside the model" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,6" ToolTip="Off (default): the model uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) inside the model; results and predictions stay in the original units."/>
+                                <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                <ComboBox x:Name="ClsScaling" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                    <ComboBoxItem Content="None (use the data as prepared)"/>
+                                    <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                    <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                    <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                </ComboBox>
+                                <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <local:TrainPrepPanel x:Name="ClsPrep"/>
                                 <local:TuningOptions x:Name="ClsTune"/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
@@ -1298,7 +1337,17 @@
                                     <ComboBoxItem Content="K-Medoids"/>
                                     <ComboBoxItem Content="K-Modes (categorical)"/>
                                 </ComboBox>
-                                <CheckBox x:Name="ChkClustStandardize" Click="ClustStandardize_Click" Content="Standardize features before clustering" IsChecked="False" Foreground="#172B45" FontSize="13" Margin="0,0,0,10" ToolTip="Off (default): clustering uses the data exactly as prepared. On: each feature is z-scored (mean 0, std 1) before clustering; applies to the elbow curve and dendrogram too."/>
+                                <StackPanel x:Name="ClustScalingPanel">
+                                    <TextBlock Text="Feature scaling" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="ClustScaling" SelectedIndex="0" SelectionChanged="ClustScaling_Changed" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,2">
+                                        <ComboBoxItem Content="None (use the data as prepared)"/>
+                                        <ComboBoxItem Content="Z-score (mean 0, std 1)"/>
+                                        <ComboBoxItem Content="Min-Max (0 to 1)"/>
+                                        <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Clustering has no test rows, so the scaling is fitted on all rows. Applies to the elbow curve and dendrogram too." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <local:TrainPrepPanel x:Name="ClustPrep" AllRows="True" ShowAnomalies="False"/>
+                                </StackPanel>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
                                     <TextBlock Text="Linkage" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClustLinkage" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectedIndex="1" SelectionChanged="ClustLinkage_Changed">

@@ -44,7 +44,7 @@ namespace ArchiAI.Views
             ClustMedoidParams.Visibility = i == 4 ? Visibility.Visible : Visibility.Collapsed;
             ClustModesParams.Visibility = i == 5 ? Visibility.Visible : Visibility.Collapsed;
             // K-Modes compares categories, so z-scoring does not apply.
-            ChkClustStandardize.Visibility = i == 5 ? Visibility.Collapsed : Visibility.Visible;
+            ClustScalingPanel.Visibility = i == 5 ? Visibility.Collapsed : Visibility.Visible;
             UpdateClustNInitVisibility();
             if (i == 5) EnsureModesColumnList();
             ClustFuzzyParams.Visibility = i == 3 ? Visibility.Visible : Visibility.Collapsed;
@@ -83,11 +83,11 @@ namespace ArchiAI.Views
             BtnClustRun.IsEnabled = false; ClustProgress.Visibility = Visibility.Visible; ClustProgress.IsIndeterminate = true;
             TxtClustResults.Text = "Clustering...";
             int resetVersion = _pageResetVersions[4];
-            var trainingData = _dataset;
             try
             {
+                if (!TryClustData(out var trainingData, out var pcaFit, out string prepError)) throw new ArgumentException(prepError);
                 // K-Modes reads the file's own values (text included), so no numeric preparation recipe applies.
-                var pipeline = type == ClustererType.KModes ? null : CapturePredictionRecipe(-1);
+                var pipeline = type == ClustererType.KModes ? null : PipelineWith(-1, pcaFit);
                 var result = await Task.Run(() => engine.Run(trainingData));
                 if (resetVersion != _pageResetVersions[4]) return;
                 _clustResult = result;
@@ -201,7 +201,7 @@ namespace ArchiAI.Views
         {
             var engine = new ClusteringEngine
             {
-                Type = type, StandardizeFeatures = ClustStandardizeOn,
+                Type = type, Scaling = ClustStandardizeOn,
                 Init = (KMeansInit)Math.Max(0, CmbClustInit.SelectedIndex),
                 MedoidMethod = (KMedoidsMethod)Math.Max(0, CmbClustMedoidMethod.SelectedIndex),
                 Metric = (ClusterMetric)Math.Max(0, CmbClustMetric.SelectedIndex),

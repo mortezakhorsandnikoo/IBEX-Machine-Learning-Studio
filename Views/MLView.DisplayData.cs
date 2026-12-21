@@ -44,23 +44,5 @@ namespace ArchiAI.Views
         }
 
         private bool HasNormalizationStep => _preprocessingSteps.Any(s => s.Normalization != null);
-
-        // Target column offered to Normalize: defaults to the last column, like the modeling pages.
-        private void FillNormTargetCombo()
-        {
-            if (CmbNormTarget == null) return;
-            CmbNormTarget.Items.Clear();
-            if (_dataset == null) return;
-            foreach (var h in _dataset.Headers) CmbNormTarget.Items.Add(h);
-            CmbNormTarget.Items.Add(new ComboBoxItem { Content = "No target (normalize all columns)" });
-            CmbNormTarget.SelectedIndex = _dataset.ColCount - 1;
-        }
-
-        // Index of the column kept in original units, or -1 when every column is scaled.
-        private int NormTargetIndex()
-        {
-            int i = CmbNormTarget?.SelectedIndex ?? -1;
-            return _dataset != null && i >= 0 && i < _dataset.ColCount ? i : -1;
-        }
     }
 }

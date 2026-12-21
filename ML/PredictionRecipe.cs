@@ -13,6 +13,19 @@ namespace ArchiAI.ML
         public double[] Means { get; set; }
         public double[] Scales { get; set; }
         public double[][] Loadings { get; set; }
+        // Power transform step (Box-Cox / Yeo-Johnson per column, λ fitted on training rows): Inputs = Outputs.
+        public SkewTransformKind[] PowerKinds { get; set; }
+        public double[] PowerLambdas { get; set; }
+
+        public static double PowerValue(SkewTransformKind kind, double lambda, double x)
+        {
+            if (kind == SkewTransformKind.BoxCox)
+            {
+                if (!(x > 0)) throw new ArgumentException("Box-Cox needs values greater than 0 (got " + x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").");
+                return SkewTransforms.BoxCox(x, lambda);
+            }
+            return SkewTransforms.YeoJohnson(x, lambda);
+        }
 
         public static PreprocessingStep FromPca(PcaResult result) => new PreprocessingStep
         {
@@ -60,6 +73,12 @@ namespace ArchiAI.ML
                 if (step.Normalization != null)
                 {
                     foreach (string name in values.Keys.ToArray()) values[name] = step.Normalization.Transform(name, values[name]);
+                    continue;
+                }
+                if (step.PowerKinds != null)
+                {
+                    for (int c = 0; c < step.Inputs.Length; c++)
+                        if (values.TryGetValue(step.Inputs[c], out double v)) values[step.Inputs[c]] = PreprocessingStep.PowerValue(step.PowerKinds[c], step.PowerLambdas[c], v);
                     continue;
                 }
                 var projected = new double[step.Outputs.Length];

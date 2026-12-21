@@ -161,22 +161,16 @@ namespace ArchiAI.ML
         // Largest row count for the hierarchical tree (O(n^2) memory, O(n^3) time).
         public const int MaxHierarchicalRows = 2000;
 
-        // z-score columns inside the engine. Off by default: distances use the data as prepared.
-        public bool StandardizeFeatures { get; set; }
+        // Feature scaling inside the engine. None by default: distances use the data as prepared.
+        // Clustering has no train/test split, so the statistics come from all rows (no leakage possible).
+        public ScalingMethod Scaling { get; set; } = ScalingMethod.None;
 
-        // Column-wise (optional) standardization shared by training, the elbow curve and the dendrogram.
-        // With enabled = false the rows are copied unchanged (mean 0, std 1).
-        public static double[][] Standardize(MLDataset ds, out double[] mean, out double[] std, bool enabled = true)
+        // Column-wise (optional) scaling shared by training, the elbow curve and the dendrogram.
+        // With None the rows are copied unchanged (offset 0, scale 1).
+        public static double[][] Standardize(MLDataset ds, out double[] mean, out double[] std, ScalingMethod method)
         {
             int n = ds.RowCount, m = ds.ColCount;
-            mean = new double[m]; std = Enumerable.Repeat(1.0, m).ToArray();
-            for (int j = 0; enabled && j < m; j++)
-            {
-                double mu = 0; for (int i = 0; i < n; i++) mu += ds.Rows[i][j]; mu /= n;
-                double s = 0; for (int i = 0; i < n; i++) { double d = ds.Rows[i][j] - mu; s += d * d; }
-                s = Math.Sqrt(s / n); if (s == 0) s = 1e-8;
-                mean[j] = mu; std[j] = s;
-            }
+            FeatureScaling.Fit(m, FeatureScaling.AllRows(n), (i, j) => ds.Rows[i][j], method, out mean, out std);
             var Z = new double[n][];
             for (int i = 0; i < n; i++) { Z[i] = new double[m]; for (int j = 0; j < m; j++) Z[i][j] = (ds.Rows[i][j] - mean[j]) / std[j]; }
             return Z;
@@ -187,7 +181,7 @@ namespace ArchiAI.ML
             if (Type == ClustererType.KModes) return RunKModes(ds);
             int n = ds.RowCount;
             if (n == 0 || ds.ColCount == 0) throw new InvalidOperationException("Clustering needs at least one numeric column and one row.");
-            var Z = Standardize(ds, out var mean, out var std, StandardizeFeatures);
+            var Z = Standardize(ds, out var mean, out var std, Scaling);
 
             int[] labels; double[][] centroids = null; double cost = double.NaN; int[] medoids = null;
             var metric = Type == ClustererType.KMedoids ? Metric : ClusterMetric.Euclidean;
@@ -704,7 +698,7 @@ namespace ArchiAI.ML
                 }
                 return curveM;
             }
-            var Z = Standardize(ds, out _, out _, StandardizeFeatures);
+            var Z = Standardize(ds, out _, out _, Scaling);
             int top = Math.Max(1, Math.Min(kMax, Z.Length));
             var curve = new (int, double)[top];
             for (int k = 1; k <= top; k++)
@@ -740,7 +734,7 @@ namespace ArchiAI.ML
         }
 
         // ---- Agglomerative hierarchical: full tree via Lance-Williams updates ----
-        public Dendrogram BuildDendrogram(MLDataset ds) => BuildDendrogram(Standardize(ds, out _, out _, StandardizeFeatures));
+        public Dendrogram BuildDendrogram(MLDataset ds) => BuildDendrogram(Standardize(ds, out _, out _, Scaling));
 
         private Dendrogram BuildDendrogram(double[][] Z)
         {
