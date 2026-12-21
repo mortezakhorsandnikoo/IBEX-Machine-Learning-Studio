@@ -146,6 +146,7 @@ internal static partial class Smoke
         await CheckSingleWorkingCopy(window, view);
         await CheckSkewness(window, view);
         await CheckPolyAutoDegree(window, view);
+        await CheckDuplicateRows(window, view);
         await CheckHyperparameterTuning(window, view);
         CheckScalingWithoutLeakage();
         CheckBinaryColumnsNotScaled();

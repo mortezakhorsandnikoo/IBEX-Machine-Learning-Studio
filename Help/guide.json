@@ -204,6 +204,7 @@
         "Items": [
           "Run Describe to inspect count, range, mean and spread for every column.",
           "Detect missing values and choose a handling method. Check how many rows remain.",
+          "Find duplicate rows and remove copies that are mistakes, so the same row cannot be both trained on and tested.",
           "Encode categories if necessary and retain the mapping from original labels to codes.",
           "Feature scaling, anomaly removal and PCA are not on this page: choose them on each model page, where they are fitted on the training rows only.",
           "Review the resulting columns before selecting a target and training."
@@ -344,6 +345,46 @@
     ],
     "Related": [
       "dataset",
+      "prepare",
+      "evaluation",
+      "duplicates"
+    ]
+  },
+  {
+    "Id": "duplicates",
+    "Category": "Prepare data",
+    "Title": "Find and remove duplicate rows",
+    "Summary": "Find rows that repeat an earlier row and remove the copies, keeping the first one.",
+    "Keywords": "duplicate duplicated rows copies repeated drop_duplicates",
+    "Blocks": [
+      {
+        "Kind": "steps",
+        "Items": [
+          "Open Prepare data and select Find Duplicates. Every column of the imported file is compared, text columns included.",
+          "Read the Duplicate Rows Report: how many rows repeat an earlier row, and a table with Row in file (the copy) and Same as row (the first copy it repeats).",
+          "Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved into the working copy <name>_edited.csv beside the imported file (the imported file itself is never changed) and becomes the current dataset."
+        ]
+      },
+      {
+        "Kind": "bullets",
+        "Items": [
+          "Values are compared, not typed text: in number columns 1, 1.0 and 1e0 are the same value.",
+          "Every missing marker (empty, NA, NaN, null, ? or -) counts as the same missing value, so two rows with a missing cell in the same place can be duplicates.",
+          "Text is compared after removing leading and trailing spaces. Tick Ignore upper/lower case in text columns to treat Graz and graz as equal.",
+          "Rows are duplicates only when every column matches. Rows that differ in one column, for example an ID or a time stamp, are not duplicates."
+        ]
+      },
+      {
+        "Kind": "note",
+        "Text": "Duplicates can make test scores look too good: the same row can land in both the training and the test rows, so the model is tested on a row it has already seen. Check for duplicates before training. Remove them only when they are mistakes (the same record entered twice); repeated measurements that really happened are real data."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Removing duplicates keeps the lines that remain exactly as they were in the file. Find Duplicates only reports and never changes the data."
+      }
+    ],
+    "Related": [
+      "missing",
       "prepare",
       "evaluation"
     ]

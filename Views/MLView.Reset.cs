@@ -23,6 +23,7 @@ namespace ArchiAI.Views
         {
             if (page < 0 || page >= 7) return;
             _pageResetVersions[page]++;
+            if (page == 1) ResetDuplicates();
             switch (page)
             {
                 case 0:
