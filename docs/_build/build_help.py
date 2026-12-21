@@ -156,10 +156,11 @@ topic('normalization','Prepare data','Feature scaling (normalization) inside eac
           'In Predict, enter original feature values: the model stores its scaling and applies it for you.'),
     bullets('Z-score subtracts the training-row mean and divides by the training-row standard deviation. It is useful when columns have different units or magnitudes.',
             'Min-Max maps the training range of each feature to 0 to 1. Validation, test and new values outside that range fall outside 0 to 1, which is expected.',
-            'Max-Abs divides by the largest absolute training value, preserving zero and the sign of values.'),
+            'Max-Abs divides by the largest absolute training value, preserving zero and the sign of values.',
+            'Columns that hold only 0 and 1 on the training rows (one-hot columns and yes/no flags) are never scaled, like scikit-learn\'s passthrough for dummy columns. Z-scoring them would turn a rare category into a large value (for example 0 and 1 become -0.3 and 3.3), which gives it extra weight in distance-based models such as KNN, K-Means and SVM, and makes coefficients harder to read.'),
     note('Why inside the model: the mean, standard deviation, minimum or maximum are computed from the training rows only and then applied unchanged to the validation and test rows. Under K-fold every fold computes them again from its own training part. If they were computed from the whole file, information from the test rows would enter the preparation of the model (data leakage) and the test score would look better than it really is. For this reason the old Normalize step on Prepare data was removed. The target column is never scaled.'),
     p('Clustering has no test rows, so its scaling uses all rows. Tree models (Random Forest, FastTree, LightGBM, XGBoost) give the same splits with or without scaling. Scaling does not remove outliers or make a nonlinear relationship linear.')
-],('prediction','pca','evaluation','reset'),'normalize normalization standardize standardization z-score zscore min-max minmax max-abs maxabs scaling data leakage')
+],('prediction','pca','evaluation','reset'),'normalize normalization standardize standardization z-score zscore min-max minmax max-abs maxabs scaling data leakage one-hot dummy binary')
 
 topic('pca','Prepare data','PCA inside the model: reduce dimensions and keep original prediction inputs',
       'Train on principal components fitted on the training rows, while entering familiar original features at prediction time.',[

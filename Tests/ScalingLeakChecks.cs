@@ -106,4 +106,26 @@ internal static partial class Smoke
         Assert(pw.Fitted.RemovedRows >= 2 && pw.Fitted.Components == 1 && wrapped.Predict(DatasetBuilder.Subset(XO, yO, sp.Test).X).Length == sp.Test.Length,
             "Advanced regression fits anomaly removal and PCA inside Train (training rows) and predicts every test row");
     }
+
+    // One-hot / yes-no columns (only 0 and 1 on the training rows) are never scaled; other columns are.
+    private static void CheckBinaryColumnsNotScaled()
+    {
+        var X = new[]
+        {
+            new[] { 1.0, 0.0, 5.0 }, new[] { 0.0, 0.0, 7.0 }, new[] { 0.0, 1.0, 9.0 },
+            new[] { 0.0, 0.0, 2.0 }, new[] { 1.0, 0.0, 4.0 }, new[] { 0.0, 0.0, 0.5 }
+        };
+        var all = FeatureScaling.AllRows(X.Length);
+        foreach (ScalingMethod method in new[] { ScalingMethod.ZScore, ScalingMethod.MinMax, ScalingMethod.MaxAbs })
+        {
+            FeatureScaling.Fit(3, all, (i, j) => X[i][j], method, out double[] o, out double[] s);
+            Assert(o[0] == 0 && s[0] == 1 && o[1] == 0 && s[1] == 1, $"{method}: 0/1 columns are left unscaled");
+            Assert(s[2] != 1 || o[2] != 0, $"{method}: numeric columns are still scaled");
+        }
+        // Not binary on the training rows (a 2 appears): scaled as usual.
+        var rows = new[] { 0, 1, 2 };
+        var Y = new[] { new[] { 0.0 }, new[] { 1.0 }, new[] { 2.0 } };
+        FeatureScaling.Fit(1, rows, (i, j) => Y[i][j], ScalingMethod.ZScore, out double[] oy, out _);
+        Assert(oy[0] == 1.0, "Z-score: a 0/1/2 column is scaled");
+    }
 }
