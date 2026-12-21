@@ -146,6 +146,9 @@ namespace ArchiAI.Views
 
                 // Correlation matrix
                 DrawCorrelationMatrix();
+                _appliedTransforms.Clear();
+                _skewSelected = null;
+                RefreshSkewness();
 
                 RefreshPolyCombos();
                 RefreshVizCombos();
@@ -233,7 +236,9 @@ namespace ArchiAI.Views
                 sb.AppendLine($"Q1 (25%):   {ds.Q1(col):G6}");
                 sb.AppendLine($"Q3 (75%):   {ds.Q3(col):G6}");
                 sb.AppendLine($"IQR:        {ds.IQR(col):G6}");
-                sb.AppendLine($"Skewness:   {ds.Skewness(col):G6}");
+                double skew = ds.Skewness(col);
+                var skewLevel = SkewTransforms.LevelOf(skew);
+                sb.AppendLine($"Skewness:   {skew:G6}" + (skewLevel == SkewLevel.High ? "  ⚠ high" : skewLevel == SkewLevel.Moderate ? "  (moderate)" : ""));
                 sb.AppendLine($"Kurtosis:   {ds.Kurtosis(col):G6}");
                 TxtColStats.Text = sb.ToString();
 
@@ -813,6 +818,16 @@ namespace ArchiAI.Views
 
             try
             {
+                int columns = FillDescribeGrid();
+                PrepStatus($"Describe complete: {columns} columns analyzed.");
+            }
+            catch (Exception ex) { PrepStatus("Describe error: " + ex.Message); }
+        }
+
+        // Describe table of the CURRENT data; also refreshed after every Prepare data change while it is shown.
+        private int FillDescribeGrid()
+        {
+            {
                 var desc = PreprocessingEngine.Describe(_dataset);
 
                 // Build DataTable for describe grid
@@ -849,9 +864,8 @@ namespace ArchiAI.Views
 
                 DescribeGrid.ItemsSource = dt.DefaultView;
                 DescribeBorder.Visibility = Visibility.Visible;
-                PrepStatus($"Describe complete: {desc.Headers.Length} columns analyzed.");
+                return desc.Headers.Length;
             }
-            catch (Exception ex) { PrepStatus("Describe error: " + ex.Message); }
         }
 
 
@@ -1665,6 +1679,11 @@ namespace ArchiAI.Views
 
             TxtDataInfo.Text = DataInfoText();
             DrawCorrelationMatrix();
+
+            // Statistics on Prepare data follow every change (removed columns, encoding, transforms, ...).
+            if (DescribeBorder.Visibility == Visibility.Visible)
+                try { FillDescribeGrid(); } catch { DescribeBorder.Visibility = Visibility.Collapsed; }
+            RefreshSkewness();
         }
 
         // ===================== HELPERS =====================

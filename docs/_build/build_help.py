@@ -94,8 +94,25 @@ topic('describe','Prepare data','Describe: understand each column',
     steps('Open Prepare data and run Describe.', 'Compare counts, minimum, maximum, mean and standard deviation across columns.',
           'Investigate impossible ranges, nearly constant features, duplicated columns and extreme values before training.'),
     p('A large standard deviation does not automatically mean a useful feature. It may simply reflect different units. A mean can be misleading for skewed data; also inspect a histogram on Dataset.'),
-    note('Statistics describe the current numeric dataset, which may already have been transformed. Reimport the original CSV to inspect the original measurements again.')
-],('dataset','normalization','anomalies'))
+    note('Statistics describe the current numeric dataset. While the Describe table is shown, it is computed again after every change on Prepare data (removed columns, encoding, filled values, transforms). Reimport the original CSV to inspect the original measurements again.')
+],('dataset','skewness','normalization','anomalies'))
+
+topic('skewness','Prepare data','Skewness check and transforms',
+      'Find skewed columns in the current data and make them more symmetric with log, square root, Box-Cox or Yeo-Johnson.',[
+    steps('Open Prepare data. The Skewness check table on the right lists every numeric column of the current data, after any removed or encoded columns.',
+          'Red rows are highly skewed (|skewness| ≥ 1), amber rows moderately skewed (0.5 to 1). Rows without colour are roughly symmetric.',
+          'Each skewed column shows a suggested transform (★) and the skewness it would leave. Pick another transform in the list if you prefer.',
+          'Click a row to compare its histogram now and after the transform.',
+          'Tick the columns to change (red columns with a helpful transform are ticked already) and press Apply selected transforms.'),
+    p('Skewness is the adjusted Fisher-Pearson coefficient, the same number as pandas .skew() and Excel SKEW. Positive values mean a long tail to the right (a few very large values), negative values a long tail to the left.'),
+    bullets('Right skew: log(x) for positive values, log(x + 1) when the column contains 0, log(x + c) when it contains negative values; also square root, cube root and 1 / x.',
+            'Left skew: x² for non-negative values, or log(max + 1 − x), which mirrors the column first.',
+            "Box-Cox (positive values only) and Yeo-Johnson (any values) choose their power λ by maximum likelihood, like scipy and scikit-learn's PowerTransformer.",
+            'The suggestion is the simple transform (log, root, square, ...) that leaves the least skewness. A fitted Box-Cox or Yeo-Johnson power is suggested only when no simple transform brings the column close to symmetric.',
+            '1 / x and log(max + 1 − x) reverse the order of the values: large values become small.'),
+    p('Applied transforms change the data that every model page uses: the working copy <name>_edited.csv. The column gets a new name such as log_price, sqrt_area or boxcox_income, and the list under the table shows the exact formula. The imported file is not changed. The table is computed again after the transform and after every other change on Prepare data.'),
+    note('Columns with only two values (0/1 flags), constant columns and encoded category codes are not transformed. If you transform the target, predictions, errors and plots are in the new units (for log_y, take exp of a prediction to return to y).')
+],('describe','dataset','normalization','missing'))
 
 topic('missing','Prepare data','Detect and handle missing values',
       'Choose whether to fill missing cells or remove incomplete rows.',[

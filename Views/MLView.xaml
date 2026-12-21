@@ -280,6 +280,23 @@
                                 BorderThickness="0" Cursor="Hand"/>
                             </StackPanel>
                         </Border>
+                        <!-- SKEWNESS -->
+                        <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text=" Skewness &amp; Transforms" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="The Skewness check table (right) is computed again after every change on this page, so it always describes the current columns. Red = highly skewed (|skewness| ≥ 1), amber = moderate (0.5 – 1). Each skewed column gets a suggested transform such as log or square root."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <Button Content="▶ Show skewness check" Click="SkewCheck_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand" Margin="0,0,0,6"/>
+                                <Button Content="▶ Apply selected transforms" Click="ApplySkewTransforms_Click"
+                                Background="#E2E7EF" Foreground="#172B45" Padding="10,8"
+                                BorderThickness="0" Cursor="Hand"/>
+                                <TextBlock Text="Ticked columns are changed in the data the models use (the working copy). The new column gets a name like log_price. The imported file is not changed."
+                                   Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
                         <!-- MISSING VALUES -->
                         <Border Background="#FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                             <StackPanel>
@@ -375,6 +392,41 @@
                 <!-- RIGHT: Results -->
                 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="PrepResultsPanel" Margin="10">
+                        <!-- Skewness check (current data, refreshed after every change) -->
+                        <Border x:Name="SkewBorder" Background="#FFFFFF" CornerRadius="8"
+                        Padding="12" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="TxtSkewTitle" Text="Skewness check" Foreground="#22345A"
+                                   FontSize="16" FontWeight="Bold" Margin="2,0,0,4"/>
+                                <TextBlock x:Name="TxtSkewSummary" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="SkewTable"/>
+                                </ScrollViewer>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="▶ Apply selected transforms" Click="ApplySkewTransforms_Click"
+                                    Background="#22345A" Foreground="White" FontWeight="SemiBold" Padding="12,7"
+                                    BorderThickness="0" Cursor="Hand"/>
+                                    <TextBlock Text="Click a row to see its histogram before and after the transform."
+                                       Foreground="#64748B" FontSize="11" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtSkewApplied" Foreground="#22345A" FontSize="12" FontFamily="Consolas"
+                                   TextWrapping="Wrap" Margin="2,8,0,0" Visibility="Collapsed"/>
+                                <Grid x:Name="SkewHistPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock x:Name="TxtSkewHistBefore" Foreground="#22345A" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <ContentControl x:Name="SkewHistBefore"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="SkewHistAfterPanel" Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock x:Name="TxtSkewHistAfter" Foreground="#22345A" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <ContentControl x:Name="SkewHistAfter"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                         <!-- Describe Table -->
                         <Border x:Name="DescribeBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">

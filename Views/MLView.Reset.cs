@@ -36,6 +36,7 @@ namespace ArchiAI.Views
                         PcaBorder, PcaScreeBorder, PcaCumBorder, PcaScatterBorder }) border.Visibility = Visibility.Collapsed;
                     TxtMissingReport.Text = TxtAnomalyReport.Text = TxtEncoderReport.Text = TxtPcaReport.Text = "";
                     TxtNormTitle.Text = "Normalized Data";
+                    SkewBorder.Visibility = Visibility.Collapsed;
                     TxtPrepStatus.Text = "";
                     break;
                 case 2:
