@@ -409,7 +409,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which saves a copy of the file without them (and a backup of the original). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead."
+        "Text": "Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which removes them from the working copy of the file. The card then says how many rows were removed (rows before and after) and the chart shows the rows that are left; if no row is below the threshold it says that there is nothing to remove (a larger threshold flags more rows). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead."
       }
     ],
     "Related": [

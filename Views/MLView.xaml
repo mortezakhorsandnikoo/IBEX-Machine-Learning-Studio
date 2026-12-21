@@ -336,6 +336,9 @@
                                 <Button x:Name="BtnRemoveOutliers" Content="Remove these rows from the data" Click="RemoveOutliers_Click"
                                 Background="#22345A" Foreground="#F4F6FA" Padding="10,8" Margin="0,6,0,0"
                                 BorderThickness="0" Cursor="Hand" Visibility="Collapsed"/>
+                                <Border x:Name="OutlierResultBox" CornerRadius="6" Padding="8,6" Margin="0,8,0,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="TxtOutlierResult" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                </Border>
                                 <Border Background="#FFF7E0" CornerRadius="6" Padding="8,6" Margin="0,8,0,0">
                                     <TextBlock Text="Removing rows here cleans the whole file before it is split, so rows that would have been test rows are removed too and test scores can look better than they really are. Removing rows that are clearly wrong (typing errors, impossible values) is fine. For a leak-free model, use the Anomaly removal section on the model page instead: it uses the training rows only."
                                        Foreground="#7A5A00" FontSize="11" TextWrapping="Wrap"/>
@@ -476,7 +479,7 @@
                         <Border x:Name="AnomalyChartBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Mahalanobis Distance (red = outlier)" Foreground="#22345A"
+                                <TextBlock x:Name="TxtAnomalyChartTitle" Text="Mahalanobis Distance (red = outlier)" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="AnomalyChart" Height="220"/>
                             </StackPanel>

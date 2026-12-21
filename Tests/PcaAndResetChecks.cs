@@ -77,6 +77,10 @@ internal static partial class Smoke
         var cleaned = Field<MLDataset>(view, "_dataset");
         Assert(cleaned.RowCount < 31 && cleaned.Rows.All(r => r[0] < 1000) && cleaned.AllHeaders.Contains("Name"),
             "Remove these rows drops the outlier rows and keeps the text column");
+        Assert(Find<Border>(view, "OutlierResultBox").Visibility == Visibility.Visible
+            && Find<TextBlock>(view, "TxtOutlierResult").Text.Contains($"31 rows → {cleaned.RowCount} rows")
+            && Find<TextBlock>(view, "TxtAnomalyChartTitle").Text.StartsWith("After removal"),
+            "After removing outliers the card says how many rows were removed and the chart shows what is left");
 
         view.LoadDataset(path); window.ShowSection(1); await Settle(window);
         // PCA inside each model: one component, fitted on that model's training rows.
