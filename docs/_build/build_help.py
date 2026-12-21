@@ -85,7 +85,7 @@ topic('prepare','Prepare data','Prepare data: recommended workflow',
           'Inspect anomalies. Remove rows only when there is a justified reason.',
           'Choose normalization if feature scales differ substantially. Apply PCA only if reducing feature dimensions helps your task.',
           'Review the resulting columns before selecting a target and training.'),
-    p('Preparation changes the dataset used for subsequent training. Several tools write a derived CSV beside the source file, so use a writable folder and keep the original CSV. A Reset page action clears preparation reports only; it does not undo transformations or change the data and models retained by other pages.'),
+    p('Preparation changes the dataset used for subsequent training. Every change (removing columns or rows, encoding, filling missing values) is saved into one working copy, <name>_edited.csv, beside the imported file. Each step overwrites it, so removing three columns one after another still leaves a single file. The imported CSV itself is never changed. If its folder is not writable, the working copy goes to the temp folder. A Reset page action clears preparation reports only; it does not undo transformations or change the data and models retained by other pages.'),
     note('Preparation is fitted to the current dataset before model evaluation. The app does not refit these steps separately inside each train/test split or K-fold training fold. Treat those scores as exploratory when preprocessing learned information from the evaluation rows. For a strict benchmark, fit preprocessing on training data only in a workflow that supports it.')
 ],('missing','encoding','anomalies','normalization','pca','reset'))
 

@@ -189,9 +189,7 @@ namespace ArchiAI.Views
                 EncoderBorder.Visibility = Visibility.Visible;
 
                 // Save encoded file
-                string dir = Path.GetDirectoryName(_loadedCsvPath);
-                string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string encodedPath = Path.Combine(dir, name + "_encoded.csv");
+                string encodedPath = WorkingCopyPath();
 
                 using (var w = new StreamWriter(encodedPath))
                 {
@@ -1107,14 +1105,7 @@ namespace ArchiAI.Views
                 if (cleaned.Count == 0) { PrepStatus("No data remains after cleaning."); return; }
 
                 // Save cleaned file
-                string dir = Path.GetDirectoryName(_loadedCsvPath);
-                string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string cleanPath = Path.Combine(dir, name + "_cleaned.csv");
-
-                // Also save backup
-                string backupPath = Path.Combine(dir, name + "_backup.csv");
-                if (!File.Exists(backupPath))
-                    File.Copy(_loadedCsvPath, backupPath, false);
+                string cleanPath = WorkingCopyPath();
 
                 using (var w = new StreamWriter(cleanPath))
                 {
@@ -1132,9 +1123,9 @@ namespace ArchiAI.Views
 
                 string msg;
                 if (method == MissingValueMethod.RemoveRow)
-                    msg = $"✅ Removed {removedRows} rows. {cleaned.Count} rows remain.\nSaved: {cleanPath}\nBackup: {backupPath}";
+                    msg = $"✅ Removed {removedRows} rows. {cleaned.Count} rows remain.\nSaved: {cleanPath}";
                 else
-                    msg = $"✅ Fixed {totalFixed} values using {method}.\nSaved: {cleanPath}\nBackup: {backupPath}";
+                    msg = $"✅ Fixed {totalFixed} values using {method}.\nSaved: {cleanPath}";
 
                 PrepStatus(msg);
 
@@ -1341,9 +1332,7 @@ namespace ArchiAI.Views
                 if (ChkRemoveAnomalies.IsChecked == true && result.FilteredData.Length > 0)
                 {
                     // Rebuild dataset from filtered data
-                    string dir = Path.GetDirectoryName(_loadedCsvPath);
-                    string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                    string filtPath = Path.Combine(dir, name + "_filtered.csv");
+                    string filtPath = WorkingCopyPath();
 
                     using (var w = new StreamWriter(filtPath))
                     {
@@ -1445,9 +1434,7 @@ namespace ArchiAI.Views
                 NormChartBorder.Visibility = Visibility.Visible;
 
                 // Apply normalized data to the dataset so all algorithms use it
-                string ndir = Path.GetDirectoryName(_loadedCsvPath);
-                string nname = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string normPath = Path.Combine(ndir, nname + "_normalized.csv");
+                string normPath = WorkingCopyPath();
                 using (var w = new StreamWriter(normPath))
                 {
                     w.WriteLine(string.Join(",", result.Headers));
@@ -1634,9 +1621,7 @@ namespace ArchiAI.Views
                     pcaLines.Add(string.Join(",", vals));
                 }
 
-                string pdir = Path.GetDirectoryName(_loadedCsvPath);
-                string pname = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string pcaPath = Path.Combine(pdir, pname + "_pca.csv");
+                string pcaPath = WorkingCopyPath();
                 using (var w = new StreamWriter(pcaPath))
                 {
                     w.WriteLine(string.Join(",", pcaHeaders));
