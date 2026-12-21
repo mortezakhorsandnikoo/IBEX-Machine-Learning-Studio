@@ -161,9 +161,7 @@ namespace ArchiAI.Views
                 var keep = Enumerable.Range(0, headers.Length).Where(j => !drop.Contains(j)).ToArray();
                 if (keep.Length < 2) { PrepStatus("At least two columns must remain."); return; }
 
-                string dir = Path.GetDirectoryName(_loadedCsvPath);
-                string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string outPath = Path.Combine(dir, name + "_columns.csv");
+                string outPath = WorkingCopyPath();
                 using (var w = new StreamWriter(outPath))
                 {
                     w.WriteLine(CsvText.JoinLine(keep.Select(j => headers[j])));
@@ -249,9 +247,7 @@ namespace ArchiAI.Views
                     foreach (var (col, cat) in kv.Value) _oneHotSources[col] = (kv.Key, cat);
                 }
 
-                string dir = Path.GetDirectoryName(_loadedCsvPath);
-                string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string outPath = Path.Combine(dir, name + "_encoded.csv");
+                string outPath = WorkingCopyPath();
                 using (var w = new StreamWriter(outPath))
                 {
                     w.WriteLine(CsvText.JoinLine(result.Headers));

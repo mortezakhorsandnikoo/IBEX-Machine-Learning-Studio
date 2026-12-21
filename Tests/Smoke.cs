@@ -143,6 +143,7 @@ internal static partial class Smoke
         await CheckRefinements(window, view);
         await CheckCrossValidation(window, view);
         await CheckPcaAndPageResets(window, view);
+        await CheckSingleWorkingCopy(window, view);
         await CheckPolyAutoDegree(window, view);
         await CheckHyperparameterTuning(window, view);
 
