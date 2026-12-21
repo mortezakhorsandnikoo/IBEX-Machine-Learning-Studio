@@ -81,6 +81,7 @@ topic('prepare','Prepare data','Prepare data: recommended workflow',
       'Inspect, clean and transform the current dataset before training.',[
     steps('Run Describe to inspect count, range, mean and spread for every column.',
           'Detect missing values and choose a handling method. Check how many rows remain.',
+          'Find duplicate rows and remove copies that are mistakes, so the same row cannot be both trained on and tested.',
           'Encode categories if necessary and retain the mapping from original labels to codes.',
           'Inspect anomalies. Remove rows only when there is a justified reason.',
           'Choose normalization if feature scales differ substantially. Apply PCA only if reducing feature dimensions helps your task.',
@@ -108,7 +109,20 @@ topic('missing','Prepare data','Detect and handle missing values',
             'RemoveRow discards incomplete observations and can reduce your sample size or introduce selection bias.'),
     note('Do not fill a missing target merely to manufacture a known answer. Keep a separate prediction dataset for rows with unknown outcomes. If an entire column lacks usable values, fix or remove it before modeling.'),
     p('Because the numeric preview excludes rows containing nonnumeric cells, a preview that appears complete does not prove the original file had no missing or text values.')
-],('dataset','prepare','evaluation'))
+],('dataset','prepare','evaluation','duplicates'))
+
+topic('duplicates','Prepare data','Find and remove duplicate rows',
+      'Find rows that repeat an earlier row and remove the copies, keeping the first one.',[
+    steps('Open Prepare data and select Find Duplicates. Every column of the imported file is compared, text columns included.',
+          'Read the Duplicate Rows Report: how many rows repeat an earlier row, and a table with Row in file (the copy) and Same as row (the first copy it repeats).',
+          'Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved as <name>_no_duplicates.csv beside the file, with a <name>_backup.csv of the original, and becomes the current dataset.'),
+    bullets('Values are compared, not typed text: in number columns 1, 1.0 and 1e0 are the same value.',
+            'Every missing marker (empty, NA, NaN, null, ? or -) counts as the same missing value, so two rows with a missing cell in the same place can be duplicates.',
+            'Text is compared after removing leading and trailing spaces. Tick Ignore upper/lower case in text columns to treat Graz and graz as equal.',
+            'Rows are duplicates only when every column matches. Rows that differ in one column, for example an ID or a time stamp, are not duplicates.'),
+    note('Duplicates can make test scores look too good: the same row can land in both the training and the test rows, so the model is tested on a row it has already seen. Check for duplicates before training. Remove them only when they are mistakes (the same record entered twice); repeated measurements that really happened are real data.'),
+    p('Removing duplicates keeps the lines that remain exactly as they were in the file. Find Duplicates only reports and never changes the data.')
+],('missing','prepare','evaluation'), 'duplicate duplicated rows copies repeated drop_duplicates')
 
 topic('encoding','Prepare data','Encode categorical values',
       'Convert text categories into numeric codes and keep their meaning available.',[

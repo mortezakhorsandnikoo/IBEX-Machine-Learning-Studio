@@ -1198,6 +1198,7 @@ namespace ArchiAI.Views
             DescribeBorder.Visibility = Visibility.Collapsed;
             DescribeGrid.ItemsSource = null;
 
+            ResetDuplicates();
             MissingBorder.Visibility = Visibility.Collapsed;
             TxtMissingReport.Text = "";
             MissingChartBorder.Visibility = Visibility.Collapsed;
