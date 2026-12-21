@@ -450,7 +450,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which saves a copy of the file without them (and a backup of the original). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead."
+        "Text": "Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which removes them from the working copy of the file. The card then says how many rows were removed (rows before and after) and the chart shows the rows that are left; if no row is below the threshold it says that there is nothing to remove (a larger threshold flags more rows). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead."
       }
     ],
     "Related": [
@@ -465,7 +465,7 @@
     "Category": "Prepare data",
     "Title": "Feature scaling (normalization) inside each model",
     "Summary": "Scale features inside the model, with statistics from the training rows only, so no test information leaks into it.",
-    "Keywords": "normalize normalization standardize standardization z-score zscore min-max minmax max-abs maxabs scaling data leakage",
+    "Keywords": "normalize normalization standardize standardization z-score zscore min-max minmax max-abs maxabs scaling data leakage one-hot dummy binary",
     "Blocks": [
       {
         "Kind": "steps",
@@ -480,7 +480,8 @@
         "Items": [
           "Z-score subtracts the training-row mean and divides by the training-row standard deviation. It is useful when columns have different units or magnitudes.",
           "Min-Max maps the training range of each feature to 0 to 1. Validation, test and new values outside that range fall outside 0 to 1, which is expected.",
-          "Max-Abs divides by the largest absolute training value, preserving zero and the sign of values."
+          "Max-Abs divides by the largest absolute training value, preserving zero and the sign of values.",
+          "Columns that hold only 0 and 1 on the training rows (one-hot columns and yes/no flags) are never scaled, like scikit-learn's passthrough for dummy columns. Z-scoring them would turn a rare category into a large value (for example 0 and 1 become -0.3 and 3.3), which gives it extra weight in distance-based models such as KNN, K-Means and SVM, and makes coefficients harder to read."
         ]
       },
       {
@@ -1644,7 +1645,7 @@
       },
       {
         "Kind": "note",
-        "Text": "The confusion matrices, Per-Class F1 Score and Per-Class Metrics show the Train, Validation and Test rows side by side. Compare Train with Test: if a class has F1 near 1 on Train but much lower on Test, the model has memorized the training rows (overfitting), which is common with deep decision trees or a Random Forest with few trees. Exports include a confusion matrix and per-class table for every split. In K-fold mode the fold table is the place to read held-out fold accuracy; the matrices and per-class results show the final model on its fit rows (Final fit = train + validation) and on the test rows, and should not be treated as a pooled out-of-fold confusion matrix."
+        "Text": "The confusion matrices, Per-Class F1 Score and Per-Class Metrics show the Train, Validation and Test rows side by side. Compare Train with Test: if a class has F1 near 1 on Train but much lower on Test, the model has memorized the training rows (overfitting), which is common with deep decision trees or a Random Forest with few trees. Exports include a confusion matrix and per-class table for every split. In K-fold mode the fold table is the place to read held-out fold accuracy; the matrices and per-class results show the final model on its fit rows (Train (final model) = all non-test rows, the rows it was fitted on) and on the test rows, and should not be treated as a pooled out-of-fold confusion matrix."
       },
       {
         "Kind": "paragraph",

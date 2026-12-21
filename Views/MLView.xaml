@@ -353,6 +353,9 @@
                                 <Button x:Name="BtnRemoveOutliers" Content="Remove these rows from the data" Click="RemoveOutliers_Click"
                                 Background="#22345A" Foreground="#F4F6FA" Padding="10,8" Margin="0,6,0,0"
                                 BorderThickness="0" Cursor="Hand" Visibility="Collapsed"/>
+                                <Border x:Name="OutlierResultBox" CornerRadius="6" Padding="8,6" Margin="0,8,0,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="TxtOutlierResult" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                </Border>
                                 <Border Background="#FFF7E0" CornerRadius="6" Padding="8,6" Margin="0,8,0,0">
                                     <TextBlock Text="Removing rows here cleans the whole file before it is split, so rows that would have been test rows are removed too and test scores can look better than they really are. Removing rows that are clearly wrong (typing errors, impossible values) is fine. For a leak-free model, use the Anomaly removal section on the model page instead: it uses the training rows only."
                                        Foreground="#7A5A00" FontSize="11" TextWrapping="Wrap"/>
@@ -522,7 +525,7 @@
                         <Border x:Name="AnomalyChartBorder" Background="#FFFFFF" CornerRadius="8"
                         Padding="10" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Mahalanobis Distance (red = outlier)" Foreground="#22345A"
+                                <TextBlock x:Name="TxtAnomalyChartTitle" Text="Mahalanobis Distance (red = outlier)" Foreground="#22345A"
                                    FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="AnomalyChart" Height="220"/>
                             </StackPanel>
@@ -685,7 +688,7 @@
                                             <ComboBoxItem Content="Min-Max (0 to 1)"/>
                                             <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                         </ComboBox>
-                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model. Columns with only 0 and 1 (one-hot, yes/no) are left unscaled." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                         <local:TrainPrepPanel x:Name="LinPrep"/>
                                         <local:TuningOptions x:Name="LinTune"/>
                                         <Button Content="Train model" Click="Train_Click"
@@ -872,7 +875,7 @@
                                         <ComboBoxItem Content="Min-Max (0 to 1)"/>
                                         <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                     </ComboBox>
-                                    <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model. Columns with only 0 and 1 (one-hot, yes/no) are left unscaled." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                     <local:TrainPrepPanel x:Name="PolyPrep"/>
                                     <Button Content="Train model" Click="PolyTrain_Click"
                                             Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
@@ -1017,7 +1020,7 @@
                                             <ComboBoxItem Content="Min-Max (0 to 1)"/>
                                             <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                         </ComboBox>
-                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model. Columns with only 0 and 1 (one-hot, yes/no) are left unscaled." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                         <local:TrainPrepPanel x:Name="AdvPrep"/>
                                         <CheckBox x:Name="ChkAdvCurves" Content="Compute Learning + Validation curves" IsChecked="True" Foreground="#172B45" FontSize="12" Margin="0,0,0,8"/>
                                         <local:TuningOptions x:Name="AdvTune"/>
@@ -1229,7 +1232,7 @@
                                     <ComboBoxItem Content="Min-Max (0 to 1)"/>
                                     <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                 </ComboBox>
-                                <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model. Columns with only 0 and 1 (one-hot, yes/no) are left unscaled." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                 <local:TrainPrepPanel x:Name="ClsPrep"/>
                                 <local:TuningOptions x:Name="ClsTune"/>
                                 <Button Content="Train model" Click="ClsTrain_Click"
@@ -1345,7 +1348,7 @@
                                         <ComboBoxItem Content="Min-Max (0 to 1)"/>
                                         <ComboBoxItem Content="Max-Abs (−1 to 1)"/>
                                     </ComboBox>
-                                    <TextBlock Text="Clustering has no test rows, so the scaling is fitted on all rows. Applies to the elbow curve and dendrogram too." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <TextBlock Text="Clustering has no test rows, so the scaling is fitted on all rows. Applies to the elbow curve and dendrogram too. Columns with only 0 and 1 (one-hot, yes/no) are left unscaled." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                     <local:TrainPrepPanel x:Name="ClustPrep" AllRows="True" ShowAnomalies="False"/>
                                 </StackPanel>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">

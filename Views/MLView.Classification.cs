@@ -215,12 +215,13 @@ namespace ArchiAI.Views
                 sb.AppendLine($"══════ {_clsCv.K}-FOLD CV (validation folds) ══════");
                 sb.AppendLine($"Accuracy: {_clsCv.MeanAccuracy:F2}% ± {_clsCv.StdAccuracy:F2}");
                 sb.AppendLine($"Macro-F1: {_clsCv.MeanF1:F3} ± {_clsCv.StdF1:F3}");
+                sb.AppendLine(CrossValidationReport.JudgeNote.Replace("training score below", "training accuracy below"));
                 sb.AppendLine();
             }
             sb.AppendLine($"Model: {r.ConvergenceMessage}");
             sb.AppendLine($"Classes: {string.Join(", ", r.Classes.Select(c => c.ToString("G6")))}");
             sb.AppendLine();
-            string trainLabel = _clsCv == null ? "Train" : (r.HasTest ? "Final fit (train + validation rows)" : "Final fit (all rows)");
+            string trainLabel = _clsCv == null ? "Train" : (r.HasTest ? "Final model on its training rows (all non-test rows)" : "Final model on its training rows (all rows)");
             sb.AppendLine($"{trainLabel} accuracy: {r.TrainAccuracy:F2}%   Macro-F1: {r.TrainMacroF1:F3}");
             if (!double.IsNaN(r.ValAccuracy))
                 sb.AppendLine($"Validation accuracy: {r.ValAccuracy:F2}%   Macro-F1: {r.ValMacroF1:F3}");
@@ -240,7 +241,7 @@ namespace ArchiAI.Views
             var r = _clsResult;
             var list = new List<(string, ClassMetrics, SKColor)>();
             if (r == null) return list;
-            if (r.TrainMetrics != null) list.Add((_clsCv == null ? "Train" : "Final fit", r.TrainMetrics, ChartTheme.Steel));
+            if (r.TrainMetrics != null) list.Add((_clsCv == null ? "Train" : "Train (final model)", r.TrainMetrics, ChartTheme.Steel));
             if (r.ValMetrics != null && r.ValMetrics.Count > 0) list.Add(("Validation", r.ValMetrics, ChartTheme.Blue));
             if (r.TestMetrics != null && r.TestMetrics.Count > 0) list.Add(("Test", r.TestMetrics, ChartTheme.Navy));
             return list;

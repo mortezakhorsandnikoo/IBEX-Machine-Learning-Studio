@@ -32,6 +32,7 @@ namespace ArchiAI.ML
 
         // Fits x' = (x - offset) / scale on the given rows. value(row, feature) reads one cell.
         // None gives offset 0 / scale 1 (data unchanged). A constant column gets scale 1, like scikit-learn.
+        // A column with only 0 and 1 on the training rows (one-hot / yes-no) also keeps offset 0 / scale 1.
         //   Z-score: offset = mean, scale = population std (ddof 0, scikit-learn StandardScaler)
         //   Min-Max: offset = min,  scale = max - min       (MinMaxScaler)
         //   Max-Abs: offset = 0,    scale = max |x|         (MaxAbsScaler)
@@ -45,6 +46,11 @@ namespace ArchiAI.ML
             int n = rows.Count;
             for (int j = 0; j < features; j++)
             {
+                // 0/1 columns (one-hot dummies, yes/no flags) are left as they are, like scikit-learn's
+                // ColumnTransformer passthrough: z-scoring them would turn a rare category into a large value
+                // (e.g. 0 / 1 -> -0.3 / 3.3), which overweights it in distance-based models (KNN, K-Means, SVM)
+                // and makes coefficients harder to read.
+                if (IsBinary(rows, value, j)) continue;
                 double o = 0, s = 1;
                 switch (method)
                 {
@@ -77,6 +83,18 @@ namespace ArchiAI.ML
                 offset[j] = o;
                 scale[j] = s;
             }
+        }
+
+        // True when every value of feature j on the given rows is exactly 0 or 1.
+        public static bool IsBinary(IReadOnlyList<int> rows, Func<int, int, double> value, int j)
+        {
+            if (rows == null || rows.Count == 0) return false;
+            for (int r = 0; r < rows.Count; r++)
+            {
+                double v = value(rows[r], j);
+                if (v != 0.0 && v != 1.0) return false;
+            }
+            return true;
         }
 
         // All rows 0..count-1.

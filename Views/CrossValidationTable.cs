@@ -36,6 +36,7 @@ namespace ArchiAI.Views
             header.Setters.Add(new Setter(Control.ForegroundProperty, Brushes.DarkSlateGray));
             header.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(8)));
             grid.ColumnHeaderStyle = header;
+            DataGridColumnPaths.UseExactColumnNames(grid);   // column names contain '/' and '(%)'
             grid.LoadingRow += (_, e) => e.Row.FontWeight = e.Row.Item is DataRowView row
                 && ((string)row[0] == "Combined" || (string)row[0] == CrossValidationReport.FinalTestLabel)
                 ? FontWeights.Bold : FontWeights.Normal;
@@ -50,13 +51,22 @@ namespace ArchiAI.Views
             if (report == null) return;
             string metric = report.Classification ? "accuracy (%)" : "R²";
             var table = new DataTable();
-            // Fold rows: train vs validation. The last row (if a test share is set): final model vs test set.
-            foreach (string name in new[] { "Fold", "Train rows", "Validation / test rows", "Train " + metric, "Validation / test " + metric }) table.Columns.Add(name);
+            // Separate Validation and Test columns: fold rows and "Combined" are scored on validation rows,
+            // only the last row (final model) is scored on the held-out test set.
+            foreach (string name in new[] { "Fold", "Train rows", "Train " + metric, "Validation rows", "Validation " + metric, "Test rows", "Test " + metric })
+                table.Columns.Add(name);
             string Score(double value) => double.IsFinite(value) ? value.ToString(report.Classification ? "F2" : "F4", CultureInfo.CurrentCulture) : "N/A";
-            foreach (var row in report.Rows) table.Rows.Add(row.Fold, row.TrainRows, row.TestRows, Score(row.TrainScore), Score(row.TestScore));
+            foreach (var row in report.Rows)
+            {
+                bool final = row.Fold == CrossValidationReport.FinalTestLabel;
+                if (final) table.Rows.Add(row.Fold, row.TrainRows, Score(row.TrainScore), "", "", row.TestRows, Score(row.TestScore));
+                else table.Rows.Add(row.Fold, row.TrainRows, Score(row.TrainScore), row.TestRows, Score(row.TestScore), "", "");
+            }
             grid.ItemsSource = table.DefaultView;
-            caption.Text = "Each fold trains on part of the non-test rows and validates on the rest. Combined validation: all validation predictions, with each row validated once. Combined train: all training predictions, including repeated rows across folds. "
-                + "\"" + CrossValidationReport.FinalTestLabel + "\": the model refitted on all non-test rows, scored once on the held-out test set. "
+            caption.Text = "Each fold trains on part of the non-test rows and is scored on the rest (its validation rows); the test set is never used here. "
+                + "Combined: all validation predictions pooled, each row validated once (train rows include repeats across folds). "
+                + "\"" + CrossValidationReport.FinalTestLabel + "\": the model refitted on all non-test rows (its Train score is measured on the rows it was fitted on), then scored once on the held-out test set. "
+                + "Judge the model by Validation and Test, not Train. "
                 + (report.Classification ? "Accuracy is weighted by row count." : "R² is recalculated from pooled predictions; N/A means fewer than two rows or a constant target. R² can be negative.");
         }
     }
