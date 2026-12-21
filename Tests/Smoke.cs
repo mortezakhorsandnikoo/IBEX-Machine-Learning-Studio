@@ -148,6 +148,7 @@ internal static partial class Smoke
         await CheckPolyAutoDegree(window, view);
         await CheckHyperparameterTuning(window, view);
         CheckScalingWithoutLeakage();
+        CheckBinaryColumnsNotScaled();
 
     }
     private static async Task CheckCrossValidation(MainWindow window, MLView view)

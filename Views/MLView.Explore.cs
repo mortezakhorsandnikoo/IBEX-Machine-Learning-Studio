@@ -22,6 +22,7 @@ namespace ArchiAI.Views
     {
         private MLDataset _outlierSource;   // dataset the outliers below were found in
         private int[] _outlierRows;         // row indices (in _outlierSource.Rows) flagged as outliers
+        private double[] _outlierDistances; // Mahalanobis distance of every row of _outlierSource
 
         // Called after rows are removed from the file; keptDataLines are the data lines (0 = first line
         // after the header) that remain, in order.
@@ -29,7 +30,10 @@ namespace ArchiAI.Views
 
         private void ResetExplore()
         {
-            _outlierSource = null; _outlierRows = null;
+            _outlierSource = null; _outlierRows = null; _outlierDistances = null;
+            OutlierResultBox.Visibility = Visibility.Collapsed;
+            TxtOutlierResult.Text = "";
+            TxtAnomalyChartTitle.Text = "Mahalanobis Distance (red = outlier)";
             foreach (var border in new[] { AnomalyBorder, AnomalyChartBorder, PcaBorder, PcaScreeBorder, PcaCumBorder, PcaScatterBorder })
                 border.Visibility = Visibility.Collapsed;
             TxtAnomalyReport.Text = TxtPcaReport.Text = "";
@@ -60,6 +64,7 @@ namespace ArchiAI.Views
 
                 _outlierSource = data;
                 _outlierRows = result.AnomalyIndices.OrderBy(i => i).ToArray();
+                _outlierDistances = result.MahalanobisDistances;
                 var flagged = new HashSet<int>(_outlierRows);
 
                 var sb = new StringBuilder();
@@ -77,6 +82,12 @@ namespace ArchiAI.Views
                         sb.AppendLine("\nOutlier rows: " + string.Join(", ", _outlierRows.Select(i => i + 1)));
                     sb.AppendLine("\nNothing has been removed. Click 'Remove these rows from the data' to clean the file.");
                 }
+                else
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("No row is below the threshold, so there is nothing to remove.");
+                    sb.AppendLine("To flag more rows, type a larger threshold (for example 0.01) and click 'Find outliers' again.");
+                }
                 TxtAnomalyReport.Text = sb.ToString();
                 AnomalyBorder.Visibility = Visibility.Visible;
 
@@ -84,26 +95,21 @@ namespace ArchiAI.Views
                 UpdateLayout();
                 await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
                 if (resetVersion != _pageResetVersions[1] || !ReferenceEquals(data, _dataset)) return;
-                AnomalyChart = ChartInVisiblePanel(AnomalyChart);
                 var dist = result.MahalanobisDistances;
-                AnomalyChart.Series = new ISeries[]
-                {
-                    new ScatterSeries<ObservablePoint>
-                    {
-                        Name = "Normal", GeometrySize = 4, Stroke = null, Fill = new SolidColorPaint(ChartTheme.Navy),
-                        Values = Enumerable.Range(0, dist.Length).Where(i => !flagged.Contains(i)).Select(i => new ObservablePoint(i + 1, dist[i])).ToList()
-                    },
-                    new ScatterSeries<ObservablePoint>
-                    {
-                        Name = "Outlier", GeometrySize = 7, Stroke = null, Fill = new SolidColorPaint(ChartTheme.Accent),
-                        Values = _outlierRows.Select(i => new ObservablePoint(i + 1, dist[i])).ToList()
-                    }
-                };
-                AnomalyChart.XAxes = new[] { new Axis { Name = "Row", NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
-                AnomalyChart.YAxes = new[] { new Axis { Name = "Mahalanobis distance", NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
+                TxtAnomalyChartTitle.Text = result.AnomalyCount > 0
+                    ? $"Mahalanobis Distance: {result.AnomalyCount} outliers in red, {result.TotalRows - result.AnomalyCount} normal rows in blue"
+                    : $"Mahalanobis Distance: no outliers, all {result.TotalRows} rows are normal (blue)";
+                DrawOutlierChart(
+                    Enumerable.Range(0, dist.Length).Where(i => !flagged.Contains(i)).Select(i => new ObservablePoint(i + 1, dist[i])).ToList(),
+                    _outlierRows.Select(i => new ObservablePoint(i + 1, dist[i])).ToList(), "Row");
 
                 BtnRemoveOutliers.Content = $"Remove these {_outlierRows.Length} rows from the data";
                 BtnRemoveOutliers.Visibility = _outlierRows.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (result.AnomalyCount > 0)
+                    ShowOutlierResult($"⚠ Found {result.AnomalyCount} outliers out of {result.TotalRows} rows (red points in the chart). Nothing is removed yet: click the button above to remove them.", OutlierNote.Found);
+                else
+                    ShowOutlierResult($"No outliers found: all {result.TotalRows} rows are above the threshold {threshold:G4}. Nothing to remove. Try a larger threshold (for example 0.01) to flag more rows.", OutlierNote.None);
+                AnomalyBorder.BringIntoView();
                 PrepStatus($"Found {result.AnomalyCount} outliers out of {result.TotalRows} rows. The data is unchanged.");
             }
             catch (Exception ex) { if (resetVersion == _pageResetVersions[1]) PrepStatus("Outlier search error: " + ex.Message); }
@@ -128,16 +134,67 @@ namespace ArchiAI.Views
                 File.WriteAllLines(cleanPath, new[] { lines[0] }.Concat(kept.Select(l => lines[l + 1])));
 
                 int removed = drop.Count;
+                int before = _dataset.RowCount;
+                var removedSet = new HashSet<int>(_outlierRows);
+                var dist = _outlierDistances;
                 _dataset = MLDataset.LoadCsv(cleanPath);
                 _loadedCsvPath = cleanPath;
                 AfterRowsRemoved(kept);
-                _outlierRows = null; _outlierSource = null;
+                _outlierRows = null; _outlierSource = null; _outlierDistances = null;
                 BtnRemoveOutliers.Visibility = Visibility.Collapsed;
                 RefreshDataPreview();
-                TxtAnomalyReport.Text += $"\n✅ Removed {removed} rows. {_dataset.RowCount} rows remain.";
-                PrepStatus($"Removed {removed} outlier rows from the whole file. {_dataset.RowCount} rows remain.\nSaved: {cleanPath}");
+                TxtAnomalyReport.Text = $"✅ Removed {removed} outlier rows.\nRows before:  {before}\nRows after:   {_dataset.RowCount}\n\n" + TxtAnomalyReport.Text
+                    .Replace("\nNothing has been removed. Click 'Remove these rows from the data' to clean the file.", "");
+                ShowOutlierResult($"✅ Removed {removed} outlier rows: {before} rows → {_dataset.RowCount} rows. The data now has {_dataset.RowCount} rows.", OutlierNote.Removed);
+
+                // Show what is left: the remaining rows, renumbered as they are now, with their earlier distances.
+                if (dist != null)
+                {
+                    var left = Enumerable.Range(0, dist.Length).Where(i => !removedSet.Contains(i)).ToList();
+                    TxtAnomalyChartTitle.Text = $"After removal: {left.Count} rows remain, {removed} outliers removed (no red points left)";
+                    DrawOutlierChart(left.Select((i, k) => new ObservablePoint(k + 1, dist[i])).ToList(), new List<ObservablePoint>(), "Row (after removal)");
+                }
+                AnomalyBorder.BringIntoView();
+                PrepStatus($"✅ Removed {removed} outlier rows from the whole file: {before} → {_dataset.RowCount} rows.\nSaved: {cleanPath}");
             }
             catch (Exception ex) { PrepStatus("Remove outliers error: " + ex.Message); }
+        }
+
+        private enum OutlierNote { None, Found, Removed }
+
+        private void ShowOutlierResult(string text, OutlierNote kind)
+        {
+            var (bg, fg) = kind switch
+            {
+                OutlierNote.Removed => ("#E3F4E8", "#1E6B34"),
+                OutlierNote.Found => ("#FDECEA", "#9B2C22"),
+                _ => ("#E8EEF7", "#22345A")
+            };
+            OutlierResultBox.Background = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(bg));
+            TxtOutlierResult.Foreground = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(fg));
+            TxtOutlierResult.Text = text;
+            OutlierResultBox.Visibility = Visibility.Visible;
+        }
+
+        private void DrawOutlierChart(List<ObservablePoint> normal, List<ObservablePoint> outliers, string xName)
+        {
+            AnomalyChartBorder.Visibility = Visibility.Visible;
+            AnomalyChart = ChartInVisiblePanel(AnomalyChart);
+            var series = new List<ISeries>
+            {
+                new ScatterSeries<ObservablePoint>
+                {
+                    Name = "Normal", GeometrySize = 4, Stroke = null, Fill = new SolidColorPaint(ChartTheme.Navy), Values = normal
+                }
+            };
+            if (outliers.Count > 0)
+                series.Add(new ScatterSeries<ObservablePoint>
+                {
+                    Name = "Outlier", GeometrySize = 7, Stroke = null, Fill = new SolidColorPaint(ChartTheme.Accent), Values = outliers
+                });
+            AnomalyChart.Series = series.ToArray();
+            AnomalyChart.XAxes = new[] { new Axis { Name = xName, NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
+            AnomalyChart.YAxes = new[] { new Axis { Name = "Mahalanobis distance", NamePaint = new SolidColorPaint(SKColors.Gray), LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 } };
         }
 
         // Data line (0 = first line after the header) of each row of `ds`, found the same way the file was
