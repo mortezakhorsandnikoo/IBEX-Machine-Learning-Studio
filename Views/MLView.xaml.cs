@@ -141,11 +141,15 @@ namespace ArchiAI.Views
                 }
                 CmbStatCol.SelectedIndex = _dataset.ColCount > 0 ? 0 : -1;
                 CmbTarget.SelectedIndex = _dataset.ColCount - 1;
-                FillNormTargetCombo();
                 RefreshColumnTools();
 
                 // Correlation matrix
                 DrawCorrelationMatrix();
+                _appliedTransforms.Clear();
+                _powerColumns.Clear();
+                PushPowerColumns();
+                _skewSelected = null;
+                RefreshSkewness();
 
                 RefreshPolyCombos();
                 RefreshVizCombos();
@@ -233,7 +237,9 @@ namespace ArchiAI.Views
                 sb.AppendLine($"Q1 (25%):   {ds.Q1(col):G6}");
                 sb.AppendLine($"Q3 (75%):   {ds.Q3(col):G6}");
                 sb.AppendLine($"IQR:        {ds.IQR(col):G6}");
-                sb.AppendLine($"Skewness:   {ds.Skewness(col):G6}");
+                double skew = ds.Skewness(col);
+                var skewLevel = SkewTransforms.LevelOf(skew);
+                sb.AppendLine($"Skewness:   {skew:G6}" + (skewLevel == SkewLevel.High ? "  ⚠ high" : skewLevel == SkewLevel.Moderate ? "  (moderate)" : ""));
                 sb.AppendLine($"Kurtosis:   {ds.Kurtosis(col):G6}");
                 TxtColStats.Text = sb.ToString();
 
@@ -440,7 +446,8 @@ namespace ArchiAI.Views
             if (regType != RegularizationType.None &&
                 (!double.TryParse(TxtLinLambda.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out lambda) || lambda < 0))
             { TxtResults.Text = "Invalid lambda (λ): type a number ≥ 0."; return; }
-            bool normalize= false;
+            var scaling = FeatureScaling.FromIndex(LinScaling?.SelectedIndex ?? 0);   // fitted on training rows only
+            if (!LinPrep.TryRead(out var prep, out string prepError)) { TxtResults.Text = prepError; return; }
             if (!LinSplit.TryRead(out var ratios, out bool useCv, out int folds, out string splitError)) { TxtResults.Text = splitError; return; }
             double split = ratios.Train;
 
@@ -459,7 +466,8 @@ namespace ArchiAI.Views
                 LearningRate = lr,
                 Regularization = regType,
                 RegularizationLambda = lambda,
-                Normalize = normalize,
+                Scaling = scaling,
+                Prep = prep,
                 TrainTestSplit = split,
                 Ratios = ratios,
                 Seed = ParseSeed(TxtSeed.Text)
@@ -495,7 +503,7 @@ namespace ArchiAI.Views
 
             try
             {
-                var pipeline = CapturePredictionRecipe(targetCol);
+                CapturePredictionRecipe(targetCol);   // rejects data whose preparation cannot be replayed
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 if (useCv)
                 {
@@ -512,6 +520,7 @@ namespace ArchiAI.Views
                     _result = result;
                 }
                 clock.Stop();
+                var pipeline = PipelineWith(targetCol, _result.Prep);   // the model's own PCA (training rows) joins the recipe
                 DisplayResults();
                 BuildLinPredictInputs(pipeline);
                 try
@@ -528,6 +537,8 @@ namespace ArchiAI.Views
                         MLRunHistory.Settings(("Iterations", iterations), ("Learning rate", lr),
                             ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
                             ("Lambda (λ)", regType == RegularizationType.None ? "—" : lambda.ToString("G4", CultureInfo.InvariantCulture)),
+                            ("Feature scaling", FeatureScaling.Label(scaling)),
+                            ("Anomalies (training rows)", prep.AnomalyLabel), ("PCA (training rows)", prep.PcaLabel), ("Power transforms (training rows)", prep.PowerLabel),
                             ("Seed", engine.Seed), ("Validation", MLRunHistory.ValidationText(ratios, useCv ? folds : null)),
                             ("Tuned automatically", TunedText(tune))));
                 }
@@ -563,6 +574,7 @@ namespace ArchiAI.Views
                 _result.TrainR2, _result.TrainMAE, _result.TrainRMSE, true);
             AppendRegBlock(sb, "VALIDATION SET", _result.ValR2, _result.ValMAE, _result.ValRMSE, true);
             AppendRegBlock(sb, "TEST SET", _result.TestR2, _result.TestMAE, _result.TestRMSE, true);
+            if (_result.PrepSummary != null) sb.AppendLine(_result.PrepSummary);
             sb.AppendLine($"Bias:   {_result.Bias:G6}");
             TxtResults.Text = sb.ToString();
 
@@ -813,6 +825,16 @@ namespace ArchiAI.Views
 
             try
             {
+                int columns = FillDescribeGrid();
+                PrepStatus($"Describe complete: {columns} columns analyzed.");
+            }
+            catch (Exception ex) { PrepStatus("Describe error: " + ex.Message); }
+        }
+
+        // Describe table of the CURRENT data; also refreshed after every Prepare data change while it is shown.
+        private int FillDescribeGrid()
+        {
+            {
                 var desc = PreprocessingEngine.Describe(_dataset);
 
                 // Build DataTable for describe grid
@@ -849,9 +871,8 @@ namespace ArchiAI.Views
 
                 DescribeGrid.ItemsSource = dt.DefaultView;
                 DescribeBorder.Visibility = Visibility.Visible;
-                PrepStatus($"Describe complete: {desc.Headers.Length} columns analyzed.");
+                return desc.Headers.Length;
             }
-            catch (Exception ex) { PrepStatus("Describe error: " + ex.Message); }
         }
 
 
@@ -959,6 +980,8 @@ namespace ArchiAI.Views
                 if (hasMissing)
                 {
                     var vals = missingPerCol.Select(x => (double)x).ToList();
+                    MissingChartBorder.Visibility = Visibility.Visible;
+                    MissingChart = ChartInVisiblePanel(MissingChart);
                     MissingChart.Series = new ISeries[]
                     {
                 new ColumnSeries<double>
@@ -1171,7 +1194,6 @@ namespace ArchiAI.Views
             TxtFileName.Text = "No file loaded";
             CmbStatCol.Items.Clear();
             CmbTarget.Items.Clear();
-            CmbNormTarget.Items.Clear();
             CorrCanvas.Children.Clear();
 
             // Stats panel
@@ -1193,31 +1215,8 @@ namespace ArchiAI.Views
             TxtMissingReport.Text = "";
             MissingChartBorder.Visibility = Visibility.Collapsed;
             MissingChart.Series = Array.Empty<ISeries>();
+            ResetExplore();
 
-            AnomalyBorder.Visibility = Visibility.Collapsed;
-            TxtAnomalyReport.Text = "";
-            AnomalyChartBorder.Visibility = Visibility.Collapsed;
-            AnomalyChart.Series = Array.Empty<ISeries>();
-            TxtAnomalyThreshold.Text = "0.001";
-            ChkRemoveAnomalies.IsChecked = false;
-
-            NormalizeBorder.Visibility = Visibility.Collapsed;
-            NormalizeGrid.ItemsSource = null;
-            NormChartBorder.Visibility = Visibility.Collapsed;
-            NormChart.Series = Array.Empty<ISeries>();
-            CmbNormMethod.SelectedIndex = 0;
-
-            PcaBorder.Visibility = Visibility.Collapsed;
-            TxtPcaReport.Text = "";
-            PcaScreeBorder.Visibility = Visibility.Collapsed;
-            ScreeChart.Series = Array.Empty<ISeries>();
-            PcaCumBorder.Visibility = Visibility.Collapsed;
-            CumVarChart.Series = Array.Empty<ISeries>();
-            PcaScatterBorder.Visibility = Visibility.Collapsed;
-            PcaScatterChart.Series = Array.Empty<ISeries>();
-            CmbPcaMode.SelectedIndex = 0;
-            TxtPcaValue.Text = "0.95";
-            ChkPcaHasTarget.IsChecked = true;
 
 
             EncoderBorder.Visibility = Visibility.Collapsed;
@@ -1245,397 +1244,6 @@ namespace ArchiAI.Views
             if (FindName("TxtEquation") is TextBlock eq) eq.Text = "";
             if (FindName("TxtTrainStatus") is TextBlock trs) trs.Text = "";
         }
-        // ================ ANOMALY DETECTION ================
-        private void Anomaly_Click(object sender, RoutedEventArgs e)
-        {
-            if (_dataset == null) { PrepStatus("Load data first!"); return; }
-
-            if (!double.TryParse(TxtAnomalyThreshold.Text, NumberStyles.Any,
-                CultureInfo.InvariantCulture, out double threshold) || threshold <= 0)
-            { PrepStatus("Invalid threshold."); return; }
-
-            try
-            {
-                var result = PreprocessingEngine.DetectAnomalies(_dataset, threshold);
-
-                var sb = new StringBuilder();
-                sb.AppendLine($"Total Samples:    {result.TotalRows}");
-                sb.AppendLine($"Anomalies Found:  {result.AnomalyCount}");
-                sb.AppendLine($"Threshold:        {result.Threshold:E4}");
-                sb.AppendLine($"Anomaly Rate:     {(double)result.AnomalyCount / result.TotalRows * 100:F2}%");
-                sb.AppendLine();
-
-                if (result.AnomalyCount > 0)
-                {
-                    sb.AppendLine("Anomaly Indices:");
-                    if (result.AnomalyIndices.Length <= 30)
-                        sb.AppendLine("  " + string.Join(", ", result.AnomalyIndices));
-                    else
-                        sb.AppendLine($"  {result.AnomalyIndices.Length} anomalies (first 10: {string.Join(", ", result.AnomalyIndices.Take(10))}...)");
-
-                    sb.AppendLine();
-                    sb.AppendLine("Top 5 highest Mahalanobis distances:");
-                    var top = result.MahalanobisDistances
-                        .Select((d, i) => (d, i))
-                        .OrderByDescending(x => x.d)
-                        .Take(5);
-                    foreach (var (d, i) in top)
-                        sb.AppendLine($"  Row {i}: {d:F4}");
-                }
-
-                TxtAnomalyReport.Text = sb.ToString();
-                AnomalyBorder.Visibility = Visibility.Visible;
-
-                // Mahalanobis distance chart
-                var allDists = result.MahalanobisDistances.ToList();
-                var normalPts = new List<ObservablePoint>();
-                var anomalyPts = new List<ObservablePoint>();
-
-                for (int i = 0; i < allDists.Count; i++)
-                {
-                    if (result.AnomalyIndices.Contains(i))
-                        anomalyPts.Add(new ObservablePoint(i, allDists[i]));
-                    else
-                        normalPts.Add(new ObservablePoint(i, allDists[i]));
-                }
-
-                AnomalyChart.Series = new ISeries[]
-                {
-            new ScatterSeries<ObservablePoint>
-            {
-                Values = normalPts, GeometrySize = 4,
-                Fill = new SolidColorPaint(ChartTheme.Navy),
-                Stroke = null
-            },
-            new ScatterSeries<ObservablePoint>
-            {
-                Values = anomalyPts, GeometrySize = 7,
-                Fill = new SolidColorPaint(ChartTheme.Accent),
-                Stroke = null
-            }
-                };
-                AnomalyChart.XAxes = new Axis[]
-                {
-            new Axis { Name = "Sample Index",
-                NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                };
-                AnomalyChart.YAxes = new Axis[]
-                {
-            new Axis { Name = "Mahalanobis Distance",
-                NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                };
-                AnomalyChartBorder.Visibility = Visibility.Visible;
-
-                // If remove anomalies checked, update dataset
-                if (ChkRemoveAnomalies.IsChecked == true && result.FilteredData.Length > 0)
-                {
-                    // Rebuild dataset from filtered data
-                    string filtPath = WorkingCopyPath();
-
-                    using (var w = new StreamWriter(filtPath))
-                    {
-                        w.WriteLine(string.Join(",", _dataset.Headers));
-                        foreach (var row in result.FilteredData)
-                            w.WriteLine(string.Join(",", row.Select(v =>
-                                v.ToString("G10", CultureInfo.InvariantCulture))));
-                    }
-
-                    _dataset = MLDataset.LoadCsv(filtPath);
-                    _loadedCsvPath = filtPath;
-                    RefreshDataPreview();
-                    PrepStatus($"Anomalies removed. {result.FilteredData.Length} rows remain. Saved: {filtPath}");
-                }
-                else
-                {
-                    PrepStatus($"Found {result.AnomalyCount} anomalies out of {result.TotalRows} samples.");
-                }
-            }
-            catch (Exception ex) { PrepStatus("Anomaly error: " + ex.Message); }
-        }
-
-        // ================ NORMALIZE ================
-        private void Normalize_Click(object sender, RoutedEventArgs e)
-        {
-            if (_dataset == null) { PrepStatus("Load data first!"); return; }
-
-            try
-            {
-                var method = (NormMethod)CmbNormMethod.SelectedIndex;
-                int keepTarget = NormTargetIndex(); // the target is never normalized
-                var result = PreprocessingEngine.NormalizeData(_dataset, method, keepTarget);
-                var normalization = NormalizationRecipe.ForDataset(_dataset, method, keepTarget);
-
-                // Show preview table
-                var dt = new DataTable();
-                foreach (var h in result.Headers) dt.Columns.Add(h);
-                int preview = Math.Min(result.NormalizedData.Length, 200);
-                for (int i = 0; i < preview; i++)
-                {
-                    var row = dt.NewRow();
-                    for (int j = 0; j < result.Headers.Length; j++)
-                        row[j] = result.NormalizedData[i][j].ToString("F6");
-                    dt.Rows.Add(row);
-                }
-                NormalizeGrid.ItemsSource = dt.DefaultView;
-                TxtNormTitle.Text = $"Normalized Data — {result.MethodName}";
-                NormalizeBorder.Visibility = Visibility.Visible;
-
-                // Before/After range chart
-                var beforeMin = new List<double>();
-                var beforeMax = new List<double>();
-                var afterMin = new List<double>();
-                var afterMax = new List<double>();
-                var labels = new List<string>();
-
-                for (int c = 0; c < result.Headers.Length; c++)
-                {
-                    labels.Add(result.Headers[c]);
-                    beforeMin.Add(_dataset.Min(c));
-                    beforeMax.Add(_dataset.Max(c));
-                    var col = result.NormalizedData.Select(r => r[c]).ToArray();
-                    afterMin.Add(col.Min());
-                    afterMax.Add(col.Max());
-                }
-
-                var beforeRange = beforeMin.Zip(beforeMax, (mn, mx) => mx - mn).ToList();
-                var afterRange = afterMin.Zip(afterMax, (mn, mx) => mx - mn).ToList();
-
-                NormChart.Series = new ISeries[]
-                {
-            new ColumnSeries<double>
-            {
-                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                Values = beforeRange, Name = "Before",
-                Fill = new SolidColorPaint(ChartTheme.Steel),
-                MaxBarWidth = 20
-            },
-            new ColumnSeries<double>
-            {
-                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                Values = afterRange, Name = "After",
-                Fill = new SolidColorPaint(ChartTheme.Navy),
-                MaxBarWidth = 20
-            }
-                };
-                NormChart.XAxes = new Axis[]
-                {
-            new Axis { Labels = labels,
-                LabelsPaint = new SolidColorPaint(SKColors.Gray),
-                TextSize = 10, LabelsRotation = 30 }
-                };
-                NormChart.YAxes = new Axis[]
-                {
-            new Axis { Name = "Range",
-                NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                };
-                NormChartBorder.Visibility = Visibility.Visible;
-
-                // Apply normalized data to the dataset so all algorithms use it
-                string normPath = WorkingCopyPath();
-                using (var w = new StreamWriter(normPath))
-                {
-                    w.WriteLine(string.Join(",", result.Headers));
-                    foreach (var row in result.NormalizedData)
-                        w.WriteLine(string.Join(",", row.Select(v =>
-                            v.ToString("G10", CultureInfo.InvariantCulture))));
-                }
-                _dataset = MLDataset.LoadCsv(normPath);
-                _preprocessingSteps.Add(new PreprocessingStep { Normalization = normalization });
-                _loadedCsvPath = normPath;
-                RefreshDataPreview();
-                string kept = keepTarget >= 0 ? $" Target '{result.Headers[keepTarget]}' kept in original units." : "";
-                PrepStatus($"Normalization applied to features ({result.MethodName}).{kept} Models train on normalized features; the Dataset page still shows original values. Saved: {normPath}");
-            }
-            catch (Exception ex) { PrepStatus("Normalize error: " + ex.Message); }
-        }
-
-        // ================ PCA ================
-        private async void Pca_Click(object sender, RoutedEventArgs e)
-        {
-            if (_dataset == null) { PrepStatus("Load data first!"); return; }
-
-            if (!double.TryParse(TxtPcaValue.Text, NumberStyles.Any,
-                CultureInfo.InvariantCulture, out double value))
-            { PrepStatus("Invalid PCA value."); return; }
-
-            int mode = CmbPcaMode.SelectedIndex;
-            bool hasTarget = ChkPcaHasTarget.IsChecked == true;
-            int resetVersion = _pageResetVersions[1];
-            var sourceData = _dataset;
-
-            PrepStatus("Running PCA...");
-
-            try
-            {
-                var result = await Task.Run(() =>
-                    PreprocessingEngine.RunPCA(sourceData, mode, value, hasTarget));
-                if (resetVersion != _pageResetVersions[1] || !ReferenceEquals(sourceData, _dataset)) return;
-
-                // Report
-                var sb = new StringBuilder();
-                sb.AppendLine($"Original Features:     {result.OriginalHeaders.Length}");
-                sb.AppendLine($"Components Retained:   {result.ComponentsKept}");
-                sb.AppendLine($"Variance Retained:     {result.VarianceRetained:F2}%");
-                sb.AppendLine();
-                sb.AppendLine("Eigenvalues:");
-                sb.AppendLine("─────────────────────────");
-                for (int i = 0; i < result.Eigenvalues.Length; i++)
-                {
-                    string mark = i < result.ComponentsKept ? "✓" : " ";
-                    sb.AppendLine($"  {mark} PC{i + 1}: {result.Eigenvalues[i]:G6}" +
-                        $"  ({result.ExplainedVarianceRatio[i] * 100:F2}%)");
-                }
-                sb.AppendLine();
-                sb.AppendLine("Feature Contributions (PC1):");
-                sb.AppendLine("─────────────────────────");
-                if (result.Eigenvectors.Length > 0)
-                {
-                    for (int i = 0; i < result.OriginalHeaders.Length; i++)
-                        sb.AppendLine($"  {result.OriginalHeaders[i],-15} {result.Eigenvectors[i][0]:F4}");
-                }
-
-                TxtPcaReport.Text = sb.ToString();
-                PcaBorder.Visibility = Visibility.Visible;
-
-                // Scree plot
-                var evrPercent = result.ExplainedVarianceRatio.Select(v => v * 100).ToList();
-                var pcLabels = Enumerable.Range(1, evrPercent.Count).Select(i => $"PC{i}").ToList();
-
-                ScreeChart.Series = new ISeries[]
-                {
-            new ColumnSeries<double>
-            {
-                YToolTipLabelFormatter = p => ChartTheme.Tip(p.Coordinate.PrimaryValue),
-                Values = evrPercent,
-                Fill = new SolidColorPaint(ChartTheme.Navy),
-                Stroke = null, MaxBarWidth = 30
-            }
-                };
-                ScreeChart.XAxes = new Axis[]
-                {
-            new Axis { Labels = pcLabels,
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 11 }
-                };
-                ScreeChart.YAxes = new Axis[]
-                {
-            new Axis { Name = "Variance %",
-                NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                };
-                PcaScreeBorder.Visibility = Visibility.Visible;
-
-                // Cumulative variance
-                var cumPts = result.CumulativeVariance
-                    .Select((v, i) => new ObservablePoint(i + 1, v * 100)).ToList();
-
-                // Threshold line
-                double thresh = mode == 0 ? value * 100 : result.VarianceRetained;
-                var threshLine = new List<ObservablePoint>
-        {
-            new ObservablePoint(1, thresh),
-            new ObservablePoint(result.CumulativeVariance.Length, thresh)
-        };
-
-                CumVarChart.Series = new ISeries[]
-                {
-            new LineSeries<ObservablePoint>
-            {
-                Values = cumPts, Fill = null,
-                Stroke = new SolidColorPaint(ChartTheme.Navy, 2),
-                GeometrySize = 6,
-                GeometryFill = new SolidColorPaint(ChartTheme.Navy),
-                LineSmoothness = 0
-            },
-            new LineSeries<ObservablePoint>
-            {
-                Values = threshLine, Fill = null,
-                Stroke = new SolidColorPaint(ChartTheme.Accent, 1.5f)
-                { PathEffect = new LiveChartsCore.SkiaSharpView.Painting.Effects.DashEffect(new float[] { 6, 4 }) },
-                GeometrySize = 0, LineSmoothness = 0
-            }
-                };
-                CumVarChart.XAxes = new Axis[]
-                {
-            new Axis { Name = "Component",
-                NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                };
-                CumVarChart.YAxes = new Axis[]
-                {
-            new Axis { Name = "Cumulative Variance %",
-                NamePaint = new SolidColorPaint(SKColors.Gray),
-                LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10,
-                MinLimit = 0, MaxLimit = 105 }
-                };
-                PcaCumBorder.Visibility = Visibility.Visible;
-
-                // 2D scatter if at least 2 components
-                if (result.ComponentsKept >= 2)
-                {
-                    var pts = result.ProjectedData
-                        .Select(r => new ObservablePoint(r[0], r[1])).ToList();
-
-                    PcaScatterChart.Series = new ISeries[]
-                    {
-                new ScatterSeries<ObservablePoint>
-                {
-                    Values = pts, GeometrySize = 4,
-                    Fill = new SolidColorPaint(ChartTheme.Blue),
-                    Stroke = null
-                }
-                    };
-                    PcaScatterChart.XAxes = new Axis[]
-                    {
-                new Axis { Name = "PC1",
-                    NamePaint = new SolidColorPaint(SKColors.Gray),
-                    LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                    };
-                    PcaScatterChart.YAxes = new Axis[]
-                    {
-                new Axis { Name = "PC2",
-                    NamePaint = new SolidColorPaint(SKColors.Gray),
-                    LabelsPaint = new SolidColorPaint(SKColors.Gray), TextSize = 10 }
-                    };
-                    PcaScatterBorder.Visibility = Visibility.Visible;
-                }
-
-                // Apply PCA output to the dataset: PC1..PCk (+ target if last column is target)
-                int k = result.ComponentsKept;
-                int targetIdx = _dataset.ColCount - 1;
-                var pcaHeaders = new List<string>();
-                for (int c = 0; c < k; c++) pcaHeaders.Add("PC" + (c + 1));
-                if (hasTarget) pcaHeaders.Add(_dataset.Headers[targetIdx]);
-
-                var pcaLines = new List<string>();
-                int rowN = Math.Min(result.ProjectedData.Length, _dataset.RowCount);
-                for (int i = 0; i < rowN; i++)
-                {
-                    var vals = new List<string>();
-                    for (int c = 0; c < k; c++)
-                        vals.Add(result.ProjectedData[i][c].ToString("G10", CultureInfo.InvariantCulture));
-                    if (hasTarget)
-                        vals.Add(_dataset.Rows[i][targetIdx].ToString("G10", CultureInfo.InvariantCulture));
-                    pcaLines.Add(string.Join(",", vals));
-                }
-
-                string pcaPath = WorkingCopyPath();
-                using (var w = new StreamWriter(pcaPath))
-                {
-                    w.WriteLine(string.Join(",", pcaHeaders));
-                    foreach (var line in pcaLines) w.WriteLine(line);
-                }
-                _dataset = MLDataset.LoadCsv(pcaPath);
-                _preprocessingSteps.Add(PreprocessingStep.FromPca(result));
-                _loadedCsvPath = pcaPath;
-                RefreshDataPreview();
-                PrepStatus($"PCA applied to dataset: {k} components ({result.VarianceRetained:F1}% variance). Saved: {pcaPath}");
-            }
-            catch (Exception ex) { if (resetVersion == _pageResetVersions[1]) PrepStatus("PCA error: " + ex.Message); }
-        }
-
         // ================ HELPER: Refresh Data Preview ================
         private void RefreshDataPreview()
         {
@@ -1649,7 +1257,6 @@ namespace ArchiAI.Views
             ClearClusterDiagnostics(); // elbow/dendrogram describe the previous data
 
             // The Data page grid keeps showing the originally imported file (see ShowOriginalPreview).
-            FillNormTargetCombo();
             RefreshColumnTools();
 
             // Update combos
@@ -1665,6 +1272,11 @@ namespace ArchiAI.Views
 
             TxtDataInfo.Text = DataInfoText();
             DrawCorrelationMatrix();
+
+            // Statistics on Prepare data follow every change (removed columns, encoding, transforms, ...).
+            if (DescribeBorder.Visibility == Visibility.Visible)
+                try { FillDescribeGrid(); } catch { DescribeBorder.Visibility = Visibility.Collapsed; }
+            RefreshSkewness();
         }
 
         // ===================== HELPERS =====================

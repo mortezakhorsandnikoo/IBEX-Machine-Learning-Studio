@@ -10,21 +10,14 @@ namespace ArchiAI.ML
     public enum ActivationType { ReLU = 0, Tanh = 1, Sigmoid = 2, Linear = 3 }
     public enum OptimizerType { SGD = 0, Adam = 1 }
 
-    // ---- shared standardizer ----
+    // ---- shared scaler: x' = (x - mean) / std, where mean/std are the offset/scale of the chosen method ----
     internal static class Std
     {
-        // enabled = false keeps the inputs unchanged (mean 0, std 1); saved models stay compatible.
-        public static void Fit(float[][] X, out double[] mean, out double[] std, bool enabled)
+        // Fitted on the rows passed in (the training rows). None keeps the inputs unchanged (offset 0,
+        // scale 1); saved models stay compatible because only these two arrays are stored.
+        public static void Fit(float[][] X, out double[] mean, out double[] std, ScalingMethod method)
         {
-            int n = X.Length, m = X[0].Length;
-            mean = new double[m]; std = Enumerable.Repeat(1.0, m).ToArray();
-            for (int j = 0; enabled && j < m; j++)
-            {
-                double mu = 0; for (int i = 0; i < n; i++) mu += X[i][j]; mu /= n;
-                double s = 0; for (int i = 0; i < n; i++) { double d = X[i][j] - mu; s += d * d; }
-                s = Math.Sqrt(s / n); if (s == 0) s = 1e-8;
-                mean[j] = mu; std[j] = s;
-            }
+            FeatureScaling.Fit(X[0].Length, FeatureScaling.AllRows(X.Length), (i, j) => X[i][j], method, out mean, out std);
         }
         public static double[] Apply(float[] x, double[] mean, double[] std)
         {
@@ -37,7 +30,7 @@ namespace ArchiAI.ML
     // ═══════════════ NORMAL EQUATION (closed-form, ridge, standardized) ═══════════════
     public class NormalEquationModel : IRegressionModel, IStandardizable
     {
-        public bool StandardizeFeatures { get; set; }
+        public ScalingMethod Scaling { get; set; }
         private double[] _mean, _std;
         private Vector<double> _theta; // [bias, w1..wn]
         private double _ridge = 0.0;
@@ -48,7 +41,7 @@ namespace ArchiAI.ML
         public void Train(Dataset data)
         {
             int n = data.X.Length, m = data.FeatureCount;
-            Std.Fit(data.X, out _mean, out _std, StandardizeFeatures);
+            Std.Fit(data.X, out _mean, out _std, Scaling);
             var Xa = Matrix<double>.Build.Dense(n, m + 1);
             var y = Vector<double>.Build.Dense(n);
             for (int i = 0; i < n; i++)
@@ -84,7 +77,7 @@ namespace ArchiAI.ML
     // ═══════════════ LOCALLY WEIGHTED REGRESSION ═══════════════
     public class LwrModel : IRegressionModel, IStandardizable
     {
-        public bool StandardizeFeatures { get; set; }
+        public ScalingMethod Scaling { get; set; }
         private double[] _mean, _std;
         private double[][] _Xn; private double[] _y;
         private double _tau = 1.0, _lambda = 1e-3;
@@ -97,7 +90,7 @@ namespace ArchiAI.ML
         }
         public void Train(Dataset data)
         {
-            Std.Fit(data.X, out _mean, out _std, StandardizeFeatures);
+            Std.Fit(data.X, out _mean, out _std, Scaling);
             _Xn = new double[data.X.Length][];
             for (int i = 0; i < data.X.Length; i++) _Xn[i] = Std.Apply(data.X[i], _mean, _std);
             _y = data.y.Select(v => (double)v).ToArray();
@@ -241,7 +234,7 @@ namespace ArchiAI.ML
     // ═══════════════ MLP (feed-forward neural net) ═══════════════
     public class MlpModel : IRegressionModel, IStandardizable
     {
-        public bool StandardizeFeatures { get; set; }
+        public ScalingMethod Scaling { get; set; }
         private double[] _mean, _std;
         private int _hiddenSize = 32, _hiddenLayers = 1, _epochs = 200;
         private double _lr = 1e-3, _l2 = 0.0;
@@ -266,7 +259,7 @@ namespace ArchiAI.ML
 
         public void Train(Dataset data)
         {
-            Std.Fit(data.X, out _mean, out _std, StandardizeFeatures);
+            Std.Fit(data.X, out _mean, out _std, Scaling);
             int n = data.X.Length; _in = data.FeatureCount;
             var X = new double[n][];
             for (int i = 0; i < n; i++) X[i] = Std.Apply(data.X[i], _mean, _std);

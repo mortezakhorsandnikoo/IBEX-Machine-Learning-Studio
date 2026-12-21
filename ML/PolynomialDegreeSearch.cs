@@ -52,9 +52,9 @@ namespace ArchiAI.ML
         // oneStandardError (K-fold only): prefer the simplest degree within one standard error of the top score.
         public static PolynomialDegreeSearchResult SelectDegree(
             MLDataset ds, int targetCol, int maxDegree, double learningRate, int iterations,
-            SplitRatios ratios, int seed, bool standardize, bool useKFold, int kFolds,
+            SplitRatios ratios, int seed, ScalingMethod scaling, bool useKFold, int kFolds,
             DegreeCriterion criterion, IProgress<int> progress = null, bool oneStandardError = false,
-            RegularizationType regularization = RegularizationType.None, double lambda = 0)
+            RegularizationType regularization = RegularizationType.None, double lambda = 0, TrainPrepOptions prep = null)
         {
             if (ds == null || ds.RowCount < 2)
                 throw new ArgumentException("Polynomial regression needs at least two numeric rows. Load and preprocess data first.");
@@ -82,14 +82,15 @@ namespace ArchiAI.ML
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
-                    BuildFeatures(ds, targetCol, d, out var X, out var y, out var names, out var targetName);
+                    BuildBase(ds, targetCol, 1, out var B, out var y, out var baseNames, out var targetName);
                     if (useKFold)
                     {
                         var trR2 = new List<double>(); var trRmse = new List<double>();
                         var vR2 = new List<double>(); var vRmse = new List<double>(); var vMae = new List<double>();
                         foreach (var fold in folds)
                         {
-                            var res = Fit(X, y, names, targetName, d, fold.Train, fold.Validation, Array.Empty<int>(), learningRate, iterations, standardize, regularization, lambda);
+                            var res = FitPrepared(B, y, baseNames, targetName, d, fold.Train, fold.Validation, Array.Empty<int>(), learningRate, iterations, scaling, regularization, lambda, prep);
+                            row.Terms = res.Weights.Length;   // PCA can change the number of base features
                             trR2.Add(res.TrainR2); trRmse.Add(res.TrainRMSE);
                             vR2.Add(res.R2); vRmse.Add(res.RMSE); vMae.Add(res.MAE);
                         }
@@ -101,7 +102,8 @@ namespace ArchiAI.ML
                     else
                     {
                         // Train on the train rows, score on the validation rows; no test rows are passed in.
-                        var res = Fit(X, y, names, targetName, d, sp.Train, Array.Empty<int>(), sp.Validation, learningRate, iterations, standardize, regularization, lambda);
+                        var res = FitPrepared(B, y, baseNames, targetName, d, sp.Train, Array.Empty<int>(), sp.Validation, learningRate, iterations, scaling, regularization, lambda, prep);
+                        row.Terms = res.Weights.Length;
                         row.TrainR2 = res.TrainR2; row.TrainRMSE = res.TrainRMSE;
                         row.ValR2 = res.ValR2; row.ValRMSE = res.ValRMSE; row.ValMAE = res.ValMAE;
                     }

@@ -29,10 +29,11 @@ namespace ArchiAI.ML
         void LoadState(string state);
     }
 
-    // Models that can z-score their inputs internally (scale-sensitive ones). Off unless the user asks.
+    // Models that can scale their inputs internally (scale-sensitive ones). None unless the user asks.
+    // The scaling is fitted in Train, i.e. on the training rows only, and reused unchanged by Predict.
     public interface IStandardizable
     {
-        bool StandardizeFeatures { get; set; }
+        ScalingMethod Scaling { get; set; }
     }
 
     // Portable single-file model bundle (.aimodel): model type + feature names + state.
@@ -190,6 +191,10 @@ namespace ArchiAI.ML
 
     public static class RegModelFactory
     {
+        // The model with anomaly removal / PCA in front when chosen (fitted inside Train, on its training rows).
+        public static IRegressionModel CreatePrepared(RegModelType t, TrainPrepOptions prep, string[] featureNames) =>
+            prep != null && prep.Active ? new PreparedRegressionModel(Create(t), prep, featureNames) : Create(t);
+
         public static IRegressionModel Create(RegModelType t)
         {
             switch (t)

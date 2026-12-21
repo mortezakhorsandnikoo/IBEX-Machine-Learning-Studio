@@ -9,6 +9,8 @@ namespace ArchiAI.ML
 
     public class LinearRegressionResult
     {
+        public FittedTrainPrep Prep { get; set; }       // anomaly removal / PCA of this fit (PCA goes into the prediction recipe)
+        public string PrepSummary { get; set; }
         public double[] Weights { get; set; }
         public double Bias { get; set; }
         public List<double> CostHistory { get; set; }
@@ -33,7 +35,7 @@ namespace ArchiAI.ML
         public double[] ValPredictions { get; set; } = Array.Empty<double>();
         public bool HasTest => TestActual != null && TestActual.Length > 0;
 
-        // Normalization stats used at train time (null if Normalize was off).
+        // Feature scaling fitted on the training rows (null when Feature scaling = None).
         // Needed so manual predictions scale raw input the same way.
         public double[] FeatureMeans { get; set; }
         public double[] FeatureStds { get; set; }
@@ -82,7 +84,10 @@ namespace ArchiAI.ML
         public double LearningRate { get; set; } = 1e-3;
         public RegularizationType Regularization { get; set; } = RegularizationType.None;
         public double RegularizationLambda { get; set; } = 0.01;
-        public bool Normalize { get; set; } = false;
+        // Feature scaling inside the model, fitted on the training rows of each fit only (each fold under K-fold).
+        public ScalingMethod Scaling { get; set; } = ScalingMethod.None;
+        // Anomaly removal / PCA, fitted on the training rows of each fit only (see TrainingPrep).
+        public TrainPrepOptions Prep { get; set; } = TrainPrepOptions.None;
         public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         public int Seed { get; set; } = 42;   // row shuffle for the split and the K folds
@@ -98,24 +103,48 @@ namespace ArchiAI.ML
         private Vector<double> mW, vW;
         private double mB, vB;
 
-        private double[] _normMeans, _normStds; // captured when Normalize is on
+        private double[] _normMeans, _normStds; // training-row scaling of the last fit (null = none)
 
         public LinearRegressionResult Run(MLDataset dataset, int targetCol, string[] featureNames)
         {
             BuildXY(dataset, targetCol, out double[,] X, out double[] y);
-            _normMeans = _normStds = null;
-            if (Normalize) X = NormalizeFeatures(X);
             var sp = DataSplitter.Split(dataset.RowCount, Ratios, Seed);
             return FitAndScore(X, y, sp.Train, sp.Test, sp.Validation, featureNames);
         }
 
         // Train on trainIdx; "test" metrics on testIdx (NaN when empty); validation metrics on valIdx.
-        private LinearRegressionResult FitAndScore(double[,] X, double[] y, int[] trainIdx, int[] testIdx, int[] valIdx, string[] featureNames)
+        // With feature scaling on, the statistics come from trainIdx only and are applied unchanged to the other rows.
+        // Anomaly removal / PCA (Prep) are fitted on trainIdx too, before the scaling.
+        private LinearRegressionResult FitAndScore(double[,] inputX, double[] y, int[] trainIdx, int[] testIdx, int[] valIdx, string[] featureNames)
         {
-            int features = X.GetLength(1);
+            int trainBefore = trainIdx.Length;
+            var prep = FittedTrainPrep.Identity(trainIdx, featureNames);
+            var rawX = inputX;
+            if (Prep != null && Prep.Active)
+            {
+                int n = inputX.GetLength(0), m = inputX.GetLength(1);
+                var rows = new double[n][];
+                for (int i = 0; i < n; i++) { rows[i] = new double[m]; for (int j = 0; j < m; j++) rows[i][j] = inputX[i, j]; }
+                prep = FittedTrainPrep.Fit(rows, y, trainIdx, featureNames, Prep);
+                rows = prep.ApplyAll(rows);
+                trainIdx = prep.Train; featureNames = prep.FeatureNames;
+                rawX = new double[n, rows[0].Length];
+                for (int i = 0; i < n; i++) for (int j = 0; j < rows[i].Length; j++) rawX[i, j] = rows[i][j];
+            }
+            int features = rawX.GetLength(1);
+            var X = rawX;
+            _normMeans = _normStds = null;
+            if (Scaling != ScalingMethod.None)
+            {
+                FeatureScaling.Fit(features, trainIdx, (i, j) => rawX[i, j], Scaling, out _normMeans, out _normStds);
+                X = new double[rawX.GetLength(0), features];
+                for (int i = 0; i < X.GetLength(0); i++)
+                    for (int j = 0; j < features; j++) X[i, j] = (rawX[i, j] - _normMeans[j]) / _normStds[j];
+            }
             bool hasTest = testIdx.Length > 0;
             SetSplit(X, y, trainIdx, hasTest ? testIdx : trainIdx, features);   // MathNet needs non-empty matrices
             var res = Train(featureNames);
+            res.Prep = prep; res.PrepSummary = prep.Summary(trainBefore);
             if (!hasTest)
             {
                 res.TestR2 = res.TestMAE = res.TestRMSE = double.NaN;
@@ -146,8 +175,6 @@ namespace ArchiAI.ML
             if (Regularization == RegularizationType.None)
                 throw new ArgumentException("Choose L1 (Lasso) or L2 (Ridge) regularization to tune λ.");
             BuildXY(dataset, targetCol, out double[,] X, out double[] y);
-            _normMeans = _normStds = null;
-            if (Normalize) X = NormalizeFeatures(X);
             double keep = RegularizationLambda;
             try
             {
@@ -171,8 +198,6 @@ namespace ArchiAI.ML
         public LinearCVResult CrossValidate(MLDataset dataset, int targetCol, string[] featureNames, int kFolds)
         {
             BuildXY(dataset, targetCol, out double[,] X, out double[] y);
-            _normMeans = _normStds = null;
-            if (Normalize) X = NormalizeFeatures(X);
 
             var sp = DataSplitter.Split(dataset.RowCount, Ratios, Seed);
             int[] pool = sp.Pool;
@@ -268,29 +293,6 @@ namespace ArchiAI.ML
             TrainY = Vector<double>.Build.Dense(trainSize, i => y[trainIdx[i]]);
             TestX = Matrix<double>.Build.Dense(testIdx.Length, features, (i, j) => X[testIdx[i], j]);
             TestY = Vector<double>.Build.Dense(testIdx.Length, i => y[testIdx[i]]);
-        }
-
-        private double[,] NormalizeFeatures(double[,] X)
-        {
-            var matrix = Matrix<double>.Build.DenseOfArray(X);
-            int rows = matrix.RowCount, cols = matrix.ColumnCount;
-
-            var means = Vector<double>.Build.Dense(cols, j => matrix.Column(j).Average());
-            var stds = Vector<double>.Build.Dense(cols, j =>
-            {
-                var col = matrix.Column(j);
-                double mean = means[j];
-                return Math.Sqrt(col.Select(v => Math.Pow(v - mean, 2)).Average());
-            });
-
-            var meanMat = Matrix<double>.Build.Dense(rows, cols, (i, j) => means[j]);
-            var stdMat = Matrix<double>.Build.Dense(rows, cols, (i, j) => Math.Max(stds[j], 1e-10));
-
-            // Remember stats so manual predictions can scale raw input identically.
-            _normMeans = means.ToArray();
-            _normStds = Enumerable.Range(0, cols).Select(j => Math.Max(stds[j], 1e-10)).ToArray();
-
-            return (matrix - meanMat).PointwiseDivide(stdMat).ToArray();
         }
 
         private LinearRegressionResult Train(string[] featureNames)

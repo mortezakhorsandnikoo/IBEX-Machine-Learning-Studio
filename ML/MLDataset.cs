@@ -147,15 +147,8 @@ namespace ArchiAI.ML
 
         public double IQR(int col) => Q3(col) - Q1(col);
 
-        public double Skewness(int col)
-        {
-            var data = GetColumn(col);
-            double mean = data.Average();
-            double std = StdDev(col);
-            if (std == 0) return 0;
-            int n = data.Length;
-            return data.Select(x => Math.Pow((x - mean) / std, 3)).Sum() * n / ((n - 1.0) * (n - 2.0));
-        }
+        // Adjusted Fisher-Pearson skewness, the same number as pandas .skew() and Excel SKEW.
+        public double Skewness(int col) => SkewTransforms.Skewness(GetColumn(col));
 
         public double Kurtosis(int col)
         {

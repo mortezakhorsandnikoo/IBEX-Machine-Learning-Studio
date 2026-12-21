@@ -119,15 +119,15 @@ internal static partial class Smoke
         window.ShowSection(2); await Settle(window);
         Find<ComboBox>(view, "CmbRegAlgo").SelectedIndex = 2 + (int)RegModelType.LWR; await Settle(window);
         Find<ValidationSplitPanel>(view, "AdvSplit").Set(ValidationMethod.None, 20);
-        Find<CheckBox>(view, "ChkAdvStandardize").IsChecked = false;
+        Find<ComboBox>(view, "AdvScaling").SelectedIndex = (int)ScalingMethod.None;
         Click(view, "AdvTrain_Click");
         await Until(() => Find<Button>(view, "BtnAdvTrain").IsEnabled);
         Assert(Find<Border>(view, "AdvScaleWarning").Visibility == Visibility.Visible, "LWR on raw mixed scales shows the standardize hint");
-        Find<CheckBox>(view, "ChkAdvStandardize").IsChecked = true;
+        Find<ComboBox>(view, "AdvScaling").SelectedIndex = (int)ScalingMethod.ZScore;
         Click(view, "AdvTrain_Click");
         await Until(() => Find<Button>(view, "BtnAdvTrain").IsEnabled);
         Assert(Find<Border>(view, "AdvScaleWarning").Visibility == Visibility.Collapsed, "Standardized LWR hides the hint");
-        Find<CheckBox>(view, "ChkAdvStandardize").IsChecked = false;
+        Find<ComboBox>(view, "AdvScaling").SelectedIndex = (int)ScalingMethod.None;
     }
 
     private static async Task Until(Func<bool> done, int seconds = 60)

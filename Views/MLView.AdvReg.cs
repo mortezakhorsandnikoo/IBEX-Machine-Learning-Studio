@@ -71,7 +71,7 @@ namespace ArchiAI.Views
                 };
                 if (AdvType() == RegModelType.LWR && spec.Name == "tau")
                 {
-                    // Visible units line under τ; follows the Standardize checkbox.
+                    // Visible units line under τ; follows the Feature scaling box.
                     box.Margin = new Thickness(0, 3, 0, 2);
                     _advTauHint = new TextBlock { FontSize = 11, Foreground = AdvB("#64748B"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
                     AdvHyperPanel.Children.Add(box);
@@ -85,16 +85,22 @@ namespace ArchiAI.Views
 
         private TextBlock _advTauHint;
 
-        // τ units: raw prepared data, or standard deviations when "Standardize features inside the model" is on.
+        private ScalingMethod AdvScalingChoice => FeatureScaling.FromIndex(AdvScaling?.SelectedIndex ?? 0);
+
+        // τ units follow the Feature scaling box: raw prepared data, standard deviations (Z-score) or the scaled range.
         private void UpdateAdvTauHint()
         {
-            if (_advTauHint == null || ChkAdvStandardize == null) return;
-            _advTauHint.Text = ChkAdvStandardize.IsChecked == true
-                ? "Units: standard deviations (features standardized inside the model)."
-                : "Units: the raw prepared data (tick Standardize features inside the model to use standard deviations).";
+            if (_advTauHint == null || AdvScaling == null) return;
+            _advTauHint.Text = AdvScalingChoice switch
+            {
+                ScalingMethod.ZScore => "Units: standard deviations (Z-score scaling fitted on the training rows).",
+                ScalingMethod.MinMax => "Units: fractions of each feature's training range (Min-Max, 0 to 1).",
+                ScalingMethod.MaxAbs => "Units: fractions of each feature's largest absolute training value (Max-Abs).",
+                _ => "Units: the raw prepared data (choose Z-score under Feature scaling to use standard deviations)."
+            };
         }
 
-        // LWR measures distances on the features as prepared unless "Standardize features inside the model" is on.
+        // LWR measures distances on the features as prepared unless a Feature scaling is chosen.
         // When the feature spreads differ a lot (largest std > 10 × smallest), one column dominates the distance:
         // show a yellow hint recommending standardization. Training still runs as asked.
         public const double LwrScaleRatioLimit = 10;
@@ -106,7 +112,7 @@ namespace ArchiAI.Views
             if (type == RegModelType.LWR && !standardize) ratio = FeatureSpreadRatio(ds, targetCol, out hi, out lo);
             if (ratio > LwrScaleRatioLimit)
             {
-                AdvScaleWarningText.Text = $"⚠ The feature spreads differ about {ratio:0}× (std of \"{hi}\" vs \"{lo}\"). LWR measures distances in raw units, so the widest column dominates and τ is in its units. Tick Standardize features inside the model (τ then in standard deviations) or normalize the features on Prepare data.";
+                AdvScaleWarningText.Text = $"⚠ The feature spreads differ about {ratio:0}× (std of \"{hi}\" vs \"{lo}\"). LWR measures distances in raw units, so the widest column dominates and τ is in its units. Choose Z-score under Feature scaling (τ then in standard deviations; fitted on the training rows only).";
                 AdvScaleWarning.Visibility = Visibility.Visible;
             }
             else AdvScaleWarning.Visibility = Visibility.Collapsed;
@@ -154,6 +160,7 @@ namespace ArchiAI.Views
         {
             public CrossValidationReport Report;
             public string[] FeatureNames;
+            public string PrepSummary;   // anomaly removal / PCA of the train-split fit
             public RegMetrics TrTrain, TrTest, TrVal;
             public bool HasVal, HasTest;
             public bool Cv; public double CvR2, CvR2Std, CvRMSE, CvMAE; public int K;
@@ -185,7 +192,9 @@ namespace ArchiAI.Views
             if (!AdvSplit.TryRead(out var ratios, out bool cv, out int folds, out string splitError)) { TxtAdvResults.Text = splitError; return; }
             int seed = ParseSeed(TxtAdvSeed.Text);
             bool curves = ChkAdvCurves.IsChecked == true;
-            bool standardize = ChkAdvStandardize.IsChecked == true;
+            var scaling = AdvScalingChoice;   // fitted on the training rows only, inside each model's Train
+            if (!AdvPrep.TryRead(out var prep, out string prepError)) { TxtAdvResults.Text = prepError; return; }
+            bool standardize = scaling != ScalingMethod.None;
 
             int resetVersion = _pageResetVersions[2];
             var trainingData = _dataset;
@@ -203,7 +212,7 @@ namespace ArchiAI.Views
                 var progress = new Progress<int>(AdvTune.Report);
                 bool byRmse = AdvTune.UseB;
                 var typed = new Dictionary<string, double>(hyper);
-                try { tune = await Task.Run(() => RegressionTuning.Tune(type, trainingData, targetCol, typed, standardize, ratios, seed, cv, folds, byRmse, progress, ct)); }
+                try { tune = await Task.Run(() => RegressionTuning.Tune(type, trainingData, targetCol, typed, scaling, ratios, seed, cv, folds, byRmse, progress, ct, prep)); }
                 catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[2]) TxtAdvResults.Text = "Tuning cancelled. Nothing was trained."; return; }
                 catch (Exception ex) { if (resetVersion == _pageResetVersions[2]) TxtAdvResults.Text = "Tuning failed:\n" + ex.Message; return; }
                 finally { AdvTune.End(); BtnAdvTrain.IsEnabled = true; }
@@ -221,7 +230,7 @@ namespace ArchiAI.Views
             AdvCvTable.Show(null);
             TxtAdvResults.Text = "Training...";
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, ratios, cv, folds, curves, trainingData, standardize, seed));
+            AdvResult r = await Task.Run(() => AdvCompute(type, targetCol, hyper, ratios, cv, folds, curves, trainingData, scaling, seed, prep));
             clock.Stop();
             if (resetVersion != _pageResetVersions[2]) { r.FullModel?.Dispose(); return; }
 
@@ -235,6 +244,14 @@ namespace ArchiAI.Views
             _advModel = r.FullModel;
             _advFeatureNames = r.FeatureNames;
             _advPipeline = pipeline;
+            if (r.FullModel is PreparedRegressionModel prepared)
+            {
+                // Predict and Save use the inner model; its PCA (fitted on the rows it was trained on) joins the recipe.
+                _advModel = prepared.Inner;
+                _advFeatureNames = prepared.Fitted.FeatureNames;
+                try { _advPipeline = PipelineWith(targetCol, prepared.Fitted); }
+                catch (Exception ex) { TxtAdvResults.Text = ex.Message; AdvProgress.Visibility = Visibility.Collapsed; BtnAdvTrain.IsEnabled = true; return; }
+            }
             AdvCvTable.Show(r.Report);
             _advTrainedType = AdvType();
 
@@ -259,6 +276,7 @@ namespace ArchiAI.Views
             Block(r.Cv ? (r.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)") : "TRAIN", r.TrTrain);
             if (r.HasVal) Block("VALIDATION", r.TrVal);
             if (r.HasTest) Block("TEST", r.TrTest);
+            if (r.PrepSummary != null) sb.AppendLine(r.PrepSummary);
             sb.AppendLine("Predict and Save use a model refitted on all rows.");
             TxtAdvResults.Text = sb.ToString();
 
@@ -272,7 +290,9 @@ namespace ArchiAI.Views
                          : r.HasVal ? new RegScores(r.TrVal.R2, r.TrVal.AdjR2, r.TrVal.MAE, r.TrVal.RMSE) : RegScores.None,
                     r.HasTest ? new RegScores(r.TrTest.R2, r.TrTest.AdjR2, r.TrTest.MAE, r.TrTest.RMSE) : RegScores.None, clock.Elapsed,
                     MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
-                        .Append(("Standardize inside model", standardize ? "On" : "Off"))
+                        .Append(("Feature scaling", FeatureScaling.Label(scaling)))
+                        .Append(("Anomalies (training rows)", (object)prep.AnomalyLabel))
+                        .Append(("PCA (training rows)", (object)prep.PcaLabel)).Append(("Power transforms (training rows)", (object)prep.PowerLabel))
                         .Append(("Seed", (object)seed))
                         .Append(("Validation", MLRunHistory.ValidationText(ratios, cv ? folds : null)))
                         .Append(("Tuned automatically", (object)TunedText(tune))).ToArray()));
@@ -297,7 +317,7 @@ namespace ArchiAI.Views
 
         // ---- all heavy work off the UI thread ----
         private AdvResult AdvCompute(RegModelType type, int targetCol, Dictionary<string, double> hyper,
-            SplitRatios ratios, bool cv, int folds, bool curves, MLDataset trainingData, bool standardize, int seed)
+            SplitRatios ratios, bool cv, int folds, bool curves, MLDataset trainingData, ScalingMethod scaling, int seed, TrainPrepOptions prep)
         {
             try
             {
@@ -317,8 +337,8 @@ namespace ArchiAI.Views
 
                 IRegressionModel Make(Dictionary<string, double> hp)
                 {
-                    var m = RegModelFactory.Create(type); m.SetHyperparameters(hp);
-                    if (m is IStandardizable s) s.StandardizeFeatures = standardize;   // off unless the user ticked it
+                    var m = RegModelFactory.CreatePrepared(type, prep, names); m.SetHyperparameters(hp);
+                    if (m is IStandardizable s) s.Scaling = scaling;   // None unless the user chose one; fitted in Train (training rows)
                     return m;
                 }
 
@@ -327,6 +347,7 @@ namespace ArchiAI.Views
                 using (var splitModel = Make(hyper))
                 {
                     splitModel.Train(trDs);
+                    if (splitModel is PreparedRegressionModel pm) res.PrepSummary = pm.Fitted.Summary(trDs.X.Length);
                     var pTr = splitModel.Predict(trDs.X);
                     var pTe = splitModel.Predict(teDs.X);
                     res.TrTrain = RegressionMetrics.Compute(trDs.y, pTr, nf);
