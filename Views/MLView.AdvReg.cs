@@ -262,6 +262,7 @@ namespace ArchiAI.Views
                 sb.AppendLine($"R²:   {r.CvR2:F4} ± {r.CvR2Std:F4}");
                 sb.AppendLine($"RMSE: {r.CvRMSE:G5}");
                 sb.AppendLine($"MAE:  {r.CvMAE:G5}");
+                sb.AppendLine(CrossValidationReport.JudgeNote);
                 sb.AppendLine();
             }
             void Block(string title, RegMetrics m)
@@ -273,7 +274,7 @@ namespace ArchiAI.Views
                 sb.AppendLine($"RMSE:   {m.RMSE:G5}");
                 sb.AppendLine();
             }
-            Block(r.Cv ? (r.HasTest ? "FINAL FIT (train + validation rows)" : "FINAL FIT (all rows)") : "TRAIN", r.TrTrain);
+            Block(r.Cv ? CrossValidationReport.FinalFitTitle(r.HasTest) : "TRAIN", r.TrTrain);
             if (r.HasVal) Block("VALIDATION", r.TrVal);
             if (r.HasTest) Block("TEST", r.TrTest);
             if (r.PrepSummary != null) sb.AppendLine(r.PrepSummary);

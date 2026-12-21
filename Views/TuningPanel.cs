@@ -188,6 +188,7 @@ namespace ArchiAI.Views
             header.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(8, 4, 8, 4)));
             header.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
             Grid.ColumnHeaderStyle = header;
+            DataGridColumnPaths.UseExactColumnNames(Grid);
             Grid.LoadingRow += (_, e) =>
             {
                 bool best = e.Row.Item is DataRowView row && row.Row.Table.Columns.Contains("Result") && (row["Result"] as string) == BestMark;
