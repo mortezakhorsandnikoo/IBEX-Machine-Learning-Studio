@@ -30,6 +30,8 @@ namespace ArchiAI.Views
         public MLView()
         {
             InitializeComponent();
+            foreach (var g in new[] { DataPreview, DescribeGrid, EncoderGrid, PolyDegreeGrid, ClsMetricsGrid, CompareGrid })
+                DataGridColumnPaths.UseExactColumnNames(g);
             InitChartDefaults();
             ApplyChartAspectRatios();
             InitTuning();

@@ -36,6 +36,7 @@ namespace ArchiAI.Views
             header.Setters.Add(new Setter(Control.ForegroundProperty, Brushes.DarkSlateGray));
             header.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(8)));
             grid.ColumnHeaderStyle = header;
+            DataGridColumnPaths.UseExactColumnNames(grid);   // column names contain '/' and '(%)'
             grid.LoadingRow += (_, e) => e.Row.FontWeight = e.Row.Item is DataRowView row
                 && ((string)row[0] == "Combined" || (string)row[0] == CrossValidationReport.FinalTestLabel)
                 ? FontWeights.Bold : FontWeights.Normal;
