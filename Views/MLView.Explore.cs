@@ -124,11 +124,7 @@ namespace ArchiAI.Views
                 var kept = Enumerable.Range(0, lines.Length - 1).Where(l => !drop.Contains(l)).ToArray();
                 if (kept.Length == 0) { PrepStatus("No rows would remain."); return; }
 
-                string dir = Path.GetDirectoryName(_loadedCsvPath);
-                string name = Path.GetFileNameWithoutExtension(_loadedCsvPath);
-                string backupPath = Path.Combine(dir, name + "_backup.csv");
-                if (!File.Exists(backupPath)) File.Copy(_loadedCsvPath, backupPath, false);
-                string cleanPath = Path.Combine(dir, name + "_no_outliers.csv");
+                string cleanPath = WorkingCopyPath();   // the one working copy, like every other Prepare data step
                 File.WriteAllLines(cleanPath, new[] { lines[0] }.Concat(kept.Select(l => lines[l + 1])));
 
                 int removed = drop.Count;
@@ -139,7 +135,7 @@ namespace ArchiAI.Views
                 BtnRemoveOutliers.Visibility = Visibility.Collapsed;
                 RefreshDataPreview();
                 TxtAnomalyReport.Text += $"\n✅ Removed {removed} rows. {_dataset.RowCount} rows remain.";
-                PrepStatus($"Removed {removed} outlier rows from the whole file. {_dataset.RowCount} rows remain.\nSaved: {cleanPath}\nBackup: {backupPath}");
+                PrepStatus($"Removed {removed} outlier rows from the whole file. {_dataset.RowCount} rows remain.\nSaved: {cleanPath}");
             }
             catch (Exception ex) { PrepStatus("Remove outliers error: " + ex.Message); }
         }
