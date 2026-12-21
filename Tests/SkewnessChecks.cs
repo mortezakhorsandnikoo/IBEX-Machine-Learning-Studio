@@ -19,6 +19,17 @@ internal static partial class Smoke
         Assert(col.Level == SkewLevel.High && col.Recommended?.Kind == SkewTransformKind.Log && Math.Abs(col.Recommended.SkewAfter) < 0.3, "Log-normal column is highly skewed and log is suggested");
         Assert(SkewTransforms.Analyze("flag", new double[] { 0, 0, 0, 0, 1 }).SkipReason != null, "Binary columns are not transformed");
 
+        // No leakage: Box-Cox / Yeo-Johnson λ comes from the training rows only, so changing test rows leaves it unchanged.
+        var X = lognormal.Select((v, i) => new[] { v, i % 7.0 }).ToArray();
+        var train = Enumerable.Range(0, 300).ToArray();
+        var power = new TrainPrepOptions { PowerColumns = new Dictionary<string, SkewTransformKind> { { "price", SkewTransformKind.YeoJohnson } } };
+        var f1 = FittedTrainPrep.Fit(X, null, train, new[] { "price", "b" }, power);
+        var X2 = X.Select(r => (double[])r.Clone()).ToArray();
+        for (int i = 300; i < X2.Length; i++) X2[i][0] *= 1000;
+        var f2 = FittedTrainPrep.Fit(X2, null, train, new[] { "price", "b" }, power);
+        Assert(f1.Power.PowerLambdas[0] == f2.Power.PowerLambdas[0], "Yeo-Johnson λ is fitted on the training rows only");
+        Assert(Math.Abs(PredictionRecipe.Create(new[] { "price", "b" }, null, new[] { f1.Power }).Transform(X[0])[0] - f1.Apply(X[0])[0]) < 1e-12, "Predict replays the training-row λ");
+
         string folder = Path.Combine(output, "skewness");
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
         Directory.CreateDirectory(folder);
@@ -47,5 +58,18 @@ internal static partial class Smoke
         var ds = Field<MLDataset>(view, "_dataset");
         Assert(ds.Headers.Contains("log_price") && Math.Abs(ds.Skewness(Array.IndexOf(ds.Headers, "log_price"))) < 0.5, "Models use the transformed, symmetric column");
         await Until(() => Field<System.Collections.IList>(view, "_skewRows").Count == 3, "Skewness check is recomputed after the transform");
+
+        // Box-Cox / Yeo-Johnson are not written into the data: every model page gets them and fits λ itself.
+        var rows = Field<System.Collections.IList>(view, "_skewRows").Cast<object>().ToList();
+        var sizeRow = rows.First(r => ((SkewColumn)r.GetType().GetField("Column")!.GetValue(r)!).Name == "size");
+        Assert(sizeRow.GetType().GetField("Choice")!.GetValue(sizeRow) == null, "Symmetric columns get no transform");
+        string before = File.ReadAllText(Path.Combine(folder, "sk_edited.csv"));
+        var powerColumns = Field<Dictionary<string, SkewTransformKind>>(view, "_powerColumns");
+        powerColumns["size"] = SkewTransformKind.YeoJohnson;
+        typeof(MLView).GetMethod("PushPowerColumns", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(view, null);
+        Assert(Find<TrainPrepPanel>(view, "LinPrep").TryRead(out var linPrep, out _) && linPrep.PowerColumns.ContainsKey("size"), "Model pages receive the Yeo-Johnson column");
+        Assert(File.ReadAllText(Path.Combine(folder, "sk_edited.csv")) == before, "Yeo-Johnson does not change the data file");
+        Click(view, "ClearPowerTransforms_Click");
+        Assert(Find<TrainPrepPanel>(view, "LinPrep").TryRead(out linPrep, out _) && linPrep.PowerColumns.Count == 0, "Power transforms can be removed again");
     }
 }

@@ -18,8 +18,8 @@ namespace ArchiAI.Views
             data = _dataset; fit = null; error = null;
             if (_dataset == null || CmbClustAlgo?.SelectedIndex == (int)ClustererType.KModes || ClustPrep == null) return true;
             if (!ClustPrep.TryRead(out var o, out error)) return false;
-            if (o.Pca == PcaChoice.Off) return true;
-            string key = o.PcaLabel;
+            if (!o.Active) return true;
+            string key = o.PcaLabel + "|" + o.PowerLabel;
             if (!ReferenceEquals(_clustPcaSource, _dataset) || _clustPcaKey != key)
             {
                 try

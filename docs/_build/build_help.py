@@ -104,13 +104,14 @@ topic('skewness','Prepare data','Skewness check and transforms',
           'Click a row to compare its histogram now and after the transform.',
           'Tick the columns to change (red columns with a helpful transform are ticked already) and press Apply selected transforms.'),
     p('Skewness is the adjusted Fisher-Pearson coefficient, the same number as pandas .skew() and Excel SKEW. Positive values mean a long tail to the right (a few very large values), negative values a long tail to the left.'),
-    bullets('Right skew: log(x) for positive values, log(x + 1) when the column contains 0, log(x + c) when it contains negative values; also square root, cube root and 1 / x.',
-            'Left skew: x² for non-negative values, or log(max + 1 − x), which mirrors the column first.',
-            "Box-Cox (positive values only) and Yeo-Johnson (any values) choose their power λ by maximum likelihood, like scipy and scikit-learn's PowerTransformer.",
-            'The suggestion is the simple transform (log, root, square, ...) that leaves the least skewness. A fitted Box-Cox or Yeo-Johnson power is suggested only when no simple transform brings the column close to symmetric.',
-            '1 / x and log(max + 1 − x) reverse the order of the values: large values become small.'),
-    p('Applied transforms change the data that every model page uses: the working copy <name>_edited.csv. The column gets a new name such as log_price, sqrt_area or boxcox_income, and the list under the table shows the exact formula. The imported file is not changed. The table is computed again after the transform and after every other change on Prepare data.'),
-    note('Columns with only two values (0/1 flags), constant columns and encoded category codes are not transformed. If you transform the target, predictions, errors and plots are in the new units (for log_y, take exp of a prediction to return to y).')
+    bullets("Right skew: log(x) for positive values, log(x + 1) when the column contains 0, square root for non-negative values, cube root and 1 / x.",
+            "Left skew: x² for non-negative values.",
+            "Box-Cox (positive values only) and Yeo-Johnson (any values, also negative) choose their power λ by maximum likelihood, like scipy and scikit-learn's PowerTransformer. They handle both right and left skew.",
+            "The suggestion is the simple transform (log, root, square, ...) that leaves the least skewness. Box-Cox or Yeo-Johnson is suggested only when no simple transform brings the column close to symmetric.",
+            "1 / x reverses the order of the values: large values become small."),
+    p("Log, square root, cube root, 1 / x and x² use nothing learned from the data, so they are written into the data that every model page uses: the working copy <name>_edited.csv. The column gets a new name such as log_price or sqrt_area, and the list under the table shows the formula. The imported file is not changed."),
+    p("Box-Cox and Yeo-Johnson learn λ from the data. To avoid data leakage they are never written into the file: the table only previews them with a λ from all rows. When you apply them, every model page (Anomalies and PCA panel) fits λ on its own training rows, on each training fold under K-fold, and applies that λ unchanged to the validation, test and new rows, before anomaly removal and PCA. Predict replays the same λ. Clustering has no test rows and fits λ on all rows. Use Remove Box-Cox / Yeo-Johnson transforms to stop."),
+    note("Columns with only two values (0/1 flags), constant columns and encoded category codes are not transformed. Box-Cox and Yeo-Johnson are applied to feature columns only, never to the target. If you transform the target with log or another fixed transform, predictions, errors and plots are in the new units (for log_y, take exp of a prediction to return to y).")
 ],('describe','dataset','normalization','missing'))
 
 topic('missing','Prepare data','Detect and handle missing values',

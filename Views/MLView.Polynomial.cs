@@ -195,7 +195,7 @@ namespace ArchiAI.Views
                     MLRunHistory.Settings(("Degree", search != null ? $"{degree} (auto, best of 1–{search.Scores.Count} by {PolyCriterionText(search.Criterion)})" : (object)degree), ("Learning rate", lr), ("Iterations", iters),
                         ("Regularization", polyReg == RegularizationType.None ? "None" : $"{polyReg} (λ = {polyLambda:G4})"),
                         ("Feature scaling", FeatureScaling.Label(scaling)),
-                        ("Anomalies (training rows)", prep.AnomalyLabel), ("PCA (training rows)", prep.PcaLabel), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
+                        ("Anomalies (training rows)", prep.AnomalyLabel), ("PCA (training rows)", prep.PcaLabel), ("Power transforms (training rows)", prep.PowerLabel), ("Seed", seed), ("Validation", MLRunHistory.ValidationText(ratios, useCV ? folds : null))));
             }
             catch (PolynomialTrainingException ex)
             {

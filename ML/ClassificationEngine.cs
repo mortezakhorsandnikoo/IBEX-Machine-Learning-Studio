@@ -410,6 +410,7 @@ namespace ArchiAI.ML
             s.Add(("Feature scaling", FeatureScaling.Label(Scaling)));
             s.Add(("Anomalies (training rows)", Prep.AnomalyLabel));
             s.Add(("PCA (training rows)", Prep.PcaLabel));
+            if (Prep.PowerColumns.Count > 0) s.Add(("Power transforms (training rows)", Prep.PowerLabel));
             s.Add(("Seed", Seed));
             s.Add(("Validation", MLRunHistory.ValidationText(ratios, folds)));
             return MLRunHistory.Settings(s.ToArray());

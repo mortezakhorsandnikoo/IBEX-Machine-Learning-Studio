@@ -21,10 +21,17 @@ namespace ArchiAI.ML
         public PcaChoice Pca { get; set; } = PcaChoice.Off;
         public double PcaValue { get; set; } = 0.95;   // variance share (0..1) or number of components
 
-        public bool Active => RemoveAnomalies || Pca != PcaChoice.Off;
+        // Box-Cox / Yeo-Johnson power transforms chosen on Prepare data → Skewness check (column name → kind).
+        // Their λ is learned from the training rows of each fit (each fold), never from the whole file.
+        public Dictionary<string, SkewTransformKind> PowerColumns { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool Active => RemoveAnomalies || Pca != PcaChoice.Off || (PowerColumns?.Count ?? 0) > 0;
         public static readonly TrainPrepOptions None = new TrainPrepOptions();
 
         public string AnomalyLabel => RemoveAnomalies ? "Remove (threshold " + AnomalyThreshold.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + ")" : "Keep";
+        public string PowerLabel => (PowerColumns?.Count ?? 0) == 0 ? "None"
+            : string.Join(", ", PowerColumns.OrderBy(p => p.Key).Select(p => (p.Value == SkewTransformKind.BoxCox ? "Box-Cox " : "Yeo-Johnson ") + p.Key));
+
         public string PcaLabel => Pca switch
         {
             PcaChoice.VarianceThreshold => "Keep " + (PcaValue * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "% variance",
@@ -38,6 +45,7 @@ namespace ArchiAI.ML
         public int[] Train { get; private set; }               // training rows that are kept
         public int RemovedRows { get; private set; }            // training rows flagged as anomalies
         public PreprocessingStep Pca { get; private set; }      // null when PCA is off
+        public PreprocessingStep Power { get; private set; }    // Box-Cox / Yeo-Johnson fitted on the training rows; null when none
         public string[] FeatureNames { get; private set; }      // model inputs after PCA (original names without PCA)
         public double VarianceRetained { get; private set; } = double.NaN;   // percent
         public int Components => Pca?.Outputs.Length ?? 0;
@@ -52,6 +60,30 @@ namespace ArchiAI.ML
             if (o == null || !o.Active || X.Length == 0) return Identity(train, names);
             var fit = new FittedTrainPrep { Train = train, FeatureNames = names };
             int nf = X[0].Length;
+
+            // 1. Power transforms: λ from the training rows only, then every row is transformed with it.
+            if (o.PowerColumns != null && o.PowerColumns.Count > 0)
+            {
+                var cols = Enumerable.Range(0, names.Length).Where(j => o.PowerColumns.ContainsKey(names[j])).ToArray();
+                if (cols.Length > 0)
+                {
+                    var kinds = cols.Select(j => o.PowerColumns[names[j]]).ToArray();
+                    var lambdas = new double[cols.Length];
+                    for (int c = 0; c < cols.Length; c++)
+                    {
+                        var values = train.Select(i => X[i][cols[c]]).Where(double.IsFinite).ToArray();
+                        if (kinds[c] == SkewTransformKind.BoxCox && values.Any(v => v <= 0)) kinds[c] = SkewTransformKind.YeoJohnson;  // Box-Cox needs values > 0
+                        lambdas[c] = SkewTransforms.FitPowerLambda(values, kinds[c]);
+                    }
+                    fit.Power = new PreprocessingStep
+                    {
+                        Inputs = cols.Select(j => names[j]).ToArray(), Outputs = cols.Select(j => names[j]).ToArray(),
+                        PowerKinds = kinds, PowerLambdas = lambdas
+                    };
+                    fit._powerCols = cols;
+                    X = X.Select(fit.ApplyPower).ToArray();
+                }
+            }
 
             if (o.RemoveAnomalies && train.Length > nf + 2)
             {
@@ -85,8 +117,20 @@ namespace ArchiAI.ML
             return fit;
         }
 
+        private int[] _powerCols;
+
+        private double[] ApplyPower(double[] x)
+        {
+            if (Power == null) return x;
+            var o = (double[])x.Clone();
+            for (int c = 0; c < _powerCols.Length; c++)
+                o[_powerCols[c]] = PreprocessingStep.PowerValue(Power.PowerKinds[c], Power.PowerLambdas[c], x[_powerCols[c]]);
+            return o;
+        }
+
         public double[] Apply(double[] x)
         {
+            x = ApplyPower(x);
             if (Pca == null) return x;
             var o = new double[Pca.Outputs.Length];
             for (int c = 0; c < o.Length; c++)
@@ -98,12 +142,15 @@ namespace ArchiAI.ML
             return o;
         }
 
-        public double[][] ApplyAll(double[][] X) => Pca == null ? X : X.Select(Apply).ToArray();
+        public double[][] ApplyAll(double[][] X) => Pca == null && Power == null ? X : X.Select(Apply).ToArray();
 
         // One line for the results text, or null when nothing was done.
         public string Summary(int trainRowsBefore)
         {
             var parts = new List<string>();
+            if (Power != null)
+                parts.Add("power transforms fitted on training rows: " + string.Join(", ", Power.Inputs.Select((n, c) =>
+                    $"{(Power.PowerKinds[c] == SkewTransformKind.BoxCox ? "Box-Cox" : "Yeo-Johnson")}({n}, λ = {Power.PowerLambdas[c].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)})")));
             if (RemovedRows > 0 || (Train != null && trainRowsBefore != Train.Length)) parts.Add($"{RemovedRows} of {trainRowsBefore} training rows removed as anomalies");
             if (Pca != null) parts.Add($"PCA on training rows: {Components} components ({VarianceRetained:F1}% of the variance)");
             return parts.Count == 0 ? null : string.Join("; ", parts) + ".";

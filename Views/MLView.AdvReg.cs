@@ -292,7 +292,7 @@ namespace ArchiAI.Views
                     MLRunHistory.Settings(hyper.Select(h => (h.Key, (object)h.Value))
                         .Append(("Feature scaling", FeatureScaling.Label(scaling)))
                         .Append(("Anomalies (training rows)", (object)prep.AnomalyLabel))
-                        .Append(("PCA (training rows)", (object)prep.PcaLabel))
+                        .Append(("PCA (training rows)", (object)prep.PcaLabel)).Append(("Power transforms (training rows)", (object)prep.PowerLabel))
                         .Append(("Seed", (object)seed))
                         .Append(("Validation", MLRunHistory.ValidationText(ratios, cv ? folds : null)))
                         .Append(("Tuned automatically", (object)TunedText(tune))).ToArray()));

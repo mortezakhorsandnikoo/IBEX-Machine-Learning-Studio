@@ -21,6 +21,9 @@ namespace ArchiAI.Views
     // columns, encoding, filled values, ...), recomputed after every change. Highly skewed columns are red and get
     // a suggested transform (log, square root, Box-Cox, ...). Ticked columns are transformed in the working copy,
     // so every model page uses the transformed values; the new column is renamed, e.g. price -> log_price.
+    // No leakage: only transforms without anything learned from the data (log, √, ∛, 1/x, x²) are written into
+    // the data. Box-Cox and Yeo-Johnson learn λ, so they are NOT written here: they are handed to every model page,
+    // which fits λ on its training rows (each fold) and applies it unchanged to validation, test and new rows.
     public partial class MLView
     {
         private static readonly SolidColorBrush SkewHighBrush = Frozen(0xB4, 0x23, 0x18);
@@ -42,6 +45,8 @@ namespace ArchiAI.Views
 
         private readonly List<SkewRow> _skewRows = new();
         private readonly List<string> _appliedTransforms = new();
+        // Box-Cox / Yeo-Johnson columns, fitted on the training rows of each model (column name → kind).
+        private readonly Dictionary<string, SkewTransformKind> _powerColumns = new(StringComparer.OrdinalIgnoreCase);
         private int _skewVersion;
         private string _skewSelected;
 
@@ -91,9 +96,15 @@ namespace ArchiAI.Views
                 : $"{high} highly skewed column(s) (red, |skewness| ≥ 1) and {moderate} moderately skewed (amber, 0.5 – 1). " +
                   "Red columns with a helpful transform are ticked. Choose another transform in the list if you prefer, then press Apply.";
             TxtSkewSummary.Foreground = high > 0 ? SkewHighBrush : moderate > 0 ? SkewModerateBrush : SkewOkBrush;
-            TxtSkewApplied.Text = _appliedTransforms.Count == 0 ? ""
-                : "Already applied to the data:\n" + string.Join("\n", _appliedTransforms.Select(a => "  • " + a));
-            TxtSkewApplied.Visibility = _appliedTransforms.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            var lines = new List<string>();
+            if (_appliedTransforms.Count > 0)
+                lines.Add("Applied to the data:\n" + string.Join("\n", _appliedTransforms.Select(a => "  • " + a)));
+            if (_powerColumns.Count > 0)
+                lines.Add("Fitted inside every model on its training rows (λ learned there, not from the whole file):\n" +
+                          string.Join("\n", _powerColumns.OrderBy(p => p.Key).Select(p => $"  • {(p.Value == SkewTransformKind.BoxCox ? "Box-Cox" : "Yeo-Johnson")}({p.Key})")));
+            TxtSkewApplied.Text = string.Join("\n\n", lines);
+            TxtSkewApplied.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            BtnSkewClearPower.Visibility = _powerColumns.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
             var show = _skewRows.FirstOrDefault(r => r.Column.Name == _skewSelected)
                        ?? _skewRows.Where(r => r.Column.SkipReason == null).OrderByDescending(r => Math.Abs(r.Column.Skew)).FirstOrDefault();
@@ -149,7 +160,9 @@ namespace ArchiAI.Views
             row.After = SkewCell("", 5);
             g.Children.Add(row.After);
 
-            if (!skipped && col.Level != SkewLevel.Symmetric)
+            if (!skipped && _powerColumns.TryGetValue(col.Name, out var pending))
+                g.Children.Add(SkewCell($"✓ {(pending == SkewTransformKind.BoxCox ? "Box-Cox" : "Yeo-Johnson")} inside the models (λ from training rows)", 4, SkewOkBrush));
+            else if (!skipped && col.Level != SkewLevel.Symmetric)
             {
                 if (col.Recommended == null)
                     g.Children.Add(SkewCell("No transform makes it more symmetric.", 4, SkewMutedBrush));
@@ -270,6 +283,19 @@ namespace ArchiAI.Views
                 }
                 if (jobs.Count == 0) { PrepStatus("The ticked columns are not in the current data any more. Check the table again."); return; }
 
+                // Box-Cox / Yeo-Johnson learn λ: never written into the data, fitted on each model's training rows instead.
+                var power = jobs.Where(j => j.Transform.IsFittedPower).ToList();
+                foreach (var job in power) _powerColumns[headers[job.Index]] = job.Transform.Kind;
+                jobs = jobs.Where(j => !j.Transform.IsFittedPower).ToList();
+                PushPowerColumns();
+                if (jobs.Count == 0)
+                {
+                    RefreshSkewness();
+                    PrepStatus($"✅ {string.Join(", ", power.Select(j => headers[j.Index]))}: {(power.Count == 1 ? "it gets" : "they get")} a Box-Cox / Yeo-Johnson transform inside every model. " +
+                               "λ is learned from the training rows only (each fold), so nothing leaks from the test rows. The data file is not changed.");
+                    return;
+                }
+
                 var newHeaders = (string[])headers.Clone();
                 foreach (var job in jobs) newHeaders[job.Index] = job.NewName;
                 string outPath = WorkingCopyPath();
@@ -292,9 +318,25 @@ namespace ArchiAI.Views
                 RefreshDataPreview();
                 ShowPreparedPreview("transforming " + done);
                 PrepStatus($"✅ Transformed {jobs.Count} column(s): {done}. Models now use the transformed values. " +
+                           (power.Count > 0 ? $"Box-Cox / Yeo-Johnson for {string.Join(", ", power.Select(j => headers[j.Index]))} will be fitted on the training rows of each model. " : "") +
                            $"If the target was transformed, its predictions and errors are in the new units.\nSaved: {outPath}");
             }
             catch (Exception ex) { PrepStatus("Transform error: " + ex.Message); }
+        }
+
+        // Hands the Box-Cox / Yeo-Johnson columns to every model page (their "Anomalies and PCA" panel shows them).
+        private void PushPowerColumns()
+        {
+            foreach (var panel in new[] { LinPrep, PolyPrep, AdvPrep, ClsPrep, ClustPrep })
+                if (panel != null) panel.PowerColumns = _powerColumns;
+        }
+
+        private void ClearPowerTransforms_Click(object sender, RoutedEventArgs e)
+        {
+            _powerColumns.Clear();
+            PushPowerColumns();
+            RefreshSkewness();
+            PrepStatus("Box-Cox / Yeo-Johnson transforms removed: the models use the columns as they are.");
         }
 
         private void SkewCheck_Click(object sender, RoutedEventArgs e)

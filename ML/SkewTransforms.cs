@@ -85,7 +85,8 @@ namespace ArchiAI.ML
             };
         }
 
-        public string Label => Formula + (ReversesOrder ? "  (reverses order)" : "");
+        public string Label => IsFittedPower ? (Kind == SkewTransformKind.BoxCox ? "Box-Cox" : "Yeo-Johnson") + ", λ from training rows (here ≈ " + Lambda.ToString("0.##", CultureInfo.InvariantCulture) + ")"
+            : Formula + (ReversesOrder ? "  (reverses order)" : "");
     }
 
     public sealed class SkewColumn
@@ -181,38 +182,46 @@ namespace ArchiAI.ML
             return (lambda - 1) * s - x.Count / 2.0 * lv;
         }
 
+        // λ of a Box-Cox / Yeo-Johnson transform for these values (the model pages call this with training rows only).
+        public static double FitPowerLambda(IReadOnlyList<double> values, SkewTransformKind kind)
+        {
+            if (values.Count < 3) return 1;
+            IReadOnlyList<double> fit = values;
+            if (values.Count > 5000)
+            {
+                var sorted = values.OrderBy(v => v).ToArray();
+                fit = Enumerable.Range(0, 5000).Select(i => sorted[(int)((long)i * (sorted.Length - 1) / 4999)]).ToArray();
+            }
+            return kind == SkewTransformKind.BoxCox ? FitLambda(fit, BoxCoxLogLikelihood) : FitLambda(fit, YeoJohnsonLogLikelihood);
+        }
+
         // Every transform that is defined on these values, with the skewness it leaves.
         public static List<ColumnTransform> Candidates(IReadOnlyList<double> x)
         {
-            double min = x.Min(), max = x.Max();
+            double min = x.Min();
             double skew = Skewness(x);
             var list = new List<ColumnTransform>();
             if (skew >= 0)
             {
                 // Right (positive) skew: compress the long right tail.
+                // Only transforms without a constant learned from the data: nothing leaks from the test rows.
+                // (A shift such as log(x + 1 − min) would use the minimum of every row; Yeo-Johnson covers negative values.)
                 if (min > 0) list.Add(new ColumnTransform { Kind = SkewTransformKind.Log });
                 else if (min == 0) list.Add(new ColumnTransform { Kind = SkewTransformKind.Log1p });
-                else list.Add(new ColumnTransform { Kind = SkewTransformKind.ShiftedLog, Shift = 1 - min });
                 if (min >= 0) list.Add(new ColumnTransform { Kind = SkewTransformKind.Sqrt });
-                else list.Add(new ColumnTransform { Kind = SkewTransformKind.ShiftedSqrt, Shift = -min });
                 list.Add(new ColumnTransform { Kind = SkewTransformKind.CubeRoot });
                 if (min > 0) list.Add(new ColumnTransform { Kind = SkewTransformKind.Reciprocal });
             }
             else
             {
-                // Left (negative) skew: stretch the right side, or mirror the column and take the log.
+                // Left (negative) skew: stretch the right side (mirroring with log(max + 1 − x) would use the
+                // maximum of every row, so it is not offered; Box-Cox / Yeo-Johnson handle left skew too).
                 if (min >= 0) list.Add(new ColumnTransform { Kind = SkewTransformKind.Square });
-                list.Add(new ColumnTransform { Kind = SkewTransformKind.ReflectedLog, Shift = max + 1 });
             }
-            // λ is fitted on at most 5000 evenly spaced sorted values (fast on large files); skewness after uses every value.
-            IReadOnlyList<double> fit = x;
-            if (x.Count > 5000)
-            {
-                var sorted = x.OrderBy(v => v).ToArray();
-                fit = Enumerable.Range(0, 5000).Select(i => sorted[(int)((long)i * (sorted.Length - 1) / 4999)]).ToArray();
-            }
-            if (min > 0) list.Add(new ColumnTransform { Kind = SkewTransformKind.BoxCox, Lambda = FitLambda(fit, BoxCoxLogLikelihood) });
-            list.Add(new ColumnTransform { Kind = SkewTransformKind.YeoJohnson, Lambda = FitLambda(fit, YeoJohnsonLogLikelihood) });
+            // Box-Cox / Yeo-Johnson: λ here is only a preview on all rows. The models learn their own λ from their
+            // training rows (each fold), so these two are never written into the data.
+            if (min > 0) list.Add(new ColumnTransform { Kind = SkewTransformKind.BoxCox, Lambda = FitPowerLambda(x, SkewTransformKind.BoxCox) });
+            list.Add(new ColumnTransform { Kind = SkewTransformKind.YeoJohnson, Lambda = FitPowerLambda(x, SkewTransformKind.YeoJohnson) });
 
             var y = new double[x.Count];
             foreach (var t in list)

@@ -146,6 +146,8 @@ namespace ArchiAI.Views
                 // Correlation matrix
                 DrawCorrelationMatrix();
                 _appliedTransforms.Clear();
+                _powerColumns.Clear();
+                PushPowerColumns();
                 _skewSelected = null;
                 RefreshSkewness();
 
@@ -536,7 +538,7 @@ namespace ArchiAI.Views
                             ("Regularization", (CmbReg.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? regType.ToString()),
                             ("Lambda (λ)", regType == RegularizationType.None ? "—" : lambda.ToString("G4", CultureInfo.InvariantCulture)),
                             ("Feature scaling", FeatureScaling.Label(scaling)),
-                            ("Anomalies (training rows)", prep.AnomalyLabel), ("PCA (training rows)", prep.PcaLabel),
+                            ("Anomalies (training rows)", prep.AnomalyLabel), ("PCA (training rows)", prep.PcaLabel), ("Power transforms (training rows)", prep.PowerLabel),
                             ("Seed", engine.Seed), ("Validation", MLRunHistory.ValidationText(ratios, useCv ? folds : null)),
                             ("Tuned automatically", TunedText(tune))));
                 }

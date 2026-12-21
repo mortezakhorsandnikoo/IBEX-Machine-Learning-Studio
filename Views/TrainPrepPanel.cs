@@ -1,5 +1,8 @@
 using ArchiAI.ML;
+using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -22,11 +25,17 @@ namespace ArchiAI.Views
         private readonly Grid thresholdRow, pcaValueRow;
         private readonly TextBlock pcaValueLabel, anomalyNote, pcaNote;
         private readonly StackPanel anomalySection, pcaSection;
+        private readonly TextBlock powerNote;
         private bool _allRows;
+        private Dictionary<string, SkewTransformKind> _power = new(StringComparer.OrdinalIgnoreCase);
 
         public TrainPrepPanel()
         {
             Margin = new Thickness(0, 0, 0, 10);
+
+            // Power transforms chosen on Prepare data → Skewness check (shown only when there are some).
+            powerNote = new TextBlock { Foreground = Ink, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed };
+            Children.Add(powerNote);
 
             // Section 1: anomaly removal
             anomalySection = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
@@ -69,7 +78,7 @@ namespace ArchiAI.Views
         }
 
         // Clustering: no test rows, so the steps are fitted on all rows.
-        public bool AllRows { get => _allRows; set { _allRows = value; Refresh(); } }
+        public bool AllRows { get => _allRows; set { _allRows = value; Refresh(); PowerColumns = _power; } }
 
         // Clustering offers PCA only: removing rows would change the row numbers the results refer to.
         public bool ShowAnomalies
@@ -98,9 +107,24 @@ namespace ArchiAI.Views
                 : "Learns its components from the training rows only (after anomaly removal) and projects the validation, test and new rows with them unchanged. In Predict you still enter the original features.";
         }
 
+        // Box-Cox / Yeo-Johnson columns from Prepare data; fitted with each training split of this page.
+        public Dictionary<string, SkewTransformKind> PowerColumns
+        {
+            get => _power;
+            set
+            {
+                _power = new Dictionary<string, SkewTransformKind>(value ?? new Dictionary<string, SkewTransformKind>(), StringComparer.OrdinalIgnoreCase);
+                powerNote.Visibility = _power.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+                powerNote.Text = "Power transforms (from Prepare data → Skewness check): " +
+                    string.Join(", ", _power.OrderBy(p => p.Key).Select(p => (p.Value == SkewTransformKind.BoxCox ? "Box-Cox " : "Yeo-Johnson ") + p.Key)) +
+                    (_allRows ? ". λ is fitted on all rows (clustering has no test rows)."
+                              : ". λ is fitted on the training rows only (each training fold under K-fold) and applied unchanged to validation, test and new rows. The target is never power-transformed.");
+            }
+        }
+
         public bool TryRead(out TrainPrepOptions options, out string error)
         {
-            options = new TrainPrepOptions(); error = null;
+            options = new TrainPrepOptions { PowerColumns = new Dictionary<string, SkewTransformKind>(_power, StringComparer.OrdinalIgnoreCase) }; error = null;
             if (AnomalyCheck.IsChecked == true && ShowAnomalies)
             {
                 if (!double.TryParse(ThresholdBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out double t) || !(t > 0))
