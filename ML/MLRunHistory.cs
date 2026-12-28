@@ -35,6 +35,15 @@ namespace ArchiAI.ML
         public double TrainMacroF1 { get; set; } = double.NaN;
         public double ValAccuracy { get; set; } = double.NaN;
         public double ValMacroF1 { get; set; } = double.NaN;
+        // Clustering scores (NaN if not applicable). Target = the kept-aside label column compared with, if any.
+        public int Clusters { get; set; }
+        public int Noise { get; set; }
+        public double Silhouette { get; set; } = double.NaN;
+        public double DaviesBouldin { get; set; } = double.NaN;
+        public double CalinskiHarabasz { get; set; } = double.NaN;
+        public double Purity { get; set; } = double.NaN;
+        public double ARI { get; set; } = double.NaN;
+        public double NMI { get; set; } = double.NaN;
     }
 
     // Regression scores for one split.
@@ -74,6 +83,13 @@ namespace ArchiAI.ML
                 TrainAccuracy = trainAccuracy, TrainMacroF1 = trainMacroF1,
                 ValAccuracy = valAccuracy, ValMacroF1 = valMacroF1
             });
+        }
+
+        public static void AddClustering(MLRun run)
+        {
+            run.Task = "Clustering";
+            run.When = DateTime.Now.ToString("HH:mm:ss");
+            Runs.Add(run);
         }
 
         // "850 ms", "4.27 s", "2 min 05 s", "1 h 03 min"

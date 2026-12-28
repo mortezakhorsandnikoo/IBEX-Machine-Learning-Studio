@@ -128,7 +128,7 @@ namespace ArchiAI.ML
         }
 
         private int KnnVote(double[] x) =>
-            Knn.Predict(KnnX, KnnY, Classes.Length, x, K, Model?.KnnWeights, Model?.KnnMetric, Model?.KnnAlgorithm);
+            Knn.Predict(KnnX, KnnY, Classes.Length, x, K, Model?.KnnWeights, Model?.KnnMetric, Model?.KnnAlgorithm, Model?.KnnLeafSize ?? KnnSearch.DefaultLeafSize);
     }
 
     public class ClassificationCVResult
@@ -155,6 +155,8 @@ namespace ArchiAI.ML
         public string KnnMetric { get; set; } = "euclidean";
         // KNN neighbor search: "brute" (default), "kd_tree" or "ball_tree". Same neighbors and predictions; only speed differs.
         public string KnnAlgorithm { get; set; } = "brute";
+        // Tree leaf_size (KD Tree / Ball Tree only, default 30 as in scikit-learn). Affects speed and memory, never the result.
+        public int KnnLeafSize { get; set; } = KnnSearch.DefaultLeafSize;
         public double TrainTestSplit { get; set; } = 0.8;   // legacy; Ratios is used
         public SplitRatios Ratios { get; set; } = SplitRatios.Default;
         // Feature scaling inside the model (None by default: the model sees the data exactly as prepared).
@@ -245,13 +247,20 @@ namespace ArchiAI.ML
 
         // Grid search for this classifier on validation rows only (holdout or K-fold); the test rows
         // (same seed and Ratios as Run / CrossValidate) are never used. This engine is not changed.
+        // kOnly (KNN): search only k over that range (weights, metric and algorithm stay as set) instead of the
+        // small K × weights × metric grid; the result then reads as a validation curve of accuracy against k.
         public TuneResult Tune(MLDataset dataset, int targetCol, string[] featureNames, bool useKFold, int kFolds,
-            bool byMacroF1, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default)
+            bool byMacroF1, IProgress<int> progress = null, System.Threading.CancellationToken cancel = default,
+            KnnKRange kOnly = null)
         {
             Build(dataset, targetCol, out double[][] X, out int[] yIdx, out double[] classes);
             var sp = DataSplitter.Split(X.Length, Ratios, Seed);
             int trainRows = useKFold ? DataSplitter.Folds(sp.Pool, kFolds).Select(f => f.Train.Length).DefaultIfEmpty(0).Min() : sp.Train.Length;
-            var grid = TuneGrids.Classification(Type, trainRows);
+            var grid = Type == ClassifierType.KNN && kOnly != null
+                ? TuneGrids.KnnK(kOnly.From, kOnly.To, kOnly.Step, trainRows)
+                : TuneGrids.Classification(Type, trainRows);
+            if (grid.Count == 0 && kOnly != null)
+                throw new ArgumentException($"No k to try: the range starts above the {trainRows} training rows" + (useKFold ? " per fold." : "."));
             var result = HyperparameterTuner.Search(X.Length, Ratios, Seed, useKFold, kFolds, grid,
                 TuneMetrics.Classification(byMacroF1),
                 (cfg, tr, va) =>
@@ -261,8 +270,23 @@ namespace ArchiAI.ML
                     var r = e.BuildResult(X, yIdx, classes, tr, va, featureNames);
                     return new TuneFoldScore(r.TrainAccuracy, r.TestAccuracy, r.TrainMacroF1, r.MacroF1);
                 }, progress, cancel);
+            if (kOnly != null) PreferSmootherK(result, byMacroF1);
             result.Algorithm = Type.ToString();
             return result;
+        }
+
+        // k alone: with few validation rows many k score exactly the same (often k = 1 ties with larger k).
+        // Among the best, take the better other metric, then the larger k (a smoother, less overfitted model).
+        private static void PreferSmootherK(TuneResult result, bool byMacroF1)
+        {
+            var m = result.Metrics;
+            var ok = result.Scores.Where(s => s.Ok && double.IsFinite(HyperparameterTuner.Selected(s, m))).ToList();
+            if (ok.Count == 0) return;
+            double top = ok.Max(s => HyperparameterTuner.Selected(s, m));
+            double Other(TuneScore s) { double v = byMacroF1 ? s.ValA : s.ValB; return double.IsFinite(v) ? v : double.NegativeInfinity; }
+            var best = ok.Where(s => Math.Abs(HyperparameterTuner.Selected(s, m) - top) <= 1e-9 * Math.Max(1, Math.Abs(top)))
+                .OrderByDescending(Other).ThenByDescending(s => s.Config["K"]).First();
+            result.BestIndex = best.Index;
         }
 
         // ---------------- core ----------------
@@ -317,7 +341,9 @@ namespace ArchiAI.ML
                     st.KnnX = Xtr; st.KnnY = ytr; res.KnnX = Xtr; res.KnnY = ytr;
                     st.KnnWeights = Knn.NormWeights(KnnWeights); st.KnnMetric = Knn.NormMetric(KnnMetric);
                     st.KnnAlgorithm = KnnSearch.NormAlgorithm(KnnAlgorithm);
-                    res.ConvergenceMessage = $"KNN, k={Neighbors}, weights={st.KnnWeights}, metric={st.KnnMetric}, algorithm={st.KnnAlgorithm}";
+                    st.KnnLeafSize = KnnSearch.NormLeafSize(KnnLeafSize);
+                    res.ConvergenceMessage = $"KNN, k={Neighbors}, weights={st.KnnWeights}, metric={st.KnnMetric}, algorithm={st.KnnAlgorithm}"
+                        + (st.KnnAlgorithm == "brute" ? "" : $", leaf_size={st.KnnLeafSize}");
                     break;
                 case ClassifierType.NaiveBayes:
                 {
@@ -399,7 +425,7 @@ namespace ArchiAI.ML
             switch (Type)
             {
                 case ClassifierType.LogisticRegression: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
-                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); s.Add(("Weight mode", Knn.WeightsLabel(KnnWeights))); s.Add(("Distance metric", Knn.MetricLabel(KnnMetric))); s.Add(("Algorithm", KnnSearch.AlgorithmLabel(KnnAlgorithm))); break;
+                case ClassifierType.KNN: s.Add(("k (neighbors)", Neighbors)); s.Add(("Weight mode", Knn.WeightsLabel(KnnWeights))); s.Add(("Distance metric", Knn.MetricLabel(KnnMetric))); s.Add(("Algorithm", KnnSearch.AlgorithmLabel(KnnAlgorithm))); if (KnnSearch.NormAlgorithm(KnnAlgorithm) != "brute") s.Add(("Leaf size", KnnSearch.NormLeafSize(KnnLeafSize))); break;
                 case ClassifierType.SVM: s.Add(("Iterations", Iterations)); s.Add(("Learning rate", LearningRate)); AddPenalty(s); break;
                 case ClassifierType.LightGBM: s.Add(("L2 (lambda_l2)", LgbmL2)); s.Add(("L1 (lambda_l1)", LgbmL1)); break;
                 case ClassifierType.RandomForest: s.Add(("Trees", Trees)); s.Add(("Max depth", MaxDepth)); s.Add(("Min leaf", MinLeaf)); break;

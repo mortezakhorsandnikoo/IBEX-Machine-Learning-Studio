@@ -214,10 +214,31 @@ namespace ArchiAI.ML
         public static string Int(double v) => ((int)Math.Round(v)).ToString(CultureInfo.InvariantCulture);
     }
 
+    // KNN tuning of k alone: k = From, From + Step, ... up to To.
+    public sealed class KnnKRange
+    {
+        public int From { get; }
+        public int To { get; }
+        public int Step { get; }
+        public KnnKRange(int from, int to, int step) { From = Math.Max(1, from); To = Math.Max(From, to); Step = Math.Max(1, step); }
+    }
+
     // ---------------- grids per algorithm (kept small: every configuration is trained once per fold) ----------------
     public static class TuneGrids
     {
         private static readonly double[] Lambdas = { 0.0001, 0.001, 0.01, 0.1, 1 };
+
+        // KNN tuning of k only: kMin, kMin + step, ... up to kMax (at most MaxKValues values);
+        // k above maxNeighbors (training rows per fold) is dropped.
+        public const int MaxKValues = 200;
+        public static List<TuneConfig> KnnK(int kMin, int kMax, int step, int maxNeighbors)
+        {
+            kMin = Math.Max(1, kMin); step = Math.Max(1, step);
+            kMax = Math.Min(Math.Max(kMin, kMax), Math.Max(1, maxNeighbors));
+            var ks = new List<double>();
+            for (int k = kMin; k <= kMax && ks.Count < MaxKValues; k += step) ks.Add(k);
+            return HyperparameterTuner.Grid(new TuneAxis("K", "k", ks.ToArray(), HyperparameterTuner.Int));
+        }
 
         // Classification. maxNeighbors = training rows per fold (K above that is dropped).
         public static List<TuneConfig> Classification(ClassifierType t, int maxNeighbors)

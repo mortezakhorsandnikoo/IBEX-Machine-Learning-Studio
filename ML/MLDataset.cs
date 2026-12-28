@@ -20,6 +20,11 @@ namespace ArchiAI.ML
         // Position of each numeric column (Headers[i]) inside AllHeaders / RawRows.
         public int[] SourceIndex { get; private set; }
         public DataQualityReport Quality { get; private set; }
+        // Data-line number (0 = first line after the header) of each RawRows / Rows entry, so values
+        // kept aside from the file (see HeldOutColumns) can follow the rows that remain.
+        public int[] RawLine { get; private set; }
+        public int[] RowLine { get; private set; }
+        public int DataLineCount { get; private set; }   // non-empty lines after the header
 
         public static MLDataset LoadCsv(string path)
         {
@@ -53,6 +58,7 @@ namespace ArchiAI.ML
             };
 
             var rows = new List<double[]>();
+            var rowLine = new List<int>();
             for (int r = 0; r < rawRows.Count; r++)
             {
                 var raw = rawRows[r];
@@ -72,7 +78,7 @@ namespace ArchiAI.ML
                         issue.ExampleValue ??= v;
                     }
                 }
-                if (ok) rows.Add(nums);
+                if (ok) { rows.Add(nums); rowLine.Add(rawLine[r] - 1); }
             }
             foreach (int j in quality.TextColumns)
                 quality.Columns[j].ExampleValue = rawRows.Select(r => r[j]).FirstOrDefault(v => !CsvText.IsMissingToken(v));
@@ -85,7 +91,10 @@ namespace ArchiAI.ML
                 RawRows = rawRows.ToArray(),
                 AllHeaders = allHeaders,
                 SourceIndex = numeric,
-                Quality = quality
+                Quality = quality,
+                RawLine = rawLine.Select(i => i - 1).ToArray(),
+                RowLine = rowLine.ToArray(),
+                DataLineCount = lines.Length - 1
             };
         }
 
@@ -96,7 +105,9 @@ namespace ArchiAI.ML
             {
                 Headers = headers.ToArray(), Rows = rows,
                 RawRows = source?.RawRows, AllHeaders = source?.AllHeaders,
-                SourceIndex = source?.SourceIndex, Quality = source?.Quality
+                SourceIndex = source?.SourceIndex, Quality = source?.Quality,
+                RawLine = source?.RawLine, DataLineCount = source?.DataLineCount ?? rows.Length,
+                RowLine = source?.RowLine != null && source.RowLine.Length == rows.Length ? source.RowLine : null
             };
 
         public double[] GetColumn(int col)

@@ -42,6 +42,15 @@ namespace ArchiAI.Views
             ClsL1RatioRow.Visibility = p == 3 ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // Leaf size only matters for KD Tree and Ball Tree: the box is greyed out for Brute force.
+        private void ClsKnnAlgorithm_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (ClsKnnLeafRow == null || CmbClsKnnAlgorithm == null) return;
+            bool tree = CmbClsKnnAlgorithm.SelectedIndex == 1 || CmbClsKnnAlgorithm.SelectedIndex == 2;
+            ClsKnnLeafRow.IsEnabled = tree;
+            ClsKnnLeafRow.Opacity = tree ? 1.0 : 0.5;
+        }
+
         private void ClsAlgo_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (ClsLogRegParams == null || ClsKnnParams == null) return;
@@ -93,6 +102,7 @@ namespace ArchiAI.Views
             engine.KnnWeights = (CmbClsKnnWeights?.SelectedIndex ?? 0) == 1 ? "distance" : "uniform";
             engine.KnnMetric = (CmbClsKnnMetric?.SelectedIndex ?? 0) switch { 1 => "manhattan", 2 => "chebyshev", _ => "euclidean" };
             engine.KnnAlgorithm = (CmbClsKnnAlgorithm?.SelectedIndex ?? 0) switch { 1 => "kd_tree", 2 => "ball_tree", _ => "brute" };
+            engine.KnnLeafSize = TxtClsKnnLeafSize != null && int.TryParse(TxtClsKnnLeafSize.Text, out int leafSize) && leafSize >= 1 ? leafSize : KnnSearch.DefaultLeafSize;
             // SVM + Random Forest params (fall back to defaults if boxes empty/invalid)
             // Regularization (scikit-learn names). Bad or negative entries fall back to the defaults.
             double Num(TextBox box, double fallback, double min = 0) =>
@@ -128,7 +138,8 @@ namespace ArchiAI.Views
                 var progress = new Progress<int>(ClsTune.Report);
                 bool byF1 = ClsTune.UseB;
                 var names = featureNames.ToArray();
-                try { tune = await Task.Run(() => engine.Tune(trainingData, targetCol, names, useCv, folds, byF1, progress, ct)); }
+                var kOnly = ClsTuneKOnly ? ClsKRange() : null;   // KNN: k alone over a range (accuracy by k)
+                try { tune = await Task.Run(() => engine.Tune(trainingData, targetCol, names, useCv, folds, byF1, progress, ct, kOnly)); }
                 catch (OperationCanceledException) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Tuning cancelled. Nothing was trained."; return; }
                 catch (Exception ex) { if (resetVersion == _pageResetVersions[3]) TxtClsResults.Text = "Tuning failed:\n" + ex.Message; return; }
                 finally { ClsTune.End(); }
@@ -136,7 +147,8 @@ namespace ArchiAI.Views
                 engine.Apply(tune.Best.Config);
                 ClsWriteTuned(engine, tune.Best.Config);
             }
-            ShowTuning(ClsTuneCard, tune);
+            try { ShowTuning(ClsTuneCard, tune); ShowKCurve(ClsTuneCard, tune); }
+            catch (Exception ex) { App.Log(ex); TxtClsResults.Text = "Showing the tuning chart failed (details in " + App.ErrorLogPath + "):\n" + ex.Message; }
             TxtClsResults.Text = "Training...";
             try
             {

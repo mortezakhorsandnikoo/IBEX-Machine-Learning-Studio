@@ -362,7 +362,7 @@
         "Items": [
           "Open Prepare data and select Find Duplicates. Every column of the imported file is compared, text columns included.",
           "Read the Duplicate Rows Report: how many rows repeat an earlier row, and a table with Row in file (the copy) and Same as row (the first copy it repeats).",
-          "Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved into the working copy <name>_edited.csv beside the imported file (the imported file itself is never changed) and becomes the current dataset."
+          "Select Remove Duplicates to keep the first copy of each row and remove the later copies. The result is saved into the working copy <name>_edited.csv beside the file (the imported file is not changed) and becomes the current dataset."
         ]
       },
       {
@@ -403,7 +403,7 @@
           "Select the columns to encode, or select nothing to encode every text column. To encode a numeric column that holds category codes (for example 1, 5, 9), also tick Also encode selected numeric columns as categories.",
           "Choose the Encoding method. Label gives codes 0, 1, 2 in alphabetical order. Ordinal gives codes in an order you write, one line per column such as size: small, medium, large (Fill order from selected columns writes the values for you to reorder). One-hot replaces a column with one 0/1 column per category; Drop first category removes one redundant column.",
           "Select Encode. The preview table below updates at once. Click an encoded column in the list to see its codes. The encoded data is saved next to the original file; record the mapping so future inputs use exactly the same codes.",
-          "Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns."
+          "Columns the model should not use, such as IDs or free text, can be selected and removed with Remove selected columns. Removed values are kept aside, not deleted: Clustering can compare its groups with a removed class label (purity)."
         ]
       },
       {
@@ -450,7 +450,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which removes them from the working copy of the file. The card then says how many rows were removed (rows before and after) and the chart shows the rows that are left; if no row is below the threshold it says that there is nothing to remove (a larger threshold flags more rows). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead."
+        "Text": "Prepare data also has Explore: outliers. It uses the same detector on the whole file (all numeric columns) and only lists and plots the outliers; nothing changes until you click Remove these rows from the data, which saves the data without them into the working copy <name>_edited.csv (the imported file is not changed). The card then says how many rows were removed (rows before and after) and the chart shows the rows that are left; if no row is below the threshold it says that there is nothing to remove (a larger threshold flags more rows). This is data cleaning before the split: rows that would have been test rows are removed too, so test scores can look better than they really are. It is the right tool for rows that are clearly wrong, such as typing errors or impossible values; for unusual but real rows, use Anomaly removal on the model page instead."
       }
     ],
     "Related": [
@@ -1275,13 +1275,13 @@
     "Category": "Classification algorithms",
     "Title": "K-Nearest Neighbors classifier",
     "Summary": "Assign a class using nearby training examples.",
-    "Keywords": "",
+    "Keywords": "best k search neighbors validation curve accuracy by k",
     "Blocks": [
       {
         "Kind": "steps",
         "Items": [
           "Select Classification and choose K-Nearest Neighbors.",
-          "Choose the numeric class target and evaluation settings.",
+          "Choose the numeric class target and evaluation settings. To let the studio choose k, tick Tune hyperparameters automatically and set Validation to Holdout % or K-fold.",
           "Train, then review the confusion matrix and per-class results."
         ]
       },
@@ -1294,6 +1294,18 @@
         "Text": "K is the number of neighbors. Small K is sensitive to individual observations; larger K smooths the decision but can obscure small classes."
       },
       {
+        "Kind": "heading",
+        "Text": "Choosing k automatically"
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "To let the studio choose K, tick Tune hyperparameters automatically (set Validation to Holdout % or K-fold). For KNN, KNN: what to tune offers two choices. Only k, over a range (default) tries k from (default 1) to k to (default 30) in steps of Step (default 1); weight mode, metric and algorithm keep the values you chose, and k above the number of training rows is skipped. k, weight mode and metric (small grid) tries K = 1, 3, 5, 7, 9, 15, 21 with both weight modes and all three metrics. Each value is trained on the train rows and scored on validation rows only (the Holdout % share, or the mean over the folds with K-fold); the test rows score only the final model."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "With Only k, the Hyperparameter tuning card plots accuracy (%) and macro-F1 against k for the training and validation rows, with the best k marked in brick (a validation curve), and a table with the scores of every k (mean ± std under K-fold). The best k (highest validation accuracy or macro-F1; when several k tie, the better other metric and then the larger, smoother k wins, so k = 1 is not picked just because it ties) is written into the Neighbors (k) box and the final model is trained with it. Small k usually gives near-perfect training accuracy but a lower validation score (overfitting); very large k smooths too much and both scores fall (underfitting). With only a few validation rows (for example Iris with Holdout), many k score exactly the same; K-fold averages over more rows and separates them better."
+      },
+      {
         "Kind": "paragraph",
         "Text": "Weight mode decides how the K neighbors vote. Uniform (default) gives every neighbor one equal vote. Distance weights each vote by 1 / distance, so closer neighbors count more; if a training row lies at exactly the same point (distance 0), only such rows vote, as in scikit-learn. With Distance, training accuracy is usually 100%."
       },
@@ -1304,6 +1316,10 @@
       {
         "Kind": "paragraph",
         "Text": "Algorithm decides how the nearest neighbors are found, as scikit-learn's algorithm option. Brute force (default) measures the distance to every training row. KD Tree splits the training rows into nested boxes, one feature at a time; Ball Tree groups them into nested balls (a center and a radius). Both trees skip whole groups that cannot contain one of the K nearest rows. All three work with every weight mode and distance metric and give exactly the same neighbors and predictions; only the speed differs. Trees help most with many training rows and few features; with many features, Brute force is often just as fast."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Leaf size is used only by KD Tree and Ball Tree (the box is greyed out for Brute force), as scikit-learn's leaf_size, default 30. The tree keeps splitting the training rows until a group holds at most this many rows; inside such a leaf every row is compared one by one. Leaf size has no effect on the neighbors found, the predictions or the accuracy; it only changes speed and memory. A smaller value makes a deeper tree that takes longer to build and uses more memory; a larger value makes a shallower tree but more one-by-one comparisons in each leaf. Saved models and Compare models keep the leaf size of tree runs."
       },
       {
         "Kind": "heading",
@@ -1322,7 +1338,8 @@
       "classification",
       "cls-metrics",
       "evaluation",
-      "cross-validation"
+      "cross-validation",
+      "tuning"
     ]
   },
   {
@@ -1746,7 +1763,7 @@
         "Items": [
           "Linear regression (L1 or L2): λ = 0, 0.0001, 0.001, 0.01, 0.1, 1.",
           "Logistic regression and SVM: λ (penalty strength) = 0.0001 to 1. Penalty None is tuned as L2.",
-          "KNN: K = 1, 3, 5, 7, 9, 15, 21 (values above the training rows are skipped) × uniform / distance weighting × Euclidean / Manhattan / Chebyshev.",
+          "KNN: by default only k, from k from to k to in steps of Step (default 1 to 30), shown as accuracy and macro-F1 against k; or, with KNN: what to tune = small grid, K = 1, 3, 5, 7, 9, 15, 21 (values above the training rows are skipped) × uniform / distance weighting × Euclidean / Manhattan / Chebyshev.",
           "Random Forest (classification and regression): trees 25, 50, 100 × max depth 4, 8, 16 × min leaf 1, 5.",
           "FastTree, LightGBM and XGBoost, Neural nets, Normal Equation (ridge), LWR (tau), RBF, OGD: a few values of their main settings, including the L2 penalty for MLP, LightGBM and XGBoost regression. Naive Bayes has nothing to tune."
         ]
@@ -1829,7 +1846,7 @@
       {
         "Kind": "steps",
         "Items": [
-          "Import a dataset containing the columns you want to influence similarity. Remove identifiers and unwanted target columns beforehand. For categorical (text) data, use K-Modes.",
+          "Import a dataset containing the columns you want to influence similarity. Remove identifiers and the class label, if the file has one, in Prepare data → Remove selected columns. A removed label is kept aside (never clustered) so the results can report purity. For categorical (text) data, use K-Modes.",
           "Open Clustering, choose an algorithm and set its parameters.",
           "Run clustering and inspect labels, cluster sizes, silhouette and the scatter plot.",
           "Use Assign for an additional observation where available, and export the assignments and chart."
@@ -1841,7 +1858,19 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure."
+        "Text": "Silhouette compares within-cluster closeness with separation from other clusters. Values closer to 1 generally indicate clearer separation; negative values can indicate a questionable assignment. The app may show zero when fewer than two clusters exist, where the score is not a useful quality measure. The results also list Davies–Bouldin (lower = better) and Calinski–Harabasz (higher = better), and with a kept-aside label the Adjusted Rand Index and Normalized Mutual Information next to purity. Every run is added to Compare models, where runs of different algorithms can be compared side by side."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "After a run, Rows by cluster lists every clustered row with its cluster, tinted with the cluster's chart colour: Row in file is the row number in the imported file (it follows the rows through removed rows), the kept-aside columns appear next to it, and the values are those of the prepared data. Pick a cluster under Show to see only its rows, or click a header to sort. Cluster summary gives each cluster's size and share, the most common kept-aside label when one is chosen, the medoid's file row for K-Medoids, and the mean of each numeric column (or, for K-Modes, the most common category). Save tables (CSV) exports both tables."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Under the elbow chart (K-Means, K-Medoids, K-Modes) or the dendrogram (Hierarchical), two charts sit side by side: Silhouette by k and Purity by k. They use the same runs as the elbow curve, or the tree cut at k = 1 to 10, so no extra clustering is needed. Pick the k where silhouette is high; purity is drawn only when a label column is kept aside and chosen under Compare with true labels (purity). Purity keeps rising with k, so look for where it levels off rather than for its maximum. Click a point on either chart to choose k. Each k is fitted exactly as RUN CLUSTERING fits it (same seed, restarts and settings), so the cost and silhouette at a k match the results of a run with that k. With more than 5000 rows, silhouette in these charts is computed on a fixed random sample of 5000 rows, so it can differ slightly from the run's silhouette, which uses every row. Save charts / images exports both charts, and Save tables (CSV) adds a scores_by_k table."
+      },
+      {
+        "Kind": "paragraph",
+        "Text": "Purity compares the clusters with known classes. When you remove a column in Prepare data (for example the species of each flower), its values are kept aside and follow the rows through later steps such as removing rows with missing values. Choose the column under Compare with true labels (purity): the most recently removed column is chosen for you. Each cluster is matched with its most common class, and purity = rows in their cluster's most common class ÷ rows scored, from 0 to 1. The results list the matched class and its share for every cluster. Rows without a value in the column are left out, and DBSCAN noise rows count as not matched. Purity is an external check, available only when such a column exists; it rises with the number of clusters (one cluster per row gives 1.0), so compare runs with the same number of clusters. Export adds the true value next to each row's cluster and a cluster × class count table."
       },
       {
         "Kind": "note",
@@ -1972,7 +2001,7 @@
       },
       {
         "Kind": "paragraph",
-        "Text": "The results list the mode of every cluster. Assign takes one value per selected column and returns the cluster with the fewest mismatching columns. Silhouette uses the same mismatch count, and the scatter is a PCA projection of the one-hot (indicator) encoding, for display only."
+        "Text": "The results list the mode of every cluster. Assign takes one value per selected column and returns the cluster with the fewest mismatching columns. Silhouette uses the same mismatch count. Because categories are not numbers, K-Modes shows no PC1/PC2 scatter: a Cluster profile chart shows, for the column you pick, how many rows of each category fall in each cluster, and the Cluster summary lists each cluster's most common category per column with its share."
       },
       {
         "Kind": "note",
@@ -2220,6 +2249,10 @@
       },
       {
         "Kind": "paragraph",
+        "Text": "Clustering runs are recorded too, one row per run, with the algorithm, number of clusters, Duration and these scores (scikit-learn definitions). Silhouette (−1..1, higher = better). Davies–Bouldin (0 is best, lower = better): average similarity of each cluster to its most similar other cluster. Calinski–Harabasz (higher = better): between-cluster spread relative to within-cluster spread. These three need no labels and use the data as clustered; DBSCAN noise rows are left out of Davies–Bouldin and Calinski–Harabasz, and the Noise column counts them. When a removed label column is chosen under Compare with true labels on the Clustering page, the run also records Purity, the Adjusted Rand Index (ARI: 1 = the same grouping, about 0 = no better than random, can be negative) and Normalized Mutual Information (NMI, 0..1); the Target column names that label. Purity rises with the number of clusters, while ARI and NMI do not reward extra clusters, so prefer them when runs have different k. K-Modes has no Davies–Bouldin or Calinski–Harabasz because its data are categories. The clustering chart shows Silhouette, and Purity, ARI and NMI when recorded. Compare runs made on the same prepared data."
+      },
+      {
+        "Kind": "paragraph",
         "Text": "Clear history or Reset page removes comparison records without deleting models retained on other pages."
       }
     ],
@@ -2451,7 +2484,8 @@
           "Cross-validation / CV: repeated fitting and evaluation over different held-out folds.",
           "Residual: the difference between observed and predicted values; check the displayed axis convention.",
           "Ensemble: a combination of multiple models, such as a forest or boosted trees.",
-          "Extrapolation: predicting outside the range or conditions represented by training data."
+          "Extrapolation: predicting outside the range or conditions represented by training data.",
+          "Purity: the share of rows that fall in their cluster's most common true class; it needs a label column kept aside in Prepare data."
         ]
       }
     ],
