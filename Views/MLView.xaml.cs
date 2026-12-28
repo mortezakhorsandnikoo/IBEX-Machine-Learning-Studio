@@ -125,6 +125,7 @@ namespace ArchiAI.Views
 
                 // Load new data
                 _dataset = loaded;
+                _heldOut.StartOriginalRows(loaded.DataLineCount);
                 _loadedCsvPath = path;
                 TxtFileName.Text = System.IO.Path.GetFileName(path);
 
@@ -144,6 +145,7 @@ namespace ArchiAI.Views
                 CmbStatCol.SelectedIndex = _dataset.ColCount > 0 ? 0 : -1;
                 CmbTarget.SelectedIndex = _dataset.ColCount - 1;
                 RefreshColumnTools();
+                RefreshClustTruthChoices();
 
                 // Correlation matrix
                 DrawCorrelationMatrix();
@@ -1100,8 +1102,10 @@ namespace ArchiAI.Views
                 int totalFixed = 0;
                 int removedRows = 0;
 
-                foreach (var row in data)
+                var keptLines = new List<int>();   // data line of each kept row (values kept aside follow them)
+                for (int line = 0; line < data.Count; line++)
                 {
+                    var row = data[line];
                     bool hasMissing = false;
                     var newRow = new string[colCount];
 
@@ -1126,6 +1130,7 @@ namespace ArchiAI.Views
                         continue;
                     }
                     cleaned.Add(newRow);
+                    keptLines.Add(line);
                 }
 
                 if (cleaned.Count == 0) { PrepStatus("No data remains after cleaning."); return; }
@@ -1143,6 +1148,8 @@ namespace ArchiAI.Views
                 // Reload dataset
                 _dataset = MLDataset.LoadCsv(cleanPath);
                 _loadedCsvPath = cleanPath;
+                _heldOut.Remap(keptLines.ToArray());
+                RefreshClustTruthChoices();
 
                 // Refresh data tab
                 RefreshDataPreview();
@@ -1171,6 +1178,8 @@ namespace ArchiAI.Views
             _preprocessingSteps.Clear();
             _encodingMaps.Clear();
             _oneHotSources.Clear();
+            _heldOut.Clear();
+            RefreshClustTruthChoices();
             ClearCrossValidationTables();
             // Reset fields
             _dataset = null;
@@ -1248,6 +1257,7 @@ namespace ArchiAI.Views
             if (FindName("TxtEquation") is TextBlock eq) eq.Text = "";
             if (FindName("TxtTrainStatus") is TextBlock trs) trs.Text = "";
         }
+
         // ================ HELPER: Refresh Data Preview ================
         private void RefreshDataPreview()
         {

@@ -107,7 +107,29 @@ namespace ArchiAI.Views
                 }
             }
             if (MainTabs.SelectedIndex == 4 && _clustResult?.Labels != null)
-                output["cluster_assignments"] = CsvRows(new[] { new object[] { "Row", "Cluster" } }.Concat(_clustResult.Labels.Select((label, index) => new object[] { index, label })));
+            {
+                // With a purity comparison, the kept-aside true value of each row is written next to its cluster.
+                string[] truth = _clustPurity != null && _clustTruth != null && _clustTruth.TryGetValue(_clustPurity.ColumnName, out var t) && t.Length == _clustResult.Labels.Length ? t : null;
+                var header = truth == null ? new object[] { "Row", "Cluster" } : new object[] { "Row", "Cluster", _clustPurity.ColumnName };
+                output["cluster_assignments"] = CsvRows(new[] { header }.Concat(_clustResult.Labels.Select((label, index) =>
+                    truth == null ? new object[] { index, label } : new object[] { index, label, truth[index] })));
+                var purity = ClustPurityTable();
+                if (purity != null) output["cluster_purity"] = CsvRows(purity);
+            }
+            if (MainTabs.SelectedIndex == 4 && KScoresValid)
+            {
+                // Elbow cost, silhouette and (when shown) purity for every k of the diagnostics charts.
+                string name = ClustPurityBorder.Visibility == Visibility.Visible ? SelectedTruthColumn() : null;
+                string[] truth = name != null && _kScoresTruth != null && _kScoresTruth.TryGetValue(name, out var kt) ? kt : null;
+                var header = new List<object> { "k", _kScoresFromDendrogram ? "Cost" : ElbowCostName(), "Silhouette" };
+                if (truth != null) header.Add("Purity vs " + name);
+                output["scores_by_k"] = CsvRows(new[] { header.ToArray() }.Concat(_kScores.Select(s =>
+                {
+                    var row = new List<object> { s.K, double.IsNaN(s.Cost) ? "" : s.Cost, double.IsNaN(s.Silhouette) ? "" : s.Silhouette };
+                    if (truth != null) row.Add(truth.Length == s.Labels.Length ? ClusterPurity.Compute(s.Labels, truth, name).Purity : "");
+                    return row.ToArray();
+                })));
+            }
             return output;
         }
     }

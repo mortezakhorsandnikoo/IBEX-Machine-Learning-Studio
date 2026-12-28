@@ -35,6 +35,13 @@ namespace ArchiAI.Views
         };
         public static readonly SKColor[] Categorical = CategoricalHex.Select(SKColor.Parse).ToArray();
 
+        // Clusters (scatter, dendrogram, profile chart, row tint): ten clearly different hues
+        // (Tableau 10, last grey replaced so it is not confused with DBSCAN noise).
+        public static readonly string[] ClusterHex =
+        {
+            "#4E79A7", "#F28E2B", "#59A14F", "#E15759", "#B07AA1", "#EDC948", "#76B7B2", "#9C755F", "#FF9DA7", "#3B3B3B"
+        };
+
         private static Color Wpf(string hex) => (Color)ColorConverter.ConvertFromString(hex);
         private static readonly Color NavyC = Wpf(NavyHex), AccentC = Wpf(AccentHex), PaleC = Wpf(PaleHex);
         private static readonly Color Neutral = Wpf("#F7F7F5");

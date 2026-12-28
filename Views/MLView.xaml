@@ -1143,11 +1143,18 @@
                                     </ComboBox>
                                     <TextBlock Text="Algorithm" Foreground="#172B45" FontSize="13"/>
                                     <ComboBox x:Name="CmbClsKnnAlgorithm" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10"
+                                              SelectionChanged="ClsKnnAlgorithm_Changed"
                                               ToolTip="How the nearest neighbors are found. All three give the same neighbors and the same predictions; only the speed differs (scikit-learn algorithm=).">
                                         <ComboBoxItem Content="Brute force" ToolTip="Measures the distance to every training row. Simple and fast for small data or many features (scikit-learn algorithm='brute')."/>
                                         <ComboBoxItem Content="KD Tree" ToolTip="Splits the training rows into nested boxes, one feature at a time, and skips boxes that are too far away. Fastest with many rows and few features (scikit-learn algorithm='kd_tree')."/>
                                         <ComboBoxItem Content="Ball Tree" ToolTip="Groups the training rows into nested balls (center + radius) and skips balls that are too far away. Copes better than KD Tree with more features (scikit-learn algorithm='ball_tree')."/>
                                     </ComboBox>
+                                    <StackPanel x:Name="ClsKnnLeafRow" IsEnabled="False" Opacity="0.5">
+                                        <TextBlock Text="Leaf size" Foreground="#172B45" FontSize="13"/>
+                                        <TextBox x:Name="TxtClsKnnLeafSize" Text="30" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,3"
+                                                 ToolTip="Most training rows a tree leaf may hold before it is split (scikit-learn leaf_size, default 30). Whole number, 1 or more."/>
+                                        <TextBlock Text="KD Tree and Ball Tree only. Changes speed and memory, not the predictions: smaller = deeper tree, slower to build, more memory; larger = more rows compared one by one in each leaf." Foreground="#5B6B82" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    </StackPanel>
                                 </StackPanel>
                                 <!-- Regularization: Logistic regression + SVM (penalty, λ, L1 ratio) -->
                                 <StackPanel x:Name="ClsPenaltyParams">
@@ -1235,6 +1242,32 @@
                                 <TextBlock Text="Fitted on the training rows only (each training fold under K-fold), then applied unchanged to the validation, test and new rows, so no test information leaks into the model. Columns with only 0 and 1 (one-hot, yes/no) are left unscaled." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                 <local:TrainPrepPanel x:Name="ClsPrep"/>
                                 <local:TuningOptions x:Name="ClsTune"/>
+                                <!-- KNN tuning: k alone over a range (accuracy-by-k chart) or the small k × weights × metric grid. -->
+                                <StackPanel x:Name="ClsTuneKnnPanel" Visibility="Collapsed" Margin="14,-4,0,8">
+                                    <TextBlock Text="KNN: what to tune" Foreground="#172B45" FontSize="13"/>
+                                    <ComboBox x:Name="CmbClsTuneKnnMode" SelectedIndex="0" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,6"
+                                              SelectionChanged="ClsTuneKnnMode_Changed">
+                                        <ComboBoxItem Content="Only k, over a range (accuracy by k chart)"/>
+                                        <ComboBoxItem Content="k, weight mode and metric (small grid)"/>
+                                    </ComboBox>
+                                    <Grid x:Name="ClsTuneKRange" Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="k from" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtClsKMin" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0" TextChanged="ClsTuneKRange_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="k to" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtClsKMax" Text="30" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0" TextChanged="ClsTuneKRange_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Step" Foreground="#172B45" FontSize="13"/>
+                                            <TextBox x:Name="TxtClsKStep" Text="1" FontSize="13" Background="#F1F5F9" Foreground="#172B45" Padding="8,5" BorderBrush="#E2E7EF" Margin="0,3,0,0" TextChanged="ClsTuneKRange_Changed"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
                                 <Button Content="Train model" Click="ClsTrain_Click"
                                         Background="#22345A" Foreground="#F4F6FA" FontWeight="Bold"
                                         FontSize="15" Padding="10,12" BorderThickness="0" Cursor="Hand"/>
@@ -1350,6 +1383,12 @@
                                     </ComboBox>
                                     <TextBlock Text="Clustering has no test rows, so the scaling is fitted on all rows. Applies to the elbow curve and dendrogram too. Columns with only 0 and 1 (one-hot, yes/no) are left unscaled." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                     <local:TrainPrepPanel x:Name="ClustPrep" AllRows="True" ShowAnomalies="False"/>
+                                </StackPanel>
+                                <!-- Purity: compare clusters with a label column removed in Preprocessing (shown only when one is kept aside) -->
+                                <StackPanel x:Name="ClustTruthParams" Visibility="Collapsed">
+                                    <TextBlock Text="Compare with true labels (purity)" Foreground="#172B45" FontSize="13"/>
+                                    <TextBlock Text="Columns you removed in Preprocessing are kept aside and never used for clustering. Pick one to see how well each cluster matches a single class." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                    <ComboBox x:Name="CmbClustTruth" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="0,3,0,10" SelectionChanged="ClustTruth_Changed"/>
                                 </StackPanel>
                                 <StackPanel x:Name="ClustLinkParams" Visibility="Collapsed">
                                     <TextBlock Text="Linkage" Foreground="#172B45" FontSize="13"/>
@@ -1472,10 +1511,87 @@
                                         MouseLeftButtonDown="ClustDendro_MouseDown" SizeChanged="ClustDendro_SizeChanged"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="#FFFFFF" CornerRadius="8" Padding="10">
+                        <!-- Silhouette by k and purity by k (purity only when a label column is kept aside), side by side -->
+                        <UniformGrid x:Name="ClustKScoresPanel" Rows="1" Margin="0,0,0,10">
+                            <Border x:Name="ClustSilhouetteBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,0,5,0">
+                                <StackPanel>
+                                    <TextBlock Text="Silhouette by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                    <TextBlock x:Name="TxtSilhouetteInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5" Text="Click ‘Show elbow method’ to plot the silhouette (and purity, when a label is kept aside) for each k."/>
+                                    <lvc:CartesianChart x:Name="ClustSilhouetteChart" Height="260"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="ClustPurityBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="5,0,0,0" Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock x:Name="TxtPurityChartTitle" Text="Purity by k" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                    <TextBlock x:Name="TxtPurityInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                    <lvc:CartesianChart x:Name="ClustPurityChart" Height="260"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <Border x:Name="ClustScatterBorder" Background="#FFFFFF" CornerRadius="8" Padding="10">
                             <StackPanel>
                                 <TextBlock Text="Clusters (PC1 vs PC2)" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="ClustScatter" Height="460"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- K-Modes: categories are not numbers, so a category profile replaces the PC1/PC2 scatter -->
+                        <Border x:Name="ClustProfileBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Cluster profile · how often each category occurs in each cluster" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock Text="K-Modes compares categories, not numbers, so there is no numeric map of the rows. Pick a column to see its categories per cluster (bar colours match the table below)." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                <ComboBox x:Name="CmbClustProfileColumn" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" Margin="5,0,5,6" HorizontalAlignment="Left" MinWidth="220" SelectionChanged="ClustProfileColumn_Changed"/>
+                                <lvc:CartesianChart x:Name="ClustProfileChart" Height="380"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- Every row with its cluster, coloured like the chart -->
+                        <Border x:Name="ClustRowsBorder" Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,10,0,0" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Rows by cluster" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock x:Name="TxtClustRowsInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                <StackPanel Orientation="Horizontal" Margin="5,0,0,6">
+                                    <TextBlock Text="Show" Foreground="#172B45" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <ComboBox x:Name="CmbClustRowsFilter" Background="#F1F5F9" Foreground="#172B45" FontSize="13" Padding="8,5" MinWidth="200" SelectionChanged="ClustRowsFilter_Changed"/>
+                                </StackPanel>
+                                <DataGrid x:Name="ClustRowsGrid" Background="#FFFFFF" Foreground="#172B45" RowBackground="#FFFFFF"
+                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
+                                  BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True" CanUserSortColumns="True"
+                                  HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" MaxHeight="380" VerticalAlignment="Top"
+                                  EnableRowVirtualization="True" LoadingRow="ClustRowsGrid_LoadingRow">
+                                    <DataGrid.ColumnHeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader">
+                                            <Setter Property="Background" Value="#E2E7EF"/>
+                                            <Setter Property="Foreground" Value="#22345A"/>
+                                            <Setter Property="Padding" Value="8,4"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="FontSize" Value="11"/>
+                                            <Setter Property="BorderBrush" Value="#F4F6FA"/>
+                                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                        </Style>
+                                    </DataGrid.ColumnHeaderStyle>
+                                </DataGrid>
+                                <Border x:Name="ClustSummaryBorder" BorderBrush="#E2E7EF" BorderThickness="0,1,0,0" Padding="0,4,0,0" Margin="0" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="Cluster summary" Foreground="#22345A" FontSize="14" FontWeight="Bold" Margin="5,0,0,2"/>
+                                        <TextBlock x:Name="TxtClustSummaryInfo" Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                        <DataGrid x:Name="ClustSummaryGrid" Background="#FFFFFF" Foreground="#172B45" RowBackground="#FFFFFF"
+                                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E7EF"
+                                          BorderThickness="0" IsReadOnly="True" AutoGenerateColumns="True"
+                                          HeadersVisibility="Column" CanUserAddRows="False" FontSize="11" MaxHeight="320"
+                                          LoadingRow="ClustRowsGrid_LoadingRow">
+                                            <DataGrid.ColumnHeaderStyle>
+                                                <Style TargetType="DataGridColumnHeader">
+                                                    <Setter Property="Background" Value="#E2E7EF"/>
+                                                    <Setter Property="Foreground" Value="#22345A"/>
+                                                    <Setter Property="Padding" Value="8,4"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                    <Setter Property="FontSize" Value="11"/>
+                                                    <Setter Property="BorderBrush" Value="#F4F6FA"/>
+                                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                                </Style>
+                                            </DataGrid.ColumnHeaderStyle>
+                                        </DataGrid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -1537,6 +1653,13 @@
                             <StackPanel>
                                 <TextBlock Text="Classification — Accuracy % &amp; Macro-F1" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,5"/>
                                 <lvc:CartesianChart x:Name="CompareClsChart" Height="260"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Clustering — Silhouette, and Purity / ARI / NMI against a kept-aside label" Foreground="#22345A" FontSize="13" FontWeight="Bold" Margin="5,0,0,2"/>
+                                <TextBlock Text="Compare runs on the same prepared data. Silhouette, Calinski–Harabasz: higher = better. Davies–Bouldin: lower = better (table). Purity, ARI and NMI appear when a removed label column is chosen on the Clustering page; ARI and NMI do not reward more clusters the way purity does." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="5,0,0,5"/>
+                                <lvc:CartesianChart x:Name="CompareClustChart" Height="260"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
